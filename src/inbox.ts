@@ -131,7 +131,7 @@ function message(chat: any): InboxEntry | null {
   };
   if (words.length) {
     // (Steam's markup, for emoticons, links and such, taken out)
-    const text = words[words.length - 1].replace(/\[[^\]]*\]/g, "").trim();
+    const text = asWords(words[words.length - 1]);
     return { id: `message:${account}`, key: `message:${account}:${chat.time_last_message}`, kind: "message", from: from(text || "New message"), open };
   }
   // Only invites: nothing more if Steam has it listed, or it's been answered.
@@ -152,10 +152,11 @@ const messages = (): InboxEntry[] =>
     .filter((entry): entry is InboxEntry => !!entry);
 
 /** A line of chat as words: Steam's markup taken out, an invite or a picture said as what it is. */
-function words(said: string): string {
+function asWords(said: string): string {
   if (INVITE.test(said)) return "Game invite";
   if (/^\s*\[sticker\b/i.test(said)) return "Sticker";
   if (/^\s*\[(img|image)\b/i.test(said) || /^\s*https?:\/\/images\.steamusercontent\.com\//i.test(said)) return "Picture";
+  if (/^\s*\[video\b/i.test(said)) return "Video";
   return said.replace(/\[[^\]]*\]/g, "").trim();
 }
 
@@ -173,7 +174,7 @@ export function loadChats(): ChatEntry[] {
       .sort((a: any, b: any) => b.time_last_message - a.time_last_message)
       .map((chat: any) => {
         const account: number = chat.m_unAccountIDFriend;
-        const last = words(String(chat.m_strLastMessage ?? ""));
+        const last = asWords(String(chat.m_strLastMessage ?? ""));
         const unread = chat.unread_message_count > 0 ? `${chat.unread_message_count} new` : "";
         const from = personFriend(uiStore().GetPlayer(account), line([unread, last].filter(Boolean).join("  \u00b7  "), chat.time_last_message));
         const open = () => {

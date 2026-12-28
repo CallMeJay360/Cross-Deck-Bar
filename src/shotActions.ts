@@ -2,6 +2,7 @@
 // Steam's parts aren't exported; each is found by what its code says (newer clients only: see webpack.ts).
 import { showContextMenu, showModal } from "@decky/ui";
 import { createElement } from "react";
+import { canUpload, showChat, uploadToChat } from "./chat";
 import { forgetScreenshot, Shot } from "./screenshots";
 import { codeOf, findValue, lookup } from "./webpack";
 
@@ -78,12 +79,21 @@ export async function saveImage(s: Shot, win: any): Promise<boolean> {
   return true;
 }
 
-/** Steam's "All Chats" list, with its search by name; the one picked gets the screenshot, its chat opening as Steam's. */
+/** Steam's "All Chats" list, with its search by name. A friend's chat picked opens with the screenshot ready to send. */
 export function shareToChat(s: Shot, win: Window, anchor: EventTarget, failed: (e: unknown) => void) {
   const Picker = need(ChatPicker) as any;
   const onSendToChat = async (chat: any) => {
     try {
       const context = (globalThis as any).g_FriendsUIApp.GetDefaultBrowserContext();
+      const account: number | undefined = chat?.accountid_partner; // (a group chat has none: Steam's own way)
+      if (account && (s.cloud || canUpload())) {
+        const send = async (from: EventTarget, window: Window, progress: (done: number) => void) => {
+          if (s.cloud) return void (await need<any>(sendLink)(s.url, chat, context));
+          const file = await need<any>(fileFromPath)(await localPath(s), { ownerWindow: window }, from);
+          await uploadToChat(account, (u) => u.SetImageFileToUpload(file, { info: { unAssociatedAppID: s.appid } }), progress);
+        };
+        if (showChat(account, { kind: "picture", preview: s.url, name: "Screenshot", send })) return;
+      }
       if (s.cloud) return void need<any>(sendLink)(s.url, chat, context);
       const file = await need<any>(fileFromPath)(await localPath(s), { ownerWindow: win }, anchor);
       need<any>(sendFile)(file, chat, context, s.appid);

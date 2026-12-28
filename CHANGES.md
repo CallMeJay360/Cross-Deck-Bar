@@ -7,7 +7,8 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 ### Chat
 - **Friends > Friends & Chat** is now a folder with the PS3's message icon: **Chats** (friends you have a conversation with, latest first) and **Steam Friends** (Steam's side panel, as before).
 - A chat opens as the PS3's Message page: the friend at the top, messages stacked under their names, and **Reply**, which opens Steam's keyboard. Opening a chat marks it as read.
-- Emoticons, stickers and pictures are shown.
+- Emoticons, stickers, pictures and videos are shown; ✕ on a video plays it (✕ pauses, ◀ ▶ skip five seconds).
+- **Share to Chat** on a screenshot or video, with a friend picked, opens their chat with it ready: **Send** sends it (with its progress), ○ leaves without sending. Group chats go Steam's own way.
 - Up from Reply lights the chat box; ✕ goes into it, a message at a time.
 - ✕ on a picture shows it full screen; △ has **Save Image** and **Copy to Clipboard**.
 - ✕ on a game invite, while the friend is still in that game: **Join Game** or **Decline**.

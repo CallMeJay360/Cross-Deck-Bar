@@ -1,8 +1,9 @@
 // One friend's conversation, for the XMB's message screen: read from, and sent through, Steam's friends UI's own chat
 // store (names confirmed on device 2026-12). Nothing is kept here: Steam has the messages.
+import { codeOf, findValue, lookup } from "./webpack";
 
 /** A piece of a message: words, or one of Steam's pictures (an emoticon sits among the words, the others on their own). */
-export type Part = { text: string; invite?: true } | { img: string; kind: "emoticon" | "sticker" | "picture"; full?: string };
+export type Part = { text: string; invite?: true } | { img: string; kind: "emoticon" | "sticker" | "picture"; full?: string } | { video: string };
 
 export interface ChatLine {
   key: string;
@@ -26,17 +27,50 @@ const people = () => global().friendStore?.m_FriendsUIFriendStore;
 const chats = () => global().g_FriendsUIApp?.ChatStore?.FriendChatStore;
 const chatWith = (account: number) => chats()?.GetFriendChat?.(account);
 
+/** A screenshot or video waiting to be sent: shown in the chat, and sent only as Send is pressed. */
+export interface Attachment {
+  kind: "picture" | "video";
+  preview?: string; // what's shown of it meanwhile
+  name: string;
+  send: (anchor: EventTarget, win: Window, progress: (done: number) => void) => Promise<void>;
+}
+
+// Steam's uploader of a chat's files (the one behind its own "Upload" box), found by what it does.
+const Uploader = lookup<any>(() => findValue((v) => [/^class/, /m_fileUploadProps=/, /BeginFileUpload\(/, /SetFileToUpload\(/, /StartFileExportToUpload\(/].every((r) => r.test(codeOf(v)))));
+export const canUpload = () => !!Uploader();
+
+/** Puts a file in a friend's chat: `fill` gives the uploader the file. Throws, with Steam's own words, if it doesn't go. */
+export async function uploadToChat(account: number, fill: (uploader: any) => unknown, progress: (done: number) => void) {
+  const Found = Uploader();
+  const uploader = new Found(chatWith(account));
+  const state = () => uploader.file_upload_props.eUploadState as number;
+  const check = () => {
+    // (Steam's states: 3, 4 and 5 are its errors, 6 done)
+    if ([3, 4, 5].includes(state())) throw new Error(uploader.file_upload_props.strErrorDescription || "Steam couldn't send it");
+  };
+  await fill(uploader);
+  check();
+  const t = setInterval(() => progress(Math.min(1, (Number(uploader.file_upload_props.uploadProgress) || 0) / 100)), 250);
+  try {
+    await uploader.BeginFileUpload();
+    check();
+    if (state() !== 6) throw new Error("Steam couldn't send it");
+  } finally {
+    clearInterval(t);
+  }
+}
+
 // The screen itself is the XMB's (XMBHome): what asks for it says so here.
-const openers = new Set<(account: number) => boolean>();
-export function onShowChat(open: (account: number) => boolean) {
+const openers = new Set<(account: number, attached?: Attachment) => boolean>();
+export function onShowChat(open: (account: number, attached?: Attachment) => boolean) {
   openers.add(open);
   return () => void openers.delete(open);
 }
 
 /** Opens the XMB's message screen on this friend; false if there's none to open (Steam's chat can't be read). */
-export function showChat(account: number): boolean {
+export function showChat(account: number, attached?: Attachment): boolean {
   if (typeof chatWith(account)?.SendChatMessage !== "function") return false;
-  return [...openers].some((open) => open(account));
+  return [...openers].some((open) => open(account, attached));
 }
 
 // Steam's markup, a tag or a `\[` that was typed; and its emoticons as the older messages have them.
@@ -84,6 +118,10 @@ export function parse(said: string, gameName: (appid: number) => string | undefi
       } else if (tag === "img") {
         const src = attribute(rest, "thumbnail_src") ?? attribute(rest, "src");
         if (src) add({ img: src, kind: "picture", full: attribute(rest, "src") ?? src });
+        skip = tag;
+      } else if (tag === "video") {
+        const src = attribute(rest, "src");
+        if (src) add({ video: src });
         skip = tag;
       } else if (tag === "gameinvite" || tag === "lobbyinvite") {
         const game = gameName(Number(attribute(rest, "appid")));

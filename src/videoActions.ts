@@ -3,6 +3,7 @@
 import { showContextMenu, showModal } from "@decky/ui";
 import { call } from "@decky/api";
 import { createElement } from "react";
+import { canUpload, showChat, uploadToChat } from "./chat";
 import { ChatPicker, need, part, sendFile } from "./shotActions";
 import { getSettings } from "./settings";
 import { clipService, fileFromPath, forgetVideo, refreshVideos, Video } from "./videos";
@@ -87,11 +88,25 @@ export async function sendFileToPhone(v: Video, win: Window, anchor: EventTarget
   showModal(createElement(need(PhoneFileDialog) as any, { onSendToPhone, minAppVersion: "3.9.1" }));
 }
 
-/** Steam's "All Chats" list; the one picked gets the video. */
+/** Steam's "All Chats" list. A friend's chat picked opens with the video ready to send. */
 export function shareVideoToChat(v: Video, name: string, win: Window, anchor: EventTarget, failed: (e: unknown) => void) {
   const Picker = need(ChatPicker) as any;
   const onSendToChat = async (chat: any) => {
     try {
+      const account: number | undefined = chat?.accountid_partner; // (a group chat has none: Steam's own way)
+      if (account && canUpload()) {
+        const send = async (from: EventTarget, window: Window, progress: (done: number) => void) => {
+          if (v.clip) {
+            const request = asRequest(v, name);
+            const made = fitted(request, LINK_MB, window); // (a recording is made into a file first)
+            await uploadToChat(account, (u) => u.StartFileExportToUpload(made, { displayFilename: name, info: { unAssociatedAppID: v.clip!.appid } }), progress);
+          } else {
+            const file = await readFile(v.file!.path, window, from);
+            await uploadToChat(account, (u) => u.SetImageFileToUpload(file), progress);
+          }
+        };
+        if (showChat(account, { kind: "video", preview: v.clip?.thumb ?? v.file?.thumb, name, send })) return;
+      }
       if (v.clip) {
         const request = asRequest(v, name);
         need<any>(sendExport)(fitted(request, LINK_MB, win), chat, chatContext(), request.nClipLengthSeconds, request.gameID, name);

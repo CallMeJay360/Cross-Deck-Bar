@@ -1,7 +1,7 @@
 import { Focusable, GamepadButton } from "@decky/ui";
 import { ComponentProps, CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Friend, friendGameArt, loadFriends, loadMe, openProfile, Presence, useMyStatus } from "../friends";
-import { onShowChat } from "../chat";
+import { Attachment, onShowChat } from "../chat";
 import { inboxChanged, loadInbox, useInbox } from "../inbox";
 import { ChatScreen } from "./ChatScreen";
 import { PROFILE_COLOURS, refreshFriendProfile, refreshProfile, useFriendProfile, useProfile } from "../profile";
@@ -324,11 +324,14 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const [updateGoing, setUpdateGoing] = useState(false); // (one's being downloaded in it)
   const [viewing, setViewing] = useState(false); // the selected screenshot, full screen
   const [chatting, setChatting] = useState<number | null>(null); // the friend whose messages are shown (their account)
+  const attached = useRef<Attachment>(); // (a screenshot or video to be sent to them)
   useEffect(
     () =>
-      onShowChat((account) => {
+      onShowChat((account, file) => {
         if (!onScreen(rootRef.current)) return false;
         setCard(null);
+        setViewing(false);
+        attached.current = file;
         setChatting(account);
         return true;
       }),
@@ -1559,6 +1562,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
               <ChatScreen
                 key={chatting}
                 account={chatting}
+                attached={attached.current}
                 input={chatInput}
                 close={() => {
                   setChatting(null);

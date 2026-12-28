@@ -520,6 +520,7 @@
     -1,
     0,
     said(3, t - 90040, "[img src=https://cdn.cloudflare.steamstatic.com/steam/apps/620/header.jpg][/img]"),
+    said(3, t - 90010, '[video src=https://cdn.cloudflare.steamstatic.com/steam/apps/81613/movie480.mp4 type=video/mp4][url=x]x[/url][/video]'),
     said(3, t - 90020, '[lobbyinvite appid="620" lobbyid="1"][/lobbyinvite]'),
   );
   const live = { appID: 620, AcceptGameInvite: () => toast("Invite accepted"), DismissInvite() {} };

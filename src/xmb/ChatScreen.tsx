@@ -1,11 +1,12 @@
 // A conversation with a friend, laid out as the PS3's message page (from a picture of one): "Message" over a rule, a pane of
 // glass, Reply under it. In the pane, the friend over a line and everything said under it, stacked as Steam's chat has it,
 // the latest at the foot. The words are typed on Steam's own keyboard, where Enter sends.
-// Up from Reply lights the pane, and ✕ goes into it: a message at a time, ✕ on a picture showing it full screen (△ saves
-// or copies it) and on an invite that's still good, offering to join.
+// Up from Reply lights the pane, and ✕ goes into it: a message at a time, ✕ on a video playing it and on a picture showing
+// it full screen (△ saves or copies it) and on an invite that's still good, offering to join.
+// Come to by Share to Chat, the screenshot or video is shown under the messages and Reply is Send: ○ leaves without sending.
 import { GamepadButton } from "@decky/ui";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChatLine, conversation, leftChat, liveInvite, loadHistory, loadOlder, markRead, sendChat } from "../chat";
+import { Attachment, ChatLine, conversation, leftChat, liveInvite, loadHistory, loadOlder, markRead, sendChat } from "../chat";
 import { formatDate, formatTime } from "../datetime";
 import { openKeyboard, typeInto } from "../keyboard";
 import type { Shot } from "../screenshots";
@@ -61,7 +62,13 @@ function Line({ line, name, selected, account, open, at }: { line: ChatLine; nam
         style={{ fontSize: 18, lineHeight: "28px", padding: "0 6px 3px", borderRadius: selected ? 4 : 0, background: selected ? "rgba(255,255,255,.2)" : undefined, borderBottom: "1px solid rgba(255,255,255,.16)", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
       >
         {line.parts.map((p, i) =>
-          "text" in p ? (
+          "video" in p ? (
+            // (its first frame, with the sign that it plays)
+            <div key={i} style={{ position: "relative", width: 256, height: 160, margin: "4px 0", background: "rgba(0,0,0,.45)" }}>
+              <video src={`${p.video}#t=0.1`} preload="metadata" muted style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+              <div style={{ position: "absolute", left: 116, top: 64, borderTop: "16px solid transparent", borderBottom: "16px solid transparent", borderLeft: "28px solid rgba(255,255,255,.9)" }} />
+            </div>
+          ) : "text" in p ? (
             <span key={i}>
               {p.text}
               {p.invite && !line.mine && <span style={{ fontSize: 14, marginLeft: 12, opacity: 0.75 }}>{liveInvite(account, line.at) ? "Join" : "No longer active"}</span>}
@@ -78,7 +85,9 @@ function Line({ line, name, selected, account, open, at }: { line: ChatLine; nam
   );
 }
 
-export function ChatScreen({ account, input, close }: { account: number; input: { current: MenuInput | undefined }; close: () => void }) {
+export function ChatScreen({ account, attached, input, close }: { account: number; attached?: Attachment; input: { current: MenuInput | undefined }; close: () => void }) {
+  const [file, setFile] = useState(attached); // waiting for Send
+  const [sending, setSending] = useState<number | null>(null); // how far it's gone, 0 to 1
   const root = useRef<HTMLDivElement>(null);
   const [, look] = useState(0);
   const chat = conversation(account);
@@ -98,7 +107,8 @@ export function ChatScreen({ account, input, close }: { account: number; input: 
   const [focus, setFocus] = useState<"reply" | "box" | "log">("reply");
   const [picked, setPicked] = useState<string>();
   const rows = useRef(new Map<string, HTMLDivElement>());
-  const [viewing, setViewing] = useState<string | null>(null); // a picture, full screen
+  const [viewing, setViewing] = useState<{ src: string; video?: true } | null>(null); // a picture or video, full screen
+  const player = useRef<HTMLVideoElement>(null);
   const [menu, setMenu] = useState<{ choices: Choice[]; sel: number } | null>(null);
   const [said, setSaid] = useState("");
   useEffect(() => {
@@ -110,10 +120,15 @@ export function ChatScreen({ account, input, close }: { account: number; input: 
 
   const pictureIn = (line?: ChatLine) => line?.parts.map((p) => ("img" in p && p.kind === "picture" ? p.full ?? p.img : "")).find(Boolean);
   const openLine = (line: ChatLine) => {
+    const video = line.parts.map((p) => ("video" in p ? p.video : "")).find(Boolean);
+    if (video) {
+      playSound("open");
+      return setViewing({ src: video, video: true });
+    }
     const picture = pictureIn(line);
     if (picture) {
       playSound("open");
-      return setViewing(picture);
+      return setViewing({ src: picture });
     }
     if (line.mine || !line.parts.some((p) => "text" in p && p.invite)) return;
     const invite = liveInvite(account, line.at);
@@ -213,7 +228,26 @@ export function ChatScreen({ account, input, close }: { account: number; input: 
       if (!now.current.text) put({ text, at: [...text].length });
     });
   };
+  const sendFile = () => {
+    if (!file || sending !== null) return;
+    playSound("open");
+    setSending(0);
+    setUp(0);
+    void file.send(root.current!, win(), setSending).then(
+      () => {
+        setFile(undefined);
+        setSending(null);
+      },
+      (e) => {
+        console.warn("[DeckyXMB] file not sent", e);
+        playSound("error");
+        setSending(null);
+        setSaid(e?.message || "It couldn't be sent.");
+      },
+    );
+  };
   const reply = () => {
+    if (file) return sendFile();
     if (hide.current) return;
     playSound("open");
     hide.current = openKeyboard({
@@ -248,7 +282,11 @@ export function ChatScreen({ account, input, close }: { account: number; input: 
       consume(e);
       const b = e.detail?.button;
       const by = b === GamepadButton.DIR_UP ? -1 : b === GamepadButton.DIR_DOWN ? 1 : 0;
-      if (!by || viewing && !menu) return;
+      if (viewing?.video && player.current && (b === GamepadButton.DIR_LEFT || b === GamepadButton.DIR_RIGHT)) {
+        player.current.currentTime += b === GamepadButton.DIR_RIGHT ? 5 : -5;
+        return;
+      }
+      if (!by || (viewing && !menu)) return;
       if (menu) {
         const sel = Math.max(0, Math.min(menu.choices.length - 1, menu.sel + by));
         if (sel === menu.sel) return;
@@ -266,7 +304,11 @@ export function ChatScreen({ account, input, close }: { account: number; input: 
         setMenu(null);
         return menu.choices[menu.sel].run();
       }
-      if (viewing) return;
+      if (viewing) {
+        const v = player.current;
+        if (v) v.paused ? void v.play() : v.pause();
+        return;
+      }
       if (focus === "reply") return reply();
       if (focus === "box") {
         if (!chat.lines.length) return;
@@ -282,7 +324,7 @@ export function ChatScreen({ account, input, close }: { account: number; input: 
         playSound("back");
         return setMenu(null);
       }
-      const picture = viewing ?? (focus === "log" ? pictureIn(chat.lines.find((l) => l.key === picked)) : undefined);
+      const picture = viewing ? (viewing.video ? undefined : viewing.src) : focus === "log" ? pictureIn(chat.lines.find((l) => l.key === picked)) : undefined;
       if (picture) pictureMenu(picture);
     },
     back: (e) => {
@@ -306,7 +348,7 @@ export function ChatScreen({ account, input, close }: { account: number; input: 
       <style>{CSS}</style>
       <Page
         title={{ text: "Message", icon: "friends" }}
-        hints={typing ? [] : [["face-dn", focus === "reply" ? "Reply" : focus === "box" ? "Read" : "Select", 480], ["face-rt", "Back", 770]]}
+        hints={typing ? [] : [["face-dn", focus === "reply" ? (file ? "Send" : "Reply") : focus === "box" ? "Read" : "Select", 480], ["face-rt", "Back", 770]]}
         rules={typing ? [WAIT_RULE_TOP, 2000] : undefined}
       >
         <div
@@ -345,6 +387,18 @@ export function ChatScreen({ account, input, close }: { account: number; input: 
             {at < most && arrow(true)}
             {at > 0 && arrow(false)}
           </div>
+          {file && (
+            <div style={{ display: "flex", alignItems: "center", gap: 14, flexShrink: 0, marginTop: 6, padding: 8, border: "1px dashed rgba(255,255,255,.7)", borderRadius: 5 }}>
+              <div style={{ position: "relative", width: 192, height: 120, background: "rgba(0,0,0,.45)", flexShrink: 0 }}>
+                {file.preview && <img src={file.preview} style={{ width: "100%", height: "100%", objectFit: "contain" }} />}
+                {file.kind === "video" && <div style={{ position: "absolute", left: 82, top: 46, borderTop: "14px solid transparent", borderBottom: "14px solid transparent", borderLeft: "24px solid rgba(255,255,255,.9)" }} />}
+              </div>
+              <div style={{ fontSize: 17, minWidth: 0, overflow: "hidden" }}>
+                <div style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{file.name}</div>
+                <div style={{ opacity: 0.75, fontSize: 15, marginTop: 4 }}>{sending === null ? "Not sent yet" : `Sending... ${Math.round(sending * 100)}%`}</div>
+              </div>
+            </div>
+          )}
           {failed && !typing && <div style={{ fontSize: 15, color: "#ffd0c0" }}>The message couldn't be sent.</div>}
           {(typing || words.text) && (
             <div style={{ display: "flex", justifyContent: "flex-start", height: 30, boxSizing: "border-box", border: "2px solid rgba(255,255,255,.85)", borderRadius: 5, padding: "0 8px", fontSize: 18, lineHeight: "26px", overflow: "hidden", flexShrink: 0 }}>
@@ -365,16 +419,20 @@ export function ChatScreen({ account, input, close }: { account: number; input: 
             onClick={reply}
             style={{ position: "absolute", ...REPLY, boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 19, borderRadius: 4, background: "rgba(255,255,255,.22)", border: "1px solid rgba(255,255,255,.75)" }}
           >
-            Reply
+            {file ? "Send" : "Reply"}
           </div>
         )}
       </Page>
       {viewing && (
         <div className="xmb-wait" style={{ position: "absolute", top: 0, bottom: 0, left: "calc(-1 * var(--xmb-edge, 0px))", right: "calc(-1 * var(--xmb-edge, 0px))", background: "#000" }}>
-          <img src={viewing} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain" }} />
+          {viewing.video ? (
+            <video ref={player} src={viewing.src} autoPlay style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain" }} />
+          ) : (
+            <img src={viewing.src} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain" }} />
+          )}
           {!menu && (
             <div className="xmb-text" style={{ position: "absolute", left: 24, bottom: 16, fontSize: 15, opacity: 0.85 }}>
-              △ Options&nbsp;&nbsp;&nbsp;○ Back
+              {viewing.video ? "✕ Play / Pause" : "△ Options"}&nbsp;&nbsp;&nbsp;○ Back
             </div>
           )}
         </div>

@@ -1,5 +1,6 @@
 // The text box over what Search for Game has found.
 import { useEffect, useRef } from "react";
+import { Glyph } from "./common";
 
 const CSS = `
 .xmb-find-cursor { display: inline-block; width: 2px; height: 24px; vertical-align: -5px; background: #fff; animation: xmbFindCursor 1s steps(1) infinite; }
@@ -39,7 +40,15 @@ export function SearchField({ text, at, typing, faded, empty, typed }: { faded: 
         {chars.slice(at).join("")}
         {!typing && !text && <span style={{ opacity: 0.6 }}>Game name</span>}
       </span>
-      {!typing && <span style={{ fontSize: 16, opacity: 0.75, whiteSpace: "nowrap", paddingLeft: 12 }}>{empty ? "✕ / □" : "□"} Type</span>}
+      {!typing && <span style={{ fontSize: 16, opacity: 0.75, whiteSpace: "nowrap", paddingLeft: 12, display: "flex", alignItems: "center", gap: 7 }}>
+          {empty && (
+            <>
+              <Glyph b="face-dn" size={20} />/
+            </>
+          )}
+          <Glyph b="face-lf" size={20} />
+          Type
+        </span>}
     </div>
   );
 }

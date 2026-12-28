@@ -34,6 +34,7 @@ declare module "@decky/api" {
 }
 
 declare module "@decky/ui" {
+  export function afterPatch(object: any, property: string, handler: (args: any[], ret: any) => any): { unpatch(): void };
   import { ComponentType, CSSProperties, ReactNode } from "react";
   export const Focusable: ComponentType<{ style?: CSSProperties; children?: ReactNode; [prop: string]: any }>;
   export const PanelSection: ComponentType<{ title?: string; children?: ReactNode }>;

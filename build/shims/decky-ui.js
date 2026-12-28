@@ -16,5 +16,6 @@ export const {
   showContextMenu,
   showModal,
   TextField,
+  afterPatch,
   useParams,
 } = D;

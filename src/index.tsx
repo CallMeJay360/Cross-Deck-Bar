@@ -5,6 +5,7 @@ import { dropOrder } from "./checkout";
 import { lastTrophyAppid, TROPHY_ROUTE } from "./library";
 import { HOME_ROUTE, IN_GAME_ROUTE, watchSteamButton } from "./ingame";
 import { musicStop } from "./music";
+import { patchNotifications } from "./notifications";
 import { SafeBoundary } from "./safety";
 import { initSettings, updateSettings, useSettings } from "./settings";
 import { startControllerGlyphs } from "./glyphs";
@@ -98,6 +99,24 @@ function QuickAccessPanel() {
           />
         </PanelSectionRow>
       </PanelSection>
+      <PanelSection title="Notifications">
+        <PanelSectionRow>
+          <ToggleField
+            label="PS3 Notifications"
+            description="Steam's pop-ups as the PS3's banner, at the top right. Off: Steam's own."
+            checked={s.ps3Notifications}
+            onChange={(v: boolean) => updateSettings({ ps3Notifications: v })}
+          />
+        </PanelSectionRow>
+        <PanelSectionRow>
+          <ToggleField
+            label="Notification Sound"
+            description="Off: silent, but for trophies."
+            checked={s.notificationSound}
+            onChange={(v: boolean) => updateSettings({ notificationSound: v })}
+          />
+        </PanelSectionRow>
+      </PanelSection>
       <PanelSection title="Music">
         <PanelSectionRow>
           <ToggleField
@@ -141,6 +160,7 @@ export default definePlugin(() => {
   initThemes();
   const stopGlyphs = startControllerGlyphs();
   const unpatchSounds = patchSteamSounds();
+  const unpatchNotifications = patchNotifications();
   routerHook.addRoute(TROPHY_ROUTE, TrophyRoute, { exact: true });
   const homePatch = routerHook.addPatch(HOME_ROUTE, (props: any) => {
     const original = props.children;
@@ -169,6 +189,7 @@ export default definePlugin(() => {
       dropOrder();
       stopGlyphs();
       unpatchSounds();
+      unpatchNotifications();
       routerHook.removeRoute(TROPHY_ROUTE);
       routerHook.removePatch(HOME_ROUTE, homePatch);
     },

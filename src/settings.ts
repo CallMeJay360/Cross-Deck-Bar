@@ -17,6 +17,8 @@ export interface Settings {
   startupSound: string; // the splash's sound, if not the built-in chime: the chosen file's name (the backend keeps a copy)
   inGame: boolean; // the Steam button in a game opens the XMB over it, as the PS button did
   sounds: boolean;
+  ps3Notifications: boolean; // Steam's pop-ups as the PS3's banner, at the top right (notifications.tsx)
+  notificationSound: boolean; // those play Steam's sounds (trophies chime either way)
   gameConfirm: "launch" | "menu" | "page"; // what ✕ does on a game (△ opens its options); renamed from gameAction, so the new default applies
   installedOnly: boolean; // Game column shows installed games only
   // Folders in the Game column besides All Games (△ there to choose): Favorites, installed games, Steam's other collections
@@ -60,6 +62,8 @@ export const DEFAULTS: Settings = {
   startupSound: "",
   inGame: true,
   sounds: true,
+  ps3Notifications: true,
+  notificationSound: false,
   gameConfirm: "launch",
   installedOnly: true,
   gameFavorites: false,

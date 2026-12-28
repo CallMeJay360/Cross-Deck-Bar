@@ -68,6 +68,7 @@ import { Icon, IconName } from "./icons";
 import { GameDeleteScreen, GameInstallScreen, GameTile, manageButton, INSTALL_BAR, INSTALL_ICON, INSTALL_TEXT_X, ProgressBar } from "./installing";
 import { ConfirmScreen, Page, WAIT_RULE_BOTTOM, WAIT_RULE_TOP } from "./pages";
 import messagePng from "../icons/message.png";
+import { useBannerShowing } from "../notifications";
 import onlinePng from "../icons/online.png";
 import { GAME_GROUPS, GAME_SORTS, SHOT_VIEWS, VIDEO_GROUPS, buildCategories, Category, friendsCategory, inGameCategories, inGameId, Item, letterFrom, GAME_COLUMNS, GameColumn, columnOf, screenshotsCategory, settingsCategory, SubOption, systemUpdateItem } from "./model";
 import { glowColor, rgb, sheetColor, themeColor } from "./theme";
@@ -173,6 +174,7 @@ function openLevel(memory: Memory, catId: string, above: Level[], folder: Item, 
  * starting on it each time, with Quit Game over it; `resumed`: where it was left instead (back from the layout editor).
  */
 export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolean }) {
+  const bannerUp = useBannerShowing();
   const [s] = useSettings();
   const [memory] = useState<Memory>(() => {
     if (!inGame) return homeMemory;
@@ -1381,12 +1383,14 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const blurred = stack[0]?.folder.id === "achievements" || !!(card && current?.friend) || themeBusy || updating;
   // The clock's hands wind round again each time it comes back (from a page over it, a photo, a menu), as on the PS3.
   const clockHidden = !!(panel || screen || card || asking || viewing || switching || cartOpen || storeOpen || (updating && !updateGoing));
+  // (and a notification's banner takes the status bar's place while it's up)
+  const barHidden = clockHidden || bannerUp;
   const [clockShown, setClockShown] = useState(0);
-  const clockWasHidden = useRef(clockHidden);
+  const clockWasHidden = useRef(barHidden);
   useEffect(() => {
-    if (clockWasHidden.current && !clockHidden) setClockShown((n) => n + 1);
-    clockWasHidden.current = clockHidden;
-  }, [clockHidden]);
+    if (clockWasHidden.current && !barHidden) setClockShown((n) => n + 1);
+    clockWasHidden.current = barHidden;
+  }, [barHidden]);
 
   return (
     <Focusable
@@ -1456,7 +1460,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
           <Stage box={box}>
             {banner && <GroupBanner key={banner.n} label={banner.label} icon={banner.icon} options={banner.options} />}
             {s.clock && (
-              <div style={{ opacity: clockHidden ? 0 : 1, transition: "opacity 200ms" }}>
+              <div style={{ opacity: barHidden ? 0 : 1, transition: "opacity 200ms" }}>
                 <StatusBar now={now} status={status} shown={clockShown} />
               </div>
             )}

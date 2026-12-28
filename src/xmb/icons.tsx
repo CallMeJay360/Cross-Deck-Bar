@@ -55,6 +55,7 @@ export type IconName =
   | "game"
   | "network"
   | "friends"
+  | "message"
   | "move"
   | "folder"
   | "gamesFolder"
@@ -214,6 +215,7 @@ const GLYPHS: Record<Exclude<IconName, "setting">, JSX.Element> = {
     </g>
   ),
   // Two people, the one behind (smaller, up and to the right) with a gap cut where the one in front overlaps it.
+  message: <path fill="currentColor" d="M12 12h40a6 6 0 0 1 6 6v22a6 6 0 0 1-6 6H30L17 56V46h-5a6 6 0 0 1-6-6V18a6 6 0 0 1 6-6Z" />,
   friends: (
     <g fill="currentColor" transform="translate(0 0.7)">
       <path d={FRIEND_BEHIND} />

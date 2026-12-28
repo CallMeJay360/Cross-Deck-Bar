@@ -705,6 +705,29 @@ function audioSettings(dir: AudioDirection, level: [string, string, string], dev
   ];
 }
 
+/** Settings > Notification Settings: the XMB's own. */
+const notificationFolder: Item = {
+  id: "s-notifications",
+  label: "Notification Settings",
+  icon: "message",
+  children: () => [
+    onOffSetting(
+      "ntf-ps3",
+      "PS3 Notifications",
+      "Shows Steam's notifications as the PS3's banner, at the top right.",
+      () => getSettings().ps3Notifications,
+      (on) => updateSettings({ ps3Notifications: on }),
+    ),
+    onOffSetting(
+      "ntf-sound",
+      "Notification Sound",
+      "Plays a sound with notifications. Trophies chime either way.",
+      () => getSettings().notificationSound,
+      (on) => updateSettings({ notificationSound: on }),
+    ),
+  ],
+};
+
 /** Settings > Sound Settings: as Steam's own Audio page has them (set from here), then that page itself. */
 const soundFolder: Item = {
   id: "s-audio",
@@ -1406,6 +1429,7 @@ export const settingsCategory = (): Category => ({
       dateTimeFolder,
       displayFolder,
       soundFolder,
+      notificationFolder,
       controllerFolder,
       bluetoothFolder,
       networkFolder,

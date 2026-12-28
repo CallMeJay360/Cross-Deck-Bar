@@ -2,7 +2,7 @@
 // home is shown, so new installs / collections appear without a restart.
 import { addVideoFolder, allVideos, openClip, removeVideoFolder, Video } from "../videos";
 import { DATE_FORMATS, formatDateTime, TIME_FORMATS } from "../datetime";
-import { clearInbox, dismissNotice, InboxEntry, loadInbox } from "../inbox";
+import { ChatEntry, clearInbox, dismissNotice, InboxEntry, loadChats, loadInbox, openChat } from "../inbox";
 import { Friend, loadFriends, loadMe, MY_STATUSES, myStatus, openFriendGame, openProfile, setMyStatus } from "../friends";
 import {
   allGameIds,
@@ -161,7 +161,7 @@ export interface Item {
   choices?: Choices; // a setting: ✕ opens its options in the side panel
   friend?: Friend; // a Steam friend: drawn as a PS3 friend entry
   me?: true; // you, atop the friends: ✕ shows your profile
-  notice?: true; // one of Notifications': drawn as a friend entry, but ✕ answers it (not their profile)
+  notice?: true; // one of Notifications' or Chats': drawn as a friend entry, but ✕ answers it (not their profile)
   dismiss?: () => void; // □ takes it off the list
   actions?: () => Action[]; // ✕ opens these in the side panel
   value?: string; // shown in the value column, as a setting's is (Hostname)
@@ -200,6 +200,7 @@ function friendItem(f: Friend): Item {
       label: "Options",
       actions: () => [
         { id: "profile", label: "View Profile", icon: "users", run: () => openProfile(f) },
+        { id: "chat", label: "Open Chat", icon: "chat", run: () => openChat(Number(BigInt.asUintN(32, BigInt(f.steamid)))) },
         ...(f.appid ? [{ id: "game", label: "Game Details", sub: f.game, icon: "game" as IconName, run: () => openFriendGame(f) }] : []),
       ],
     },
@@ -245,6 +246,45 @@ function inboxItem(): Item {
       const items = loadInbox().map(noticeItem);
       return items.length ? items : [{ id: "none", label: "No new notifications", icon: "bell" }];
     },
+  };
+}
+
+/** One of Chats': ✕ opens the conversation. */
+function chatItem({ account, from, open }: ChatEntry): Item {
+  return {
+    id: `chat:${account}`,
+    label: from.name,
+    friend: from,
+    notice: true,
+    run: open,
+    options: {
+      label: "Options",
+      actions: () => [
+        { id: "chat", label: "Open Chat", icon: "chat", run: open },
+        { id: "profile", label: "View Profile", icon: "users", run: () => openProfile(from) },
+      ],
+    },
+  };
+}
+
+/** Friends & Chat: your conversations, and Steam's own friends list in its side panel. */
+function friendsChatItem(): Item {
+  return {
+    id: "friends",
+    label: "Friends & Chat",
+    icon: "mail",
+    children: () => [
+      {
+        id: "chats",
+        label: "Chats",
+        icon: "chats",
+        children: () => {
+          const items = loadChats().map(chatItem);
+          return items.length ? items : [{ id: "none", label: "No chats yet", icon: "chats" }];
+        },
+      },
+      { id: "steam", label: "Steam Friends", icon: "steam", run: sys.openFriends },
+    ],
   };
 }
 
@@ -1495,7 +1535,7 @@ export const friendsCategory = (): Category => ({
   icon: "friends",
   items: [
     inboxItem(),
-    { id: "friends", label: "Friends & Chat", icon: "chat", run: sys.openFriends },
+    friendsChatItem(),
     ...[loadMe()].filter((m) => !!m).map(meItem),
     ...loadFriends().map(friendItem),
   ],

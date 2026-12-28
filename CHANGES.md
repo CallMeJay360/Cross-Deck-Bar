@@ -4,9 +4,18 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## Additions
 
+### Chat
+- **Friends > Friends & Chat** is now a folder with the PS3's message icon: **Chats** (friends you have a conversation with, latest first) and **Steam Friends** (Steam's side panel, as before).
+- A chat opens as the PS3's Message page: the friend at the top, messages stacked under their names, and **Reply**, which opens Steam's keyboard. Opening a chat marks it as read.
+- Emoticons, stickers and pictures are shown.
+- Up from Reply lights the chat box; ✕ goes into it, a message at a time.
+- ✕ on a picture shows it full screen; △ has **Save Image** and **Copy to Clipboard**.
+- ✕ on a game invite, while the friend is still in that game: **Join Game** or **Decline**.
+- **Open Chat** is in a friend's △ menu.
+
 ### Notifications in Friends
 - **Friends > Notifications**, above Friends & Chat, with a count of what's waiting: game invites, friend requests and unread messages.
-- ✕ on an invite or friend request: **Accept**, **Decline** or **View Profile**. ✕ on a message opens that chat in Steam's side panel, so ○ backs out.
+- ✕ on an invite or friend request: **Accept**, **Decline** or **View Profile**, in the same small list as other options. ✕ on a message opens that chat, and ○ backs out.
 - A game invite is one entry, not an invite and a message. It can be accepted while the friend is still in the game; after that ✕ opens the chat.
 - **□** dismisses one; **△** has **Dismiss** and, apart at the top, **Clear All**. These only take it off the XMB: nothing is declined, deleted or marked read in Steam.
 - The status bar's envelope goes by the same list.
@@ -61,6 +70,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 - Delete asks first, starting on **No**. It removes the copy on the device and keeps an uploaded one on your profile; one that's only on your profile is deleted from there.
 
 ### Controller symbols
+- **XMB** is now the default.
 - New **XMB** option (Settings → Controller Settings → Controller Symbols): thin white ✕ ○ □ △, plus Start, Select and D-pad, also used on the trophy and Store screens.
 - Start, Select and D-pad images are from RetroArch's Systematic set ([retroarch-assets](https://github.com/libretro/retroarch-assets), CC BY 4.0).
 

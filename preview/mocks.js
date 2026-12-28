@@ -481,11 +481,54 @@
       GameInviteStore: { GetPendingInvites: () => pending },
       FriendChatStore: {
         GetUnreadFriendMessageCount: () => 1,
-        m_rgFriendChats: [{ m_unAccountIDFriend: 3, unread_message_count: 1, time_last_message: Math.floor(Date.now() / 1000) - 90000, m_strLastMessage: "you on tonight?" }],
+        m_rgFriendChats: [
+          { m_unAccountIDFriend: 3, unread_message_count: 1, time_last_message: Math.floor(Date.now() / 1000) - 90000, m_strLastMessage: "you on tonight?" },
+          { m_unAccountIDFriend: 1, unread_message_count: 0, time_last_message: Math.floor(Date.now() / 1000) - 600000, m_strLastMessage: "gg, same time next week" },
+        ],
       },
     },
     UIStore: { ShowFriendChatDialog() {} },
   };
+
+  const chatStore = window.g_FriendsUIApp.ChatStore.FriendChatStore;
+  const t = Math.floor(Date.now() / 1000);
+  const said = (from, at, text) => ({ unAccountID: from, rtTimestamp: at, strMessageInternal: text });
+  for (const chat of chatStore.m_rgFriendChats) {
+    const who = chat.m_unAccountIDFriend;
+    Object.assign(chat, {
+      m_rgChatMessages: [
+        said(who, t - 90400, "You on tonight?"),
+        said(0, t - 90300, "Yeah, give me ten minutes"),
+        said(0, t - 90280, "Just finishing this level"),
+        said(who, t - 90100, "Cool [emoticon]steamhappy[/emoticon]"),
+        said(who, t - 90050, '[sticker type="Black Cat" limit="0"][/sticker]'),
+        said(who, t - 90000, chat.m_strLastMessage),
+      ],
+      m_bReceivedChatLogs: true,
+      LoadChatLogs() {},
+      IsMoreHistoryAvailable: () => false,
+      OnActivate() {
+        this.unread_message_count = 0;
+      },
+      async SendChatMessage(text) {
+        this.m_rgChatMessages.push(said(0, Math.floor(Date.now() / 1000), text));
+      },
+    });
+  }
+  const jordan = chatStore.m_rgFriendChats.find((c) => c.m_unAccountIDFriend === 3);
+  jordan.m_rgChatMessages.splice(
+    -1,
+    0,
+    said(3, t - 90040, "[img src=https://cdn.cloudflare.steamstatic.com/steam/apps/620/header.jpg][/img]"),
+    said(3, t - 90020, '[lobbyinvite appid="620" lobbyid="1"][/lobbyinvite]'),
+  );
+  const live = { appID: 620, AcceptGameInvite: () => toast("Invite accepted"), DismissInvite() {} };
+  Object.assign(window.g_FriendsUIApp.ChatStore.GameInviteStore, {
+    m_mapGameInvites: new Map([[3, new Map([[t - 90020, live]])]]),
+    m_mapLatestInvite: new Map([[3, live]]),
+  });
+  people[3].persona.m_unGamePlayedAppID = 620;
+  chatStore.GetFriendChat = (id) => chatStore.m_rgFriendChats.find((c) => c.m_unAccountIDFriend === id);
 
   // Starting a game: here it's "ready" a moment later, so the launch and its startup splash are seen through.
   const history = { location: { pathname: "/library/home" }, push() {}, replace() {}, goBack() {} };

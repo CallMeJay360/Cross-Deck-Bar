@@ -1,5 +1,6 @@
 // What's waiting for you, for Friends > Notifications: game invites, friend requests and unread messages, read from
 // Steam's friends UI's own stores (names confirmed on device 2026-12).
+import { showChat } from "./chat";
 import { formatDate, formatTime } from "./datetime";
 import { Friend, personFriend } from "./friends";
 import { signal } from "./signal";
@@ -38,8 +39,12 @@ const steamChat = lookup<any>(() =>
   ),
 );
 
-/** A friend's chat in the side panel, where B goes back; if Steam's way of doing that can't be found, the friends list. */
-function openChat(account: number) {
+/**
+ * A friend's chat: the XMB's message screen. If Steam's chats can't be read for it, Steam's own in the side panel (where B
+ * goes back), or failing that the friends list.
+ */
+export function openChat(account: number) {
+  if (showChat(account)) return;
   try {
     const chat = steamChat();
     if (chat) return void chat.ShowFriendChatDialog(global().SteamUIStore.WindowStore.GamepadUIMainWindowInstance, { GetAccountID: () => account });
@@ -145,6 +150,43 @@ const messages = (): InboxEntry[] =>
     .sort((a: any, b: any) => b.time_last_message - a.time_last_message)
     .map(message)
     .filter((entry): entry is InboxEntry => !!entry);
+
+/** A line of chat as words: Steam's markup taken out, an invite or a picture said as what it is. */
+function words(said: string): string {
+  if (INVITE.test(said)) return "Game invite";
+  if (/^\s*\[sticker\b/i.test(said)) return "Sticker";
+  if (/^\s*\[(img|image)\b/i.test(said) || /^\s*https?:\/\/images\.steamusercontent\.com\//i.test(said)) return "Picture";
+  return said.replace(/\[[^\]]*\]/g, "").trim();
+}
+
+export interface ChatEntry {
+  account: number;
+  from: Friend; // its line under their name: the last thing said, and when
+  open: () => void;
+}
+
+/** Friends & Chat > Chats: every friend you've a conversation with, the latest first. */
+export function loadChats(): ChatEntry[] {
+  try {
+    return [...(app()?.ChatStore?.FriendChatStore?.m_rgFriendChats ?? [])]
+      .filter((chat: any) => chat.time_last_message > 0 && !chat.is_blocked_friend)
+      .sort((a: any, b: any) => b.time_last_message - a.time_last_message)
+      .map((chat: any) => {
+        const account: number = chat.m_unAccountIDFriend;
+        const last = words(String(chat.m_strLastMessage ?? ""));
+        const unread = chat.unread_message_count > 0 ? `${chat.unread_message_count} new` : "";
+        const from = personFriend(uiStore().GetPlayer(account), line([unread, last].filter(Boolean).join("  \u00b7  "), chat.time_last_message));
+        const open = () => {
+          openChat(account);
+          setTimeout(changed.notify, 1500);
+        };
+        return { account, from, open };
+      });
+  } catch (e) {
+    console.warn("[DeckyXMB] chats not read", e);
+    return [];
+  }
+}
 
 // What's been cleared from the list: hidden here only. Nothing is turned down or marked read in Steam.
 const CLEARED = "DeckyXMB.clearedNotifications";

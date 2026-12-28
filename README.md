@@ -63,7 +63,7 @@ Recorded on a Steam Machine.
   - Your own entry at the top, with your level, latest trophies and colour.
 - **Settings:** the PS3's settings, made with Steam's own:
   - System Update; Theme; Date and Time; Display; Sound; Controller; Bluetooth; Network.
-  - Controller Symbols sets the button symbols shown throughout Steam: DualShock 3, DualShock 2 or Steam's own (CSSLoader Icon Replacers will work).
+  - Controller Symbols sets the button symbols shown throughout Steam: XMB (the default), DualShock 3, DualShock 2 or Steam's own (CSSLoader Icon Replacers will work).
 - **Game music on hover:** with [ThemeDeck](https://github.com/BrenticusMaximus/ThemeDeck), resting on a game plays its ThemeDeck track. It plays on while a game starts, fading out as the game comes on.
 - **Power items** (Suspend, Restart, Switch to Desktop, Turn Off) ask first, as the PS3 does.
 

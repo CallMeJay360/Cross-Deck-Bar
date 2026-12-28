@@ -1,7 +1,9 @@
 import { Focusable, GamepadButton } from "@decky/ui";
 import { ComponentProps, CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Friend, friendGameArt, loadFriends, loadMe, openProfile, Presence, useMyStatus } from "../friends";
+import { onShowChat } from "../chat";
 import { inboxChanged, loadInbox, useInbox } from "../inbox";
+import { ChatScreen } from "./ChatScreen";
 import { PROFILE_COLOURS, refreshFriendProfile, refreshProfile, useFriendProfile, useProfile } from "../profile";
 import {
   isShortcut,
@@ -321,6 +323,17 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const [updating, setUpdating] = useState(false); // System Update, in place of the XMB
   const [updateGoing, setUpdateGoing] = useState(false); // (one's being downloaded in it)
   const [viewing, setViewing] = useState(false); // the selected screenshot, full screen
+  const [chatting, setChatting] = useState<number | null>(null); // the friend whose messages are shown (their account)
+  useEffect(
+    () =>
+      onShowChat((account) => {
+        if (!onScreen(rootRef.current)) return false;
+        setCard(null);
+        setChatting(account);
+        return true;
+      }),
+    [],
+  );
   // A video file playing over everything.
   const [playing, setPlaying] = useState<{ url: string; label: string; cut?: Cut } | null>(null);
   const player = useRef<HTMLVideoElement>(null);
@@ -618,7 +631,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       }
     } else if (it.actions) {
       playSound("open");
-      setPanel({ actions: it.actions(), sel: 0 });
+      setPanel({ actions: it.actions(), sel: 0, ...(it.notice ? { plain: true } : {}) }); // (Accept, Decline: the same small list as other options)
     } else if (it.choices) {
       playSound("open");
       const at = it.choices.options.findIndex((o) => o.value === it.choices!.current());
@@ -1381,9 +1394,10 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const holdMenu = !inGame && homeMenu !== null;
   const menuInput = useRef<MenuInput>();
   const updateInput = useRef<MenuInput>(); // (System Update likewise)
+  const chatInput = useRef<MenuInput>(); // (and a friend's messages)
   const cartInput = useRef<MenuInput>(); // (the shopping cart likewise, while it's open)
   const storeInput = useRef<MenuInput>(); // (and the Store, the cart over it)
-  const passTo = holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : undefined;
+  const passTo = holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : chatting !== null ? chatInput : undefined;
   const toMenu = (k: keyof MenuInput) => (passTo ? (e: any) => (storeAway() ? consume : (passTo.current?.[k] ?? consume))(e) : undefined);
   const idle = launching || passTo ? consume : undefined;
 
@@ -1393,7 +1407,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const themeBusy = panel?.setting?.id === "th-theme" || !!installing || themeSwitching();
   const blurred = stack[0]?.folder.id === "achievements" || !!(card && current?.friend) || themeBusy || updating;
   // The clock's hands wind round again each time it comes back (from a page over it, a photo, a menu), as on the PS3.
-  const clockHidden = !!(panel || screen || card || asking || viewing || switching || cartOpen || storeOpen || (updating && !updateGoing));
+  const clockHidden = !!(panel || screen || card || asking || viewing || switching || cartOpen || storeOpen || (updating && !updateGoing) || chatting !== null);
   // (and a notification's banner takes the status bar's place while it's up)
   const barHidden = clockHidden || bannerUp;
   const [clockShown, setClockShown] = useState(0);
@@ -1416,7 +1430,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         panel || !current?.game ? "Select" : s.gameConfirm === "launch" && current.game.installed ? (isRunning(current.game) ? "Resume" : "Play") : "Open"
       }
       onCancelButton={toMenu("back") ?? idle ?? h.back}
-      onCancelActionDescription={inFolder || confirm || panel || screen || card ? "Back" : undefined}
+      onCancelActionDescription={inFolder || confirm || panel || screen || card || chatting !== null ? "Back" : undefined}
       onOptionsButton={toMenu("options") ?? idle ?? h.options}
       onOptionsActionDescription={card ? undefined : (current?.options?.label ?? (current?.game || current?.picture || columnMenu || shotMenu || cat.id === "video" ? "Options" : undefined))}
       onMenuButton={toMenu("options") ?? idle ?? h.options}
@@ -1480,8 +1494,8 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
               style={{
                 position: "absolute",
                 inset: 0,
-                opacity: switching || screen || card || asking || updating ? 0 : 1,
-                transition: switching || screen || card || asking || updating ? "opacity 200ms ease-out" : "opacity 500ms ease-in",
+                opacity: switching || screen || card || asking || updating || chatting !== null ? 0 : 1,
+                transition: switching || screen || card || asking || updating || chatting !== null ? "opacity 200ms ease-out" : "opacity 500ms ease-in",
               }}
             >
               {/* (faint behind the column at full size, which runs over it, as on the PS3) */}
@@ -1541,6 +1555,17 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
             </div>
             {installing ? <InstallScreen p={installing} /> : sync ? <SyncScreen p={sync} /> : switching && <PleaseWait title="Theme" icon="theme" />}
             {updating && <UpdateScreen input={updateInput} close={() => setUpdating(false)} going={setUpdateGoing} />}
+            {chatting !== null && (
+              <ChatScreen
+                key={chatting}
+                account={chatting}
+                input={chatInput}
+                close={() => {
+                  setChatting(null);
+                  inboxChanged(); // (read now: the lists say so)
+                }}
+              />
+            )}
             {screen &&
               (screen.remove ? (
                 <GameDeleteScreen key={screen.remove} appid={screen.remove} title={screen.title} art={screen.art ?? []} onEnd={() => (deleteOver.current = true)} />

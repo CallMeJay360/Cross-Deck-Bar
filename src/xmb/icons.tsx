@@ -1,11 +1,14 @@
 // White XMB-style glyphs on a 64×64 grid. Filled shapes use currentColor.
 import { themeIcon } from "../themes";
+import chatsPng from "../icons/chats.png";
 import friendsPng from "../icons/friends.png";
 import gamePng from "../icons/game.png";
+import mailPng from "../icons/mail.png";
 import musicPng from "../icons/music.png";
 import networkPng from "../icons/network.png";
 import photoPng from "../icons/photo.png";
 import settingsPng from "../icons/settings.png";
+import steamPng from "../icons/steam.png";
 import usersPng from "../icons/users.png";
 import videoPng from "../icons/video.png";
 // The PS3's own Settings icons (the wrench already on them, but for System Update's).
@@ -30,6 +33,10 @@ const CATEGORY_PNG: Partial<Record<IconName, string>> = {
   game: gamePng,
   network: networkPng,
   friends: friendsPng,
+  // Friends & Chat and what's in it: the PS3's message and paper plane, and Steam's mark.
+  mail: mailPng,
+  chats: chatsPng,
+  steam: steamPng,
   update: updatePng,
 };
 
@@ -56,6 +63,9 @@ export type IconName =
   | "network"
   | "friends"
   | "message"
+  | "mail"
+  | "chats"
+  | "steam"
   | "bell"
   | "decline"
   | "move"
@@ -225,6 +235,16 @@ const GLYPHS: Record<Exclude<IconName, "setting">, JSX.Element> = {
   ),
   decline: <path fill="none" stroke="currentColor" strokeWidth="7" strokeLinecap="round" d="M16 16l32 32M48 16L16 48" />,
   message: <path fill="currentColor" d="M12 12h40a6 6 0 0 1 6 6v22a6 6 0 0 1-6 6H30L17 56V46h-5a6 6 0 0 1-6-6V18a6 6 0 0 1 6-6Z" />,
+  // (the pictures above are what's shown; these only where the XMB's own drawn icons are asked for)
+  mail: <path fill="currentColor" fillRule="evenodd" d="M8 17h48v32H8zM42 23v9h8v-9z" />,
+  chats: <path fill="currentColor" d="M6 14h52L44 52 32 40l-9 8V34z" />,
+  steam: (
+    <g {...S}>
+      <circle cx="43" cy="24" r="13" />
+      <circle cx="43" cy="24" r="5" />
+      <path d="M8 34l20 9M32 30L18 40M38 36l-10 10" />
+    </g>
+  ),
   friends: (
     <g fill="currentColor" transform="translate(0 0.7)">
       <path d={FRIEND_BEHIND} />

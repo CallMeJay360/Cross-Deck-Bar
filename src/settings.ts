@@ -91,7 +91,7 @@ export const DEFAULTS: Settings = {
   brightness: "0",
   deepBlacks: "off",
   themeResolution: "native",
-  controllerGlyphs: "ds2",
+  controllerGlyphs: "xmb",
   profileColour: "",
 };
 

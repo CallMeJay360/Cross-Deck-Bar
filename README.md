@@ -1,85 +1,84 @@
-# DeckyXMB
+# Cross-Deck-Bar
 
 A [Decky Loader](https://decky.xyz) plugin that replaces the Steam Deck home screen with a PS3-style **XrossMediaBar**.
 
-![DeckyXMB on the Steam Deck](docs/xmb_preview.webp)
+Forked by **CallMeJay** from [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB), originally created by **InsaneCallum**.
+
+## A fully fledged upgrade: over 20 new features, changes and fixes
+
+This isn't a small tweak. Cross-Deck-Bar takes DeckyXMB and builds a lot more on top of it:
+
+- 💬 **A full chat inside the XMB**, with friends, invites, stickers, pictures and videos, plus **Join Game** straight from your friends list
+- 🔔 **PS3-style notifications** and trophy banners, on the home screen and in games
+- 🚀 **The PS3's game start splash and chime** when you launch a game, with your own text and sound
+- 🎮 **A far more powerful Game column**: search, sorting, grouping, running and paused games, and delete
+- 📸 **Screenshots and videos** you can view, share and delete without leaving the XMB
+- 👥 **Multiple accounts**, Add Friend, Theme Shuffle, a battery icon and new icons
+- 🛠️ **Fixes for animated PS3 themes** that played wrongly or looked washed out
+
+[See everything that's new ↓](#what-this-fork-adds)
 
 Category bar: **Users · Settings · Screenshots · Soundtracks · Video · Game · Network · Friends**.
 
-## Install on the Steam Machine / Steam Deck
+## What this fork adds
+
+### Games
+- **Controller Settings** in a game's options menu, opens that game's controller layout directly, without going through Game Details. Press △ on a game.
+- **Square Button sorts the Game column.** Each press moves to the next grouping, such as Steam and non-Steam games or A to Z letter folders.
+- **Sort By and Group Content** in the options menu: Recently Played, A to Z or Z to A, in PS3-style folders. Press △ on a game in the Game column.
+- **Search for Game** at the top of the Game column: results appear as you type on Steam's keyboard. Go up to the top of the Game column.
+- **Running games** stay at the top of the column with a pulsing light. With [Pause Games](https://github.com/popsUlfr/SDH-PauseGames), a paused game shows a pause sign.
+- **Delete** an installed Steam game from the XMB, with PS3-style confirmation and progress screens. Press △ on the game, then **Delete**.
+- **Restyled options menu**, closer to the PS3's, in your theme colour.
+
+### Launching a game
+- **PS3 splash and chime when you launch a game**, including when you join a friend's game.
+- **Your own text and sound:** show "Steam Deck" or anything else, and use your own audio file. Leave the text empty to turn the splash off. Change these in **Settings > System Settings > Startup Text** and **Startup Sound** (△ on Startup Sound to play it, choose a file or go back to the built-in one).
+
+### Notifications
+- **PS3-style banners** at the top right replace Steam's pop-ups, on the home screen and in games. Prefer Steam's own pop-ups? Turn off **PS3 Notifications** in **Settings > Notification Settings**, or in Quick Access (…).
+- **Trophy banners** with bronze, silver or gold cups. Only trophies make a sound unless you turn sounds on. Turn sounds on for other notifications with **Notification Sound**, in the same place.
+- **Notifications folder** in Friends: accept or decline game invites and friend requests, and open unread messages. Find it in **Friends > Notifications**.
+
+### Friends and chat
+- **PS3-style chat inside the XMB**, with emoticons, stickers, pictures and videos. Find it in **Friends > Friends & Chat**.
+- **Join Game from a friend's options menu**, with no invite needed. Press △ on a friend who's in a game you own and can join.
+- **Open Chat** from a friend's options menu, and **Join Game** from an invite. Press △ on a friend for Open Chat.
+- **Add Friend** with a friend code. Find it in **Friends > Friends & Chat > Add Friend**.
+- **Copy and paste** text, pictures and videos. In a chat, press △ on a message to copy it; **Paste** is beside Reply.
+- **Save chat pictures** to the Screenshots column, and delete them when you're done. Press ✕ on a picture, then △ for **Save Image**. To delete one, press △ on it in the Screenshots column.
+
+### Screenshots and video
+- **Screenshot options:** View, Share and Delete without leaving the XMB. Press △ or Start on a screenshot.
+- **Square Button sorts screenshots:** By Game, Local Only or Uploaded to Steam. Use it in the Screenshots column.
+- **Share to Chat** for screenshots and videos. Press △ on a screenshot or video, then **Share...**.
+- **Video column:** your Steam recordings and video files, with View, Edit, Share and Delete, and extra folders if you want them. Add folders in **Settings > Video Settings**.
+
+### Accounts, themes and looks
+- **Multiple accounts** in the Users column: switch accounts or add one.
+- **Theme Shuffle:** a different theme after a game, sleep, restart or desktop mode. Off to begin with; turn it on in **Settings > Theme Settings > Theme Shuffle**.
+- **Animated themes fixed:** frame-sheet animations play properly (such as Assassin's Creed Revelations and Destiny), and Iron Man is no longer washed out.
+- **Battery icon** beside the clock, with an optional percentage. Turn the percentage on in **Settings > System Settings > Battery Percentage**.
+- **XMB controller symbols:** a slim, original-style set, now the default. Pick another set in **Settings > Controller Settings > Controller Symbols**.
+- **New see-through icons.**
+
+The full details are in [CHANGES.md](CHANGES.md).
+
+## Also included, from the original DeckyXMB
+
+- The animated wave, and support for your own PS3 themes (`.p3t` or `.pkg`), including dynamic themes.
+- A PS3 Store-style Steam Store.
+- Steam achievements shown as PS3 trophies.
+- Soundtracks, Friends and PS3-style Settings.
+
+## Install
 
 1. Install Decky Loader. In Decky settings → General, turn on **Developer mode**.
-2. Copy `DeckyXMB-x.y.z.zip` to the Deck, then go to Decky → Developer → **Install Plugin from ZIP**.
+2. Copy `Cross-Deck-Bar-x.y.z.zip` to the Deck, then go to Decky → Developer → **Install Plugin from ZIP**.
 
-Turning off "Use XMB as Home" or uninstalling the plugin brings Steam's normal home back right away. If a Steam update breaks something, the plugin falls back to Steam's home.
+Turning off "Use XMB as Home" or uninstalling the plugin brings Steam's normal home back.
 
 PS3 themes, packages and `.rap` files are not included. Use your own.
-
-## Previews
-
-Recorded on a Steam Machine.
-
-| | |
-| :---: | :---: |
-| **Games**<br>Moving through the Game column, each game's art and background fading in | **Profile and friends**<br>Your own profile card, then a friend's |
-| [![Moving through games in the Game column](docs/game_preview.webp)](docs/game_preview.mp4) | [![Your profile card and a friend's card](docs/friends_preview.webp)](docs/friends_preview.mp4) |
-| **Custom themes**<br>Installing a PS3 theme and applying it | **Theme colour**<br>Changing the Original theme's wave colour |
-| [![Installing and applying a PS3 theme](docs/theme_preview.webp)](docs/theme_preview.mp4) | [![Changing the wave colour](docs/colour_preview.webp)](docs/colour_preview.mp4) |
-| **Trophies**<br>A game's trophies, PS3-style | **Screenshots**<br>Screenshots by game, in a picture grid |
-| [![A game's trophy list](docs/trophy_preview.webp)](docs/trophy_preview.mp4) | [![Browsing screenshots](docs/screenshots_preview.webp)](docs/screenshots_preview.mp4) |
-| **Category**<br>Move an app between categories | **Custom Steam Store**<br>Steam Store, in classic PSN Store style |
-| [![Moving a game to another category](docs/movecat_preview.webp)](docs/movecat_preview.mp4) | [![Custom Steam Store](docs/store_preview.webp)](docs/store_preview.mp4) |
-
-## Features
-
-- **Themes**
-  - The Original theme's animated wave changes colour with the month and dims at night.
-  - Installs Official/Unofficial **PS3 themes** (`.p3t`, or the theme inside a PS3 `.pkg`), including **dynamic themes** with animated 3D backgrounds, drawn with WebGL and directed by the theme's own script.
-  - Licence-locked themes are unlocked with their `.rap`.
-  - A theme's icons replace the XMB's own, and its background can be dimmed or drawn at a lower resolution to save power.
-  - The PS3's own sound effects (cursor, select, back, error, trophies) replace Steam's UI sounds, in the XMB and the rest of Big Picture. A theme's own sound effects (cursor, select, back, options menu, questions) replace those, where it has them.
-- **Game**
-  - Folders for All Games, Favorites, Locally Installed Games and your Steam collections, each one switched on or off with △.
-  - Below the folders: your recently played games.
-  - The selected game's art fades in behind the menu, like PS3 game backgrounds.
-  - Starting a game plays the PS3's start-up: the menu zooms away and the game starts behind the XMB's background; once it's ready, the screen goes black but for the wave's sparkles, which spread towards you and fade, and the game is shown. Steam's launching page is never seen.
-  - ✕ on a game starts it; △ opens its options: Play, Trophies, Game Details, Move Category and More Options (Steam's own menu). What ✕ does can be changed in the Quick Access panel.
-- **Steam Store**, in the style of the PS3's PlayStation Store
-  - New Releases, Top Sellers, Special Offers, your Wishlist, Coming Soon, Free to Play, 28 genres and more, with search and sorting.
-  - Each game has its own page, with its price, age rating, reviews, Steam Deck compatibility, trailers and screenshots, editions and add-ons.
-  - Shopping Cart, Purchase Confirmation and Download List, as the PS3 had them. Buy with your Steam Wallet or a payment method already saved to your Steam account; anything else opens Steam's own checkout.
-  - Prices, purchases and your library all come from Steam. It's a new look for Steam's store, not a separate shop.
-- **Move Category** (△ on a game) picks it up: ◀ ▶ carry it to Soundtracks, Video, Game or Network, ✕ puts it down and ○ puts it back. For the "games" that aren't, such as Spotify, YouTube or Plex.
-- **Video:** an empty column, for those you move there.
-- **Trophies**
-  - Steam achievements shown as PS3 trophies. Rarity sets the grade: under 10% of players is gold, under 35% silver, otherwise bronze. Earning everything unlocks platinum.
-  - Trophy Collection (under Network) lists every game's trophies in the XMB, or on a full trophy page. It opens on the game you played last.
-  - **Group Content:** a game's trophies split by the DLC they came with (base game first, then each DLC with its own progress), from [Steam Hunters](https://steamhunters.com). Turn it on or off with △ on a game's trophies.
-  - Non-Steam games show their [RetroAchievements](https://retroachievements.org) trophies with [Emuchievements](https://github.com/Xriuk/Emuchievements): games it can't match are matched by name, through the account you've signed in to Emuchievements with.
-- **Screenshots:** the ones on the Deck and the ones uploaded to your Steam profile, by game, in a picture grid.
-- **Soundtracks:** the Steam soundtracks you own, with their track lists; downloaded tracks play right in the XMB.
-- **Friends**
-  - In the PS3 list style: avatar, presence and what they're playing. The selected friend gets the large card with their game art.
-  - Your own entry at the top, with your level, latest trophies and colour.
-  - △ on a friend in a game you can join offers **Join Game**, no invite needed.
-- **Settings:** the PS3's settings, made with Steam's own:
-  - System Update; Theme; Date and Time; Display; Sound; Controller; Bluetooth; Network.
-  - Controller Symbols sets the button symbols shown throughout Steam: XMB (the default), DualShock 3, DualShock 2 or Steam's own (CSSLoader Icon Replacers will work).
-- **Game music on hover:** with [ThemeDeck](https://github.com/BrenticusMaximus/ThemeDeck), resting on a game plays its ThemeDeck track. It plays on while a game starts, fading out as the game comes on.
-- **Power items** (Suspend, Restart, Switch to Desktop, Turn Off) ask first, as the PS3 does.
-
-## Your privacy
-
-**DeckyXMB doesn't collect, track or upload your data.** It has no analytics, no ads, no account to make and no server of its own.
-
-- **On your device:** your settings, themes and everything else DeckyXMB saves are stored locally.
-- **With Steam:** your library, friends, achievements, wishlist, cart and purchases are read and changed through the Steam client you're already signed in to.
-- **Payments:** these are handled by Steam's own checkout. DeckyXMB never asks for, sees or stores your card details.
-
-Two optional trophy features look things up elsewhere:
-
-- **DLC trophy groups** come from [Steam Hunters](https://steamhunters.com). When you open a game's trophies, it's sent that game's Steam app ID, and nothing about you or your account. Turn off Group Content (△ on a game's trophies) and it isn't contacted at all.
-- **RetroAchievements** trophies come from [RetroAchievements](https://retroachievements.org), using your own account there, and only if you've signed in through Emuchievements.
 
 ## Controls
 
@@ -87,39 +86,38 @@ Two optional trophy features look things up elsewhere:
 | --- | --- | --- |
 | D-pad ◀ ▶ | | Switch category (in a folder, ◀ goes back) |
 | D-pad ▲ ▼ | | Move through items |
-| L1 / R1 | | In All Games and other game folders, jump to the previous / next letter; elsewhere, 6 items up / down |
-| A | ✕ | Open the item. On a game: its options (or Play, or its page: set in Quick Access) |
+| L1 / R1 | | Jump by letter in game folders, or 6 items elsewhere |
+| A | ✕ | Open the item |
 | B | ○ | Back |
-| Y or ≡ | △ | Options for the selected item |
+| X | □ | Change grouping (Game, Screenshots, Video) or dismiss a notification |
+| Y or ≡ | △ | Options |
 
-Settings are in Quick Access (…) → DeckyXMB, and inside the XMB under Settings.
+## Your privacy
+
+The plugin has no analytics, no ads and no server of its own. Your settings, themes and saved pictures stay on your device. Friends, chat, accounts and purchases go through the Steam client you're already signed in to.
+
+Two optional trophy features look things up elsewhere: DLC trophy groups send a game's Steam app ID to [Steam Hunters](https://steamhunters.com), and RetroAchievements uses your own account through Emuchievements.
 
 ## Build
 
 ```bash
 npm install
 npm run build      # → dist/index.js
-npm run package    # → release/DeckyXMB-<version>.zip
+npm run package    # → release/Cross-Deck-Bar-<version>.zip
 npm run preview    # browser preview with a fake library at http://localhost:5178
 ```
 
-In the preview the arrow keys are the D-pad. Enter = ✕, Esc = ○, Y = △, X = □, Q/E = L1/R1.
-
 ## Credits
 
-Originally made by **InsaneCallum**.
+- **Original plugin:** [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) by [InsaneCallum](https://github.com/Callum-Bell). Go and check it out.
+- **This fork:** CallMeJay.
+- Start, Select and D-pad symbols: the Systematic set in [RetroArch's assets](https://github.com/libretro/retroarch-assets) (CC BY 4.0).
+- DualShock symbols: [Button Prompts Galore](https://github.com/Callum-Bell/sdh-controller-prompts) (ZeusOfTheCrows and InsaneCallum, CC0).
+- DLC trophy groups: [Steam Hunters](https://steamhunters.com), found through BossSloth's [SteamHunter plugin](https://github.com/BossSloth/SteamHunter-plugin).
+- Home-route patch, Steam store access and native menu lookup adapted from [Spindeck](https://github.com/justinca92/spindeck) (BSD-3-Clause).
+- The game launch chime is the PlayStation 3's game start sound, property of Sony Interactive Entertainment. This free fan project isn't affiliated with or endorsed by Sony.
 
-The XMB controller symbols' Start, Select and D-pad are from the Systematic icon set in
-[RetroArch's assets](https://github.com/libretro/retroarch-assets) (CC BY 4.0).
-
-The DualShock controller symbols come from [Button Prompts Galore](https://github.com/Callum-Bell/sdh-controller-prompts) (ZeusOfTheCrows and InsaneCallum, CC0).
-
-DLC trophy groups come from the [Steam Hunters](https://steamhunters.com) API, found through BossSloth's [SteamHunter plugin](https://github.com/BossSloth/SteamHunter-plugin).
-
-The home-route patch, Steam store access and native menu lookup are adapted from
-[Spindeck](https://github.com/justinca92/spindeck) (BSD-3-Clause). See `NOTICE`.
+See `LICENSE` and `NOTICE` for licenses.
 
 > [!NOTE]
-> **AI Generated Content Disclosure**
-> Heavy AI usage was used to allow this project to be possible.
-> Any project's made by myself will have an AI disclosure if it has been used.
+> **AI disclosure:** this project, including this fork, was built with heavy use of AI. The fork's changes were made with help from Claude.

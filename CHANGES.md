@@ -10,6 +10,11 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 - ○ puts the keyboard away so you can go through what was found; **□** brings it back (✕ too, while nothing's listed).
 - ✕ on a game found opens its options (Play or Install, and the rest).
 
+### Running games and Pause Games
+- Games that are running stay at the top of the **Game** column, with a pulsing light on the top left of their banner.
+- A game frozen by the [Pause Games](https://github.com/popsUlfr/SDH-PauseGames) plugin shows a still pause sign instead, and reads **Paused**. That plugin is optional and still does the pausing.
+- Quitting a paused game from the XMB resumes it first, so that it can close.
+
 ### Multiple accounts
 - The **Users** column lists the Steam accounts saved on the device, each with its profile picture and name; yours is first and says "Signed in".
 - ✕ on another account asks "Are you sure you want to switch?"; **Yes** restarts Steam on that account (Steam asks for a sign-in or PIN if it needs one).

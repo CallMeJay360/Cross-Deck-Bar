@@ -4,6 +4,7 @@
 // to show that page over the game and give it the controller, as it does for its own pages over one (its composition state).
 // Steam's button is taken only then, on that page: anywhere else, or with a menu of Steam's open, it does what it always did.
 // (Names confirmed on device 2026-12.)
+import { call } from "@decky/api";
 import { getSettings } from "./settings";
 import { signal } from "./signal";
 import { playSound } from "./sound";
@@ -409,8 +410,13 @@ export function goHomeThen(then: () => void) {
   setTimeout(then, HOME_IN_MS);
 }
 
-/** Quits a game, as Steam's Exit Game does. */
-export function quitGame(appid: number) {
+/** Quits a game, as Steam's Exit Game does (one that Pause Games has frozen resumed first, or it couldn't close). */
+export async function quitGame(appid: number) {
+  try {
+    await call<[number], void>("resume_game", appid);
+  } catch (e) {
+    console.warn("[DeckyXMB] game not resumed", e);
+  }
   try {
     const gameid = steamUI().RunningApps.find((a: any) => a?.appid === appid)?.gameid;
     if (gameid) SteamClient.Apps.TerminateApp(String(gameid), false);

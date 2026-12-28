@@ -6,6 +6,7 @@ import { Navigation } from "@decky/ui";
 import { progressOf } from "./downloads";
 import { formatDate } from "./datetime";
 import { appRunning } from "./ingame";
+import { isPaused } from "./running";
 import { musicStop } from "./music";
 import { stopSoundtrack } from "./soundtracks";
 import { getSettings, Settings, updateSettings } from "./settings";
@@ -795,7 +796,7 @@ export function gameNeeds(g: Game): "update" | "resume" | "downloading" | null {
 }
 
 export function describeGame(g: Game): string {
-  if (appRunning(g.appid)) return "Running";
+  if (appRunning(g.appid)) return isPaused(g.appid) ? "Paused" : "Running";
   const d = progressOf(g.appid);
   if (d?.state === "failed") return d.status;
   const needs = gameNeeds(g);

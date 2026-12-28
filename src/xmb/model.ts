@@ -139,6 +139,7 @@ import { LOCKED_TROPHY } from "./locked";
 import { Tier, tierOf } from "./TrophyPage";
 import { GLYPH_SETS } from "../glyphs";
 import { foundGames } from "../search";
+import { runningIds } from "../running";
 import { BRIGHTNESS_OPTIONS, COLOUR_OPTIONS, rgb, swatchColor } from "./theme";
 
 export interface Item {
@@ -1403,6 +1404,10 @@ export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorit
   const arriving = (g: Game) => !g.installed && coming.has(g.appid);
   const movedTo = (id: MovedTo) => recent.filter((g) => s.movedGames[g.appid] === id).map((g) => gameItem(g, id));
   const listening = movedTo("music");
+  // (games running stay at the top of the Game column)
+  const open = runningIds().flatMap((id) => gameByAppid(id) ?? []);
+  const pinned = unmoved(open, s.movedGames).map((g) => gameItem(g, "game"));
+  const isPinned = new Set(pinned.map((it) => it.id));
   return [
     {
       id: "users",
@@ -1446,11 +1451,12 @@ export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorit
             ]
           : []),
         ...(s.gameCollections ? cols.filter((c) => !NOT_COLLECTIONS.includes(c.id)).map((c) => gamesFolder(`col-${c.id}`, c.name, "folder", c.games)) : []),
+        ...pinned,
         // (games on their way for the first time come first, as the PS3 put them)
         ...groupGames(() => {
           const all = recentGames(false);
           return unmoved([...all.filter(arriving), ...all.filter((g) => !arriving(g) && (!s.installedOnly || g.installed))], s.movedGames);
-        }, s.gameGroup),
+        }, s.gameGroup).filter((it) => !isPinned.has(it.id)),
       ],
     },
     {

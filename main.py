@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import shutil
+import signal
 import subprocess
 import tempfile
 
@@ -487,7 +488,56 @@ def _trim_video(path: str, start: float, end: float, folders: list):
     return os.path.basename(out)
 
 
+def _game_processes(appid: int) -> tuple:
+    """A running game's processes, below Steam's reaper for it: (those directly under it, all of them), as (pid, state)."""
+    mark = f"AppId={int(appid)}".encode()
+    kids: dict = {}
+    reapers = []
+    for name in os.listdir("/proc"):
+        if not name.isdigit():
+            continue
+        try:
+            with open(f"/proc/{name}/stat", "rb") as f:
+                state, parent = f.read().rsplit(b")", 1)[1].split()[:2]
+            kids.setdefault(int(parent), []).append((int(name), state.decode()))
+            with open(f"/proc/{name}/cmdline", "rb") as f:
+                args = f.read().split(b"\0")
+        except (OSError, IndexError, ValueError):
+            continue  # gone meanwhile
+        if args[0].endswith(b"reaper") and mark in args:
+            reapers.append(int(name))
+    direct = [k for r in reapers for k in kids.get(r, [])]
+    every, todo = [], list(direct)
+    while todo:
+        proc = todo.pop()
+        every.append(proc)
+        todo.extend(kids.get(proc[0], []))
+    return direct, every
+
+
+def _paused(appid: int) -> bool:
+    states = [state for _, state in _game_processes(appid)[0] if state != "Z"]
+    return bool(states) and all(s == "T" for s in states)
+
+
+def _resume(appid: int) -> None:
+    for pid, state in _game_processes(appid)[1]:
+        if state == "T":
+            try:
+                os.kill(pid, signal.SIGCONT)
+            except OSError as e:
+                decky.logger.warning(f"not resumed: {pid}: {e}")
+
+
 class Plugin:
+    # Running games, which the Pause Games plugin may have frozen
+
+    async def paused_games(self, appids: list) -> list:
+        return await asyncio.to_thread(lambda: [a for a in appids if _paused(a)])
+
+    async def resume_game(self, appid: int):
+        await asyncio.to_thread(_resume, appid)
+
     async def save_chat_image(self, name: str, data: str) -> bool:
         path = _chat_image_path(name)
         if not path:

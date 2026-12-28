@@ -560,7 +560,7 @@
   if (inGame) {
     const app = () => games.find((g) => g.appid === inGame);
     window.SteamUIStore = {
-      RunningApps: [{ appid: inGame }],
+      RunningApps: [{ appid: inGame, app_type: 1 }],
       WindowStore: {
         GamepadUIMainWindowInstance: {
           MainRunningAppID: inGame,
@@ -571,6 +571,14 @@
       },
     };
   }
+
+  // ?running=<appid>,<appid>...: games running (&paused=<appid>,...: those of them Pause Games has frozen).
+  const listOf = (key) => (new URLSearchParams(location.search).get(key) ?? "").split(",").filter(Boolean).map(Number);
+  if (listOf("running").length) {
+    window.SteamUIStore.RunningApps = listOf("running").map((appid) => ({ appid, app_type: 1, display_name: games.find((g) => g.appid === appid)?.display_name, gameid: String(appid) }));
+  }
+  mockBackend.paused_games = (ids) => ids.filter((id) => listOf("paused").includes(id));
+  mockBackend.resume_game = () => null;
 
   // Each game's details: here only the room it takes (Delete's question says how much).
   window.appDetailsStore ??= { RequestAppDetails: async (id) => ({ lDiskUsageBytes: (2 + (id % 40)) * 2 ** 30 }) };

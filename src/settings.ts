@@ -13,6 +13,7 @@ export interface Settings {
   backgrounds: boolean; // fade in the selected game's art
   gameArt: "capsule" | "logo"; // a game drawn as its capsule art, or as its logo (Theme Settings > Game Icons)
   clock: boolean;
+  batteryPercent: boolean; // the status bar's battery with its charge beside it (System Settings > Battery Percentage)
   startupText: string; // shown with a chime as a game starts (System Settings > Startup Text); "" = no splash
   startupSound: string; // the splash's sound, if not the built-in chime: the chosen file's name (the backend keeps a copy)
   inGame: boolean; // the Steam button in a game opens the XMB over it, as the PS button did
@@ -58,6 +59,7 @@ export const DEFAULTS: Settings = {
   backgrounds: true,
   gameArt: "capsule",
   clock: true,
+  batteryPercent: false,
   startupText: "Steam Deck",
   startupSound: "",
   inGame: true,

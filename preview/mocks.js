@@ -1088,6 +1088,14 @@
     RemoveFromDownloadList: (a) => (removed.add(a), toast("RemoveFromDownloadList(" + a + ")")),
   };
 
+  // Steam's power store: ?battery=35 sets the level, &charging plugs it in (at 100, full).
+  {
+    const q = new URLSearchParams(location.search);
+    const level = Number(q.get("battery") ?? 76) / 100;
+    const plugged = q.has("charging");
+    window.SystemPowerStore = { batteryState: { bHasBattery: true, flLevel: level, eACState: plugged ? 2 : 1, eBatteryState: !plugged ? 1 : level >= 1 ? 3 : 2 } };
+  }
+
   window.settingsStore = {
     m_ClientSettings: {
       developer_mode_enabled: false,

@@ -537,6 +537,13 @@ const systemFolder: Item = {
         ],
       },
     },
+    onOffSetting(
+      "sys-battery",
+      "Battery Percentage",
+      "Shows the battery's charge beside its icon, past the clock.",
+      () => getSettings().batteryPercent,
+      (on) => updateSettings({ batteryPercent: on }),
+    ),
     steamSetting(
       "sys-language",
       "System Language",

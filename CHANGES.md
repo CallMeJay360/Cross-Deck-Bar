@@ -4,6 +4,11 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## Additions
 
+### Battery
+- A battery sits past the clock in the status bar: Steam's own icon, in white, filled to the charge left, with a bolt while charging and a tick once full.
+- **Settings > System Settings > Battery Percentage** shows the charge beside it. Off to begin with.
+- Hidden on a system without a battery, and with the status bar turned off (**Clock** in Quick Access).
+
 ### Search for Game
 - **Search for Game**, with a magnifying glass, at the top of the **Game** column. The column still opens on the item under it.
 - ✕ opens it with a text box and Steam's keyboard. Games from the whole library are listed as you type: each word typed has to start a word of the name ("creed" finds Assassin's Creed).

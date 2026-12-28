@@ -66,6 +66,7 @@ import {
   useNow,
   useStageScale,
 } from "./common";
+import { BatteryStatus } from "./BatteryStatus";
 import { CartScreen } from "./CartScreen";
 import { GameMenu, MenuInput } from "./GameMenu";
 import { StoreBackdrop } from "./storeParts";
@@ -3157,6 +3158,10 @@ function StatusBar({ now, status, shown }: { now: Date; status: BarStatus; shown
         <span>{formatTime(now).replace(/^0(?=\d)/, "")}</span>
       </div>
       <ClockFace key={shown} now={now} size={CLOCK} />
+      {/* (in the room past the clock, so nothing else moves) */}
+      <div style={{ position: "absolute", left: `calc(100% - ${BAR.right - 8}px)`, top: "50%", transform: "translateY(-50%)", filter: BAR_SHADOW }}>
+        <BatteryStatus />
+      </div>
     </div>
   );
 }

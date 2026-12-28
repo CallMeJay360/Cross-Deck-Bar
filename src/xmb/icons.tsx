@@ -10,6 +10,7 @@ import photoPng from "../icons/photo.png";
 import settingsPng from "../icons/settings.png";
 import steamPng from "../icons/steam.png";
 import usersPng from "../icons/users.png";
+import addUserPng from "../icons/adduser.png";
 import videoPng from "../icons/video.png";
 // The PS3's own Settings icons (the wrench already on them, but for System Update's).
 import audioPng from "../icons/settings/audio.png";
@@ -26,6 +27,7 @@ import updatePng from "../icons/settings/update.png";
 /** The PS3's own category icons (src/icons), used in place of the drawn glyphs when no theme replaces them. */
 const CATEGORY_PNG: Partial<Record<IconName, string>> = {
   users: usersPng,
+  addUser: addUserPng,
   settings: settingsPng,
   photo: photoPng,
   music: musicPng,
@@ -55,6 +57,7 @@ const WRENCHED_PNG: Partial<Record<IconName, string>> = {
 
 export type IconName =
   | "users"
+  | "addUser"
   | "settings"
   | "photo"
   | "music"
@@ -165,6 +168,13 @@ const FRIEND_BEHIND = (() => {
 
 const GLYPHS: Record<Exclude<IconName, "setting">, JSX.Element> = {
   // The category icons: filled, as the PS3's are (the detail cut out of them), each with its middle on y 32
+  addUser: (
+    <g fill="currentColor">
+      <circle cx="28" cy="23" r="10" />
+      <path d="M8 56C8 44 17 37 28 37S48 44 48 56Z" />
+      <path d="M47 8h6v7h7v6h-7v7h-6v-7h-7v-6h7z" />
+    </g>
+  ),
   users: (
     <g fill="currentColor" transform="translate(0 -0.5)">
       <circle cx="32" cy="21" r="10" />

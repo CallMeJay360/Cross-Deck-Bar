@@ -455,6 +455,10 @@
     },
   };
 
+  // The accounts saved on the device (Steam's login store): yours and a second one, each with its picture.
+  const account = (accountName, personaName, hue) => ({ accountName, personaName, avatarUrl: avatarSvg(hue, personaName[0]), rememberPassword: true, hasPin: false });
+  window.loginStore = { m_strAccountName: "cal", m_vecLoginUsers: [account("cal", "Cal", 45), account("second", "Player Two", 280)] };
+
   // (Notifications: an invite, a friend request and a message waiting; accepting or declining takes one away)
   const people = { 1: friend("Alex", 330, "ingame", "Portal 2", 620), 2: friend("Robin", 90, "online"), 3: friend("Jordan", 120, "away") };
   const ui = window.friendStore.m_FriendsUIFriendStore;
@@ -562,6 +566,7 @@
   };
   window.App = { m_CurrentUser: { strPersonaName: "Cal" } };
   window.SteamClient = {
+    User: { RestartAsUser: (name) => toast("RestartAsUser(" + name + ")"), RestartToLoginScreen: () => toast("RestartToLoginScreen()") },
     Downloads: new Proxy({}, { get: (_, k) => window.__downloads?.[k] ?? (() => {}) }),
     Installs: new Proxy(
       {},

@@ -4,6 +4,12 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## Additions
 
+### Multiple accounts
+- The **Users** column lists the Steam accounts saved on the device, each with its profile picture and name; yours is first and says "Signed in".
+- ✕ on another account asks "Are you sure you want to switch?"; **Yes** restarts Steam on that account (Steam asks for a sign-in or PIN if it needs one).
+- **Add Account**, with the PS3's new-user face, asks first, then restarts Steam at its sign-in screen.
+- With a game running, both questions warn that it will be closed and start on **No**.
+
 ### Chat
 - **Friends > Friends & Chat** is now a folder with the PS3's message icon: **Chats** (friends you have a conversation with, latest first) and **Steam Friends** (Steam's side panel, as before).
 - A chat opens as the PS3's Message page: the friend at the top, messages stacked under their names, and **Reply**, which opens Steam's keyboard. Opening a chat marks it as read.

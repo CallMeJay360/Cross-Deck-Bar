@@ -67,6 +67,7 @@ import {
   wifiEnabled,
 } from "../network";
 import { allScreenshots, Shot } from "../screenshots";
+import { addAccount, loadAccounts, switchAccount } from "../accounts";
 import { MovedTo, getSettings, Settings, ThemeKey, updateSettings } from "../settings";
 import { albumTracks, nowPlaying, playTrack } from "../soundtracks";
 import * as sys from "../system";
@@ -188,6 +189,27 @@ export interface Action {
   more?: SubOption[]; // its ▸ submenu, opened with ✕ or ▶ (a trophy's Sort By)
   zoom?: boolean; // while it's selected the list behind shows every row at full size, as the PS3 does under Sort By
   run: () => void;
+}
+
+// The Users column's accounts: yours (✕ opens Steam's menu), the others saved here (✕ asks, then switches to it) and Add
+// Account. Both restart Steam, so with a game running the question warns of it and starts on No.
+function accountItems(): Item[] {
+  const playing = otherGames(0).length > 0;
+  const ask = (text: string) => ({
+    confirm: playing ? `${text}\nThe game you're playing will be closed.` : text,
+    confirmScreen: true,
+    ...(playing && { confirmNo: true as const }),
+  });
+  return [
+    ...loadAccounts().map((a): Item => ({
+      id: a.current ? "user" : `user:${a.accountName}`,
+      label: a.name,
+      icon: "users", // (if it has no picture)
+      ...(a.avatar.length && { cover: a.avatar }),
+      ...(a.current ? { sub: "Signed in", run: sys.openSteamMenu } : { ...ask("Are you sure you want to switch?"), run: () => void switchAccount(a.accountName) }),
+    })),
+    { id: "add-user", label: "Add Account", icon: "addUser", ...ask("Do you want to add another account?\nSteam will restart at its sign-in screen."), run: () => void addAccount() },
+  ];
 }
 
 function friendItem(f: Friend): Item {
@@ -1364,7 +1386,7 @@ export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorit
       label: "Users",
       icon: "users",
       items: [
-        { id: "user", label: sys.userName(), sub: "Signed in", icon: "users", run: sys.openSteamMenu },
+        ...accountItems(),
         { id: "suspend", label: "Suspend", icon: "moon", confirm: "Do you want to suspend the system?", confirmScreen: true, run: sys.suspend },
         { id: "restart", label: "Restart System", icon: "restart", confirm: "Do you want to restart the system?", confirmScreen: true, run: sys.restart },
         {

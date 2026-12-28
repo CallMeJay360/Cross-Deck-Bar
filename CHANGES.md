@@ -93,5 +93,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 - Removed the Patreon button and the "Opens in Steam's browser." text.
 
 ## Fixes
+- Animated PS3 themes that play sheets of frames (Assassin's Creed Revelations, Destiny) showed every frame at once: they now play one at a time, at the theme's own speed.
+- Animated themes with a light that doesn't fade with distance (Iron Man) were washed out white.
 - Friends icon: both faces have both eyes again (the original shape, see-through like the others).
 - Browser preview (for development): your settings are now kept when the trophy page reloads.

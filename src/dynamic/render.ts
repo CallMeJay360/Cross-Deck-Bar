@@ -101,15 +101,17 @@ attribute vec3 aNormal;
 uniform mat4 uProj;
 uniform mat4 uModel; // rigid actors: model → world (skinned actors are already in world space)
 uniform mat3 uNormalMat;
-uniform vec2 uUvShift; // the script's change to the actor's texture offset
+uniform vec2 uUvScale; // the script's change to the actor's texture scale
+uniform vec2 uUvShift; // and to its offset
 varying vec2 vUv;
 varying vec4 vRect;
 varying vec4 vColor;
 varying vec3 vWorld;
 varying vec3 vNormal;
 void main() {
-  vUv = aUv + uUvShift;
-  vRect = aRect;
+  vUv = aUv * uUvScale + uUvShift;
+  vec2 a = aRect.xy * uUvScale + uUvShift, b = aRect.zw * uUvScale + uUvShift;
+  vRect = vec4(min(a, b), max(a, b));
   vColor = aColor;
   vWorld = (uModel * vec4(aPos, 1.0)).xyz;
   vNormal = uNormalMat * aNormal;
@@ -223,6 +225,27 @@ const IDENTITY3 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
 
 const isPow2 = (n: number) => (n & (n - 1)) === 0;
 
+/**
+ * How a script's texture scale and offset move an actor's UVs (made with the scene's own): uv × k + shift.
+ * A scale of one part in n is a sheet of n frames a side: the offset is held to whole frames, as scripts
+ * work out the row by dividing whole numbers (frame / columns) and mean it rounded down.
+ */
+function uvChange(a: Actor, axis: number): { k: number; shift: number; framed: boolean } {
+  const s0 = a.data.uvScale[axis] || 1;
+  const o0 = a.data.uvOffset[axis];
+  const s = Number(a.uv_scale[axis] ?? s0);
+  let o = Number(a.uv_offset[axis]) || 0;
+  if (s === a.data.uvScale[axis]) return { k: 1, shift: o - o0, framed: false };
+  const n = Math.round(1 / Math.abs(s));
+  if (n > 1 && Math.abs(n * Math.abs(s) - 1) < 1e-3) {
+    const at = Math.floor(o * n + 1e-3);
+    // (A flipped axis counts from its frame's far edge: 1 to n rather than 0 to n − 1.)
+    o = s < 0 ? (((((at - 1) % n) + n) % n) + 1) / n : (((at % n) + n) % n) / n;
+  }
+  const k = s / s0;
+  return { k, shift: o - (o0 + (s0 < 0 ? 1 : 0)) * k, framed: true };
+}
+
 const FLAT_DENSITY = 0.002; // how closely a cut-out's texels must match the page's in size
 const FLAT_DEPTH = 0.03; // how near the page it must be (a share of the camera's distance to it)
 
@@ -319,7 +342,7 @@ export class Renderer {
     gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) ?? "program");
     this.prog = p;
-    const names = ["uProj", "uModel", "uNormalMat", "uUvShift", "uTex", "uRepeat", "uInset", "uPass", "uNormalTex", "uSpecTex", "uColor", "uDim", "uLit", "uNormalMode", "uHasSpec", "uEdgeLit", "uObjRot", "uCamPos", "uAmbient", "uLights", "uLightPos", "uLightColor", "uLightAtt"];
+    const names = ["uProj", "uModel", "uNormalMat", "uUvScale", "uUvShift", "uTex", "uRepeat", "uInset", "uPass", "uNormalTex", "uSpecTex", "uColor", "uDim", "uLit", "uNormalMode", "uHasSpec", "uEdgeLit", "uObjRot", "uCamPos", "uAmbient", "uLights", "uLightPos", "uLightColor", "uLightAtt"];
     this.loc = {
       pos: gl.getAttribLocation(p, "aPos"),
       uv: gl.getAttribLocation(p, "aUv"),
@@ -717,7 +740,8 @@ export class Renderer {
     if (lights.length) {
       gl.uniform3fv(u.uLightPos, lights.flatMap((l) => l.position.slice(0, 3)));
       gl.uniform3fv(u.uLightColor, lights.flatMap((l) => l.color.slice(0, 3)));
-      gl.uniform3fv(u.uLightAtt, lights.flatMap((l) => l.data.attenuation.slice(0, 3)));
+      // (All zeros is a light that doesn't fade with distance, not one a thousand times as bright: Iron Man's.)
+      gl.uniform3fv(u.uLightAtt, lights.flatMap((l) => (l.data.attenuation.some((v) => v) ? l.data.attenuation.slice(0, 3) : [1, 0, 0])));
     }
     gl.uniform3fv(u.uCamPos, this.scene.camera.position);
     gl.depthFunc(gl.LEQUAL);
@@ -796,16 +820,18 @@ export class Renderer {
       gl.uniformMatrix4fv(u.uModel, false, b.rigid >= 0 ? b.model : IDENTITY4);
       gl.uniformMatrix3fv(u.uNormalMat, false, b.rigid >= 0 ? b.objRot : IDENTITY3);
       gl.uniform4fv(u.uColor, a.color.map((v) => Math.max(0, Math.min(1, v))));
-      const du = (Number(a.uv_offset[0]) || 0) - a.data.uvOffset[0];
-      const dv = (Number(a.uv_offset[1]) || 0) - a.data.uvOffset[1];
-      gl.uniform2f(u.uUvShift, du, dv);
+      const cu = uvChange(a, 0), cv = uvChange(a, 1);
+      const framed = cu.framed || cv.framed;
+      gl.uniform2f(u.uUvScale, cu.k, cv.k);
+      gl.uniform2f(u.uUvShift, cu.shift, cv.shift);
       // A tiled or scrolled texture wraps (the film grain jumps about every frame). Once scrolled it keeps
       // wrapping, even when the scroll comes round to 0 (a looping scroll would otherwise jump there).
-      if (du || dv) b.wraps = true;
+      if (!framed && (cu.shift || cv.shift)) b.wraps = true;
       gl.uniform1i(u.uRepeat, b.wraps && tex && this.npot.has(tex) ? 1 : 0);
       // A card samples EDGE_INSET texels inside its rectangle; not a wrapping texture.
       const size = !b.wraps && tex && this.texSize.get(tex);
-      gl.uniform2f(u.uInset, size ? EDGE_INSET / size[0] : 0, size ? EDGE_INSET / size[1] : 0);
+      const inset = framed ? EDGE_INSET_SOLID : EDGE_INSET; // (a frame of a sheet: hardly cropped)
+      gl.uniform2f(u.uInset, size ? inset / size[0] : 0, size ? inset / size[1] : 0);
       // "depth_0" effects (backgrounds, overlays) ignore depth; the rest test it, and write it unless see-through.
       if (a.data.depth === false) gl.disable(gl.DEPTH_TEST);
       else gl.enable(gl.DEPTH_TEST);

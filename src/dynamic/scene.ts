@@ -164,6 +164,8 @@ export class Actor extends Animated {
   private weightTweens: { slot: number; from: number; to: number; t: number; duration: number; curve?: number[] }[] = [];
   enable = true;
   uv_offset: number[]; // the texture's offset (scripts scroll it, e.g. a film-grain layer)
+  // And its scale: scripts shrink it to one frame of a sheet of them and step the offset across it (Destiny's flags).
+  uv_scale: number[];
   // Facing, as scripts can set it instead of a rotation (to turn a card to the camera): where the
   // actor's z axis points, and its y axis (world up if only the direction is set: WipEout turns its far
   // side of the tunnel round that way). Unset, the rotation applies.
@@ -183,6 +185,7 @@ export class Actor extends Animated {
     this.scale = [...data.scale];
     this.color = [...data.color];
     this.uv_offset = [...(data.uvOffset ?? [0, 0])];
+    this.uv_scale = [...(data.uvScale ?? [1, 1])];
     this.animTimes = [...(data.animTimes ?? [data.animTime ?? 0])];
     this.animSpeeds = [...(data.animSpeeds ?? [data.animSpeed ?? 1])];
     this.animWeights = [...(data.animWeights ?? [1])];
@@ -323,6 +326,7 @@ export class Scene {
   private vm: Vsmx | null = null;
   private clock = 0;
   private broken = false;
+  private flipbook = false; // the script plays sheets of frames: its timers keep their own pace
 
   /** aspect: the PS3 mode's (16:9 or 4:3) for the screen, before the script runs (scripts lay things out for it once). */
   constructor(public data: SceneData, script?: Uint8Array, aspect?: number) {
@@ -405,6 +409,8 @@ export class Scene {
     try {
       this.vm = new Vsmx(script, globals);
       this.vm.run();
+      // (Such scripts count frames rather than scale by System.interval: run every frame, they'd play too fast.)
+      this.flipbook = this.actors.some((a) => a.uv_scale.some((s, i) => s !== (a.data.uvScale?.[i] ?? 1)));
     } catch (e) {
       console.warn("DeckyXMB: theme script stopped", e);
       this.broken = true;
@@ -428,7 +434,7 @@ export class Scene {
       for (const t of [...this.timers]) {
         // A per-frame timer (made with System.interval, or anything as fast) runs every frame, as the
         // script scales its motion by System.interval; others run when due.
-        if (t.interval > PER_FRAME && this.clock < t.due) continue;
+        if ((t.interval > PER_FRAME || this.flipbook) && this.clock < t.due) continue;
         t.due = Math.max(t.due + t.interval, this.clock);
         if (t.once) this.timers.splice(this.timers.indexOf(t), 1);
         try {

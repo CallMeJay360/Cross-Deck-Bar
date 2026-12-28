@@ -236,6 +236,12 @@
     },
     load_soundtrack_audio: (path) => ({ data: toneWav(330 + 55 * Number(path.split("/").pop()[0])), mime: "audio/wav" }),
     // One installed PS3 theme (no art), slow to load so the "Please wait..." screen shows.
+    // Video files: two in Videos, and one in each folder added.
+    list_videos: async (folders) =>
+      ['/home/deck/Videos', '/home/deck/Videos', ...folders].map((dir, i) => ({ path: `${dir}/clip-${i + 1}.mp4`, name: `My video ${i + 1}`, size: (i + 1) * 48e6, album: dir.split('/').pop(), mtime: Math.floor(Date.now() / 1000) - (i + 2) * 86400 })),
+    video_thumb: async () => null,
+    delete_video: async () => true,
+    trim_video: async () => "clip-1 (cut).mp4",
     list_themes: async () => [
       ...(await localThemes()),
       {

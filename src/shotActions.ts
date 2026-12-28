@@ -7,15 +7,15 @@ import { codeOf, findValue, lookup } from "./webpack";
 
 declare const SteamClient: any;
 
-const part = (...needles: string[]) => lookup<any>(() => findValue((v) => needles.every((n) => codeOf(v).includes(n))));
-const short = (max: number, ...needles: string[]) =>
+export const part = (...needles: string[]) => lookup<any>(() => findValue((v) => needles.every((n) => codeOf(v).includes(n))));
+export const short = (max: number, ...needles: string[]) =>
   lookup<any>(() => findValue((v) => codeOf(v).length < max && needles.every((n) => codeOf(v).includes(n))));
 
 const UploadDialog = part("screenshot_defaultprivacy", "strCaption:``", "screenshot:n}=e");
 const PhoneDialog = part("onSendToPhone:", "eBucket:3", "screenshot");
-const ChatPicker = part("#ExportClip_AllChats_SearchPlaceholder");
+export const ChatPicker = part("#ExportClip_AllChats_SearchPlaceholder");
 const fileFromPath = part("SetPendingFilePath", "valvefile");
-const sendFile = short(120, ".SetFileToUpload(", "unAssociatedAppID:");
+export const sendFile = short(120, ".SetFileToUpload(", "unAssociatedAppID:");
 const sendLink = short(70, ".SendChatMessage(");
 const copyShot = part("CopyFilesToClipboard", "Failed to write remote screenshot");
 const downloadShot = part("Cannot download non-remote screenshot");
@@ -35,7 +35,7 @@ function asSteam(s: Shot): any {
   };
 }
 
-function need<T>(found: () => T | null): T {
+export function need<T>(found: () => T | null): T {
   const it = found();
   if (!it) throw new Error("not in this version of Steam");
   return it;

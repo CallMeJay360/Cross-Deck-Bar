@@ -4,6 +4,15 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## Additions
 
+### Video column
+- Lists your saved Steam recordings and the video files in your Videos folder, newest first, with thumbnails.
+- **Settings > Video Settings**: add more folders to scan (and remove them again with △).
+- A Steam recording plays in Steam's own player. A video file plays full screen: ✕ pauses, ◀ ▶ skip ten seconds, ○ closes.
+- **□** or △ > **Group Content**: All, By Album (Steam Clips and each scanned folder) or By Game.
+- **△** on a video: **View**, **Edit**, **Share...** and **Delete**.
+- Edit: a recording opens Steam's own page for it. A video file can be cut (□ start, △ end, ▲ save) into a new copy; the original stays.
+- Share a recording: Send to Other Device, Send to Phone, Create QR Link, Share to Chat. Over 60 seconds, only Send to Other Device is available. A video file has Send to Phone and Share to Chat.
+
 ### Game options menu
 - **Controller Settings**, with the solid white PS3 controller icon.
 - **Delete** for installed Steam games (not for non-Steam games or a running game).

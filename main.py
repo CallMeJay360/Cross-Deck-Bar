@@ -1,8 +1,10 @@
 import asyncio
 import base64
+import hashlib
 import json
 import os
 import shutil
+import subprocess
 import tempfile
 
 import decky
@@ -345,6 +347,108 @@ def _load_soundtrack_audio(path: str):
     return {"data": data, "mime": AUDIO_MIME[os.path.splitext(path)[1].lower()]} if data else None
 
 
+VIDEO_TYPES = (".mp4", ".m4v", ".webm", ".mkv", ".mov")
+VIDEO_DEPTH = 4  # folders within folders
+VIDEO_MOST = 500
+
+
+def _list_videos(folders: list) -> list:
+    """The video files in the Videos folder and those added in Video Settings (each file once)."""
+    out, seen = [], set()
+    for top in [os.path.join(decky.DECKY_USER_HOME, "Videos"), *folders]:
+        if not isinstance(top, str) or not os.path.isabs(top):
+            continue
+        album = os.path.basename(os.path.normpath(top)) or top
+        for root, dirs, names in os.walk(top):
+            deep = os.path.relpath(root, top).count(os.sep)
+            dirs[:] = [d for d in dirs if not d.startswith(".")] if deep < VIDEO_DEPTH - 1 else []
+            for n in names:
+                if n.startswith(".") or not n.lower().endswith(VIDEO_TYPES):
+                    continue
+                path = os.path.join(root, n)
+                real = os.path.realpath(path)
+                if real in seen:
+                    continue
+                try:
+                    st = os.stat(path)
+                except OSError:
+                    continue
+                seen.add(real)
+                out.append({"path": path, "name": os.path.splitext(n)[0], "size": st.st_size, "mtime": int(st.st_mtime), "album": album})
+                if len(out) >= VIDEO_MOST:
+                    return out
+    return out
+
+
+def _is_video(path: str, folders: list) -> bool:
+    """Whether it's one of the listed videos (nothing else is read or deleted)."""
+    return any(v["path"] == path for v in _list_videos(folders))
+
+
+def _video_thumb(path: str, folders: list):
+    """A frame of a video as a data URI (None: ffmpeg couldn't), kept until the file changes."""
+    if not _is_video(path, folders):
+        return None
+    key = hashlib.sha1(f"{path}|{os.path.getmtime(path)}".encode("utf-8", "surrogateescape")).hexdigest()
+    out = os.path.join(_cache_dir("videothumbs"), key + ".jpg")
+    if not os.path.exists(out):
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        # (Decky's own library path would break the system's ffmpeg)
+        env = {k: v for k, v in os.environ.items() if k != "LD_LIBRARY_PATH"}
+        for at in ("1", "0"):  # a second in; a shorter one, its first frame
+            try:
+                subprocess.run(
+                    ["ffmpeg", "-v", "error", "-y", "-ss", at, "-i", path, "-frames:v", "1", "-vf", "scale=320:-2", out],
+                    env=env, timeout=10, stdin=subprocess.DEVNULL, capture_output=True,
+                )
+            except (OSError, subprocess.SubprocessError) as e:
+                decky.logger.warning(f"no picture of {path}: {e}")
+                return None
+            if os.path.exists(out):
+                break
+    return _data_uri(out, "image/jpeg") if os.path.exists(out) else None
+
+
+def _delete_video(path: str, folders: list) -> bool:
+    if not _is_video(path, folders):
+        return False
+    try:
+        os.remove(path)
+        return True
+    except OSError as e:
+        decky.logger.error(f"couldn't delete {path}: {e}")
+        return False
+
+
+def _trim_video(path: str, start: float, end: float, folders: list):
+    """Saves start..end (seconds) of a listed video as a new file beside it; its name (None: it couldn't)."""
+    if not _is_video(path, folders) or not 0 <= start < end:
+        return None
+    stem, ext = os.path.splitext(path)
+    n, out = 1, f"{stem} (cut){ext}"
+    while os.path.exists(out):
+        n += 1
+        out = f"{stem} (cut {n}){ext}"
+    # Copied as it is, not re-encoded: quick and as sharp, but it starts on the key frame at or before `start`.
+    env = {k: v for k, v in os.environ.items() if k != "LD_LIBRARY_PATH"}
+    try:
+        done = subprocess.run(
+            ["ffmpeg", "-v", "error", "-n", "-ss", f"{start:.2f}", "-i", path, "-t", f"{end - start:.2f}", "-c", "copy", "-avoid_negative_ts", "make_zero", out],
+            env=env, timeout=120, stdin=subprocess.DEVNULL, capture_output=True,
+        )
+    except (OSError, subprocess.SubprocessError) as e:
+        done = None
+        decky.logger.error(f"couldn't cut {path}: {e}")
+    if done is None or done.returncode != 0 or not os.path.exists(out):
+        if done is not None:
+            decky.logger.error(f"couldn't cut {path}: {done.stderr.decode(errors='replace')[:500]}")
+        if os.path.exists(out):
+            os.remove(out)
+        return None
+    os.chown(out, os.stat(path).st_uid, os.stat(path).st_gid) if hasattr(os, "chown") else None
+    return os.path.basename(out)
+
+
 class Plugin:
     async def get_settings(self):
         try:
@@ -422,6 +526,22 @@ class Plugin:
     async def load_soundtrack_audio(self, path: str):
         """A downloaded track's audio, base64 (only files in a library's steamapps/music)."""
         return await asyncio.to_thread(_load_soundtrack_audio, path)
+
+    async def list_videos(self, folders: list):
+        """Video files: those in the Videos folder and in the folders added in Video Settings."""
+        return await asyncio.to_thread(_list_videos, folders if isinstance(folders, list) else [])
+
+    async def video_thumb(self, path: str, folders: list):
+        """A listed video's picture."""
+        return await asyncio.to_thread(_video_thumb, path, folders if isinstance(folders, list) else [])
+
+    async def delete_video(self, path: str, folders: list) -> bool:
+        """Deletes a listed video's file."""
+        return await asyncio.to_thread(_delete_video, path, folders if isinstance(folders, list) else [])
+
+    async def trim_video(self, path: str, start: float, end: float, folders: list):
+        """A cut of a listed video, saved as a new file."""
+        return await asyncio.to_thread(_trim_video, path, float(start), float(end), folders if isinstance(folders, list) else [])
 
     # RetroAchievements
 

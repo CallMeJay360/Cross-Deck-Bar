@@ -1,5 +1,6 @@
 // The XMB's columns and items. Built fresh from Steam's stores each time the
 // home is shown, so new installs / collections appear without a restart.
+import { addVideoFolder, allVideos, openClip, removeVideoFolder, Video } from "../videos";
 import { DATE_FORMATS, formatDateTime, TIME_FORMATS } from "../datetime";
 import { Friend, loadFriends, loadMe, MY_STATUSES, myStatus, openFriendGame, openProfile, setMyStatus } from "../friends";
 import {
@@ -163,6 +164,7 @@ export interface Item {
   trophies?: number; // a Trophy Collection entry (this app's): its name always shown, its progress beside it
   groupProgress?: AchievementProgress; // one of a game's trophy groups (a DLC's): shown as an entry, with its own progress
   download?: true; // one of Download Management's: its logo in a glass pill, its progress under its name
+  video?: string; // a video file's path: ✕ plays it full screen
   picture?: string; // a screenshot: ✕ shows it full screen (◀ ▶ through the others beside it)
 }
 
@@ -228,6 +230,7 @@ export interface SubOption {
   label: string;
   run?: () => void;
   checked?: boolean; // the current choice: the submenu opens on it (Sort By)
+  disabled?: boolean; // shown dimmed, and can't be chosen
   confirm?: string; // ask first (Delete)
   confirmScreen?: boolean; // ask it as the PS3 does: the whole screen, not a dialog over the XMB (a theme's Delete)
   info?: () => { title: string; lines: [string, string][] }; // shows this instead (Information)
@@ -810,6 +813,92 @@ function screenshotFolders(): Item[] {
 }
 const STEAM_APPID = 7; // screenshots of Steam itself (Big Picture)
 
+/** The Video column's views, in the order □ steps through them. */
+export const VIDEO_GROUPS: [Settings["videoGroup"], string][] = [
+  ["all", "All"],
+  ["album", "By Album"],
+  ["game", "By Game"],
+];
+
+/** The folder a video is in, as Group Content has them: its key and name. */
+function videoFolderOf(v: Video, group: Settings["videoGroup"]): [string, string] {
+  if (group === "album") return v.clip ? ["clips", "Steam Clips"] : [`a:${v.file!.album}`, v.file!.album];
+  if (!v.clip) return ["files", "Other Videos"]; // (a file doesn't say its game)
+  return [`g:${v.clip.appid}`, gameByAppid(v.clip.appid)?.name ?? `App ${v.clip.appid}`];
+}
+
+/** The Video column's own: Steam's recordings and the video files, newest first, or in folders. */
+function videoItems(): Item[] {
+  const group = getSettings().videoGroup;
+  if (group === "all") return allVideos().map(videoItem);
+  const folders = new Map<string, { name: string; list: Video[] }>();
+  for (const v of allVideos()) {
+    const [key, name] = videoFolderOf(v, group);
+    const f = folders.get(key);
+    if (f) f.list.push(v);
+    else folders.set(key, { name, list: [v] });
+  }
+  return [...folders].map(([key, { name, list }]) => {
+    const thumb = list[0].clip?.thumb ?? list[0].file?.thumb;
+    return {
+      id: `vgrp:${key}`,
+      label: name,
+      sub: count(list.length, "video"),
+      icon: "video" as IconName,
+      folderArt: true as const,
+      art: thumb ? [thumb] : [],
+      children: () => allVideos().filter((v) => videoFolderOf(v, group)[0] === key).map(videoItem),
+    };
+  });
+}
+
+function videoItem(v: Video): Item {
+    if (v.clip) {
+      const { id, appid, ms, thumb } = v.clip;
+      const g = gameByAppid(appid);
+      const secs = Math.round(ms / 1000);
+      const long = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
+      return {
+        id: v.id,
+        label: g?.name ?? "Recording",
+        sub: `${formatDateTime(v.created)}  ·  ${long}  ·  Steam Recording`,
+        icon: "video" as IconName,
+        art: [thumb],
+        run: () => openClip(id),
+      };
+    }
+    const mb = v.file!.size / 1e6;
+    return {
+      id: v.id,
+      label: v.name,
+      sub: `${formatDateTime(v.created)}  ·  ${mb >= 1000 ? `${(mb / 1000).toFixed(1)} GB` : `${Math.max(1, Math.round(mb))} MB`}`,
+      icon: "video" as IconName,
+      video: v.file!.path,
+      art: v.file!.thumb ? [v.file!.thumb] : undefined,
+    };
+}
+
+/** Settings > Video Settings: the folders scanned for videos. */
+const videoFolder: Item = {
+  id: "s-video",
+  label: "Video Settings",
+  icon: "videoSettings",
+  children: () => [
+    { id: "vid-add", label: "Add Folder", description: "Choose another folder to look for videos in.", icon: "folder", run: () => void addVideoFolder() },
+    { id: "vid-videos", label: "Videos", sub: "Always searched, with Steam's recordings", icon: "folder" },
+    ...getSettings().videoFolders.map((path) => ({
+      id: `vid:${path}`,
+      label: path.slice(path.lastIndexOf("/") + 1) || path,
+      sub: path,
+      icon: "folder" as IconName,
+      options: {
+        label: "Options",
+        actions: () => [{ id: "remove", label: "Remove Folder", icon: "setting" as IconName, run: () => removeVideoFolder(path) }],
+      },
+    })),
+  ],
+};
+
 /** The PS3 System Update item: how Steam / SteamOS / firmware updates are getting on (✕: UpdateScreen.tsx). */
 export function systemUpdateItem(): Item {
   const u = updateStatus();
@@ -1155,7 +1244,7 @@ export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorit
     settingsCategory(),
     screenshotsCategory(),
     { id: "music", label: "Soundtracks", icon: "music", items: [...listening, ...(listening.length && !soundtracks().length ? [] : soundtrackItems())] },
-    { id: "video", label: "Video", icon: "video", items: movedTo("video") },
+    { id: "video", label: "Video", icon: "video", items: [...videoItems(), ...movedTo("video")] },
     {
       id: "game",
       label: "Game",
@@ -1283,6 +1372,7 @@ export const settingsCategory = (): Category => ({
   items: [
     ...(updatesSupported() ? [systemUpdateItem()] : []),
     ...withBadge([
+      videoFolder,
       systemFolder,
       themeFolder,
       dateTimeFolder,

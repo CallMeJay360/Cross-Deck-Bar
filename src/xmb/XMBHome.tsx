@@ -68,12 +68,15 @@ import { GameDeleteScreen, GameInstallScreen, GameTile, manageButton, INSTALL_BA
 import { ConfirmScreen, Page, WAIT_RULE_BOTTOM, WAIT_RULE_TOP } from "./pages";
 import messagePng from "../icons/message.png";
 import onlinePng from "../icons/online.png";
-import { GAME_GROUPS, GAME_SORTS, SHOT_VIEWS, buildCategories, Category, friendsCategory, inGameCategories, inGameId, Item, letterFrom, GAME_COLUMNS, GameColumn, columnOf, screenshotsCategory, settingsCategory, SubOption, systemUpdateItem } from "./model";
+import { GAME_GROUPS, GAME_SORTS, SHOT_VIEWS, VIDEO_GROUPS, buildCategories, Category, friendsCategory, inGameCategories, inGameId, Item, letterFrom, GAME_COLUMNS, GameColumn, columnOf, screenshotsCategory, settingsCategory, SubOption, systemUpdateItem } from "./model";
 import { glowColor, rgb, sheetColor, themeColor } from "./theme";
 import { ThemedWave } from "./Wave";
 import { InstallProgress, installProgress, themeSwitching, useThemes } from "../themes";
 import { useSoundtracks } from "../soundtracks";
 import { allScreenshots, cloudScreenshotsAsked, refreshScreenshots, Shot, useScreenshots } from "../screenshots";
+import { allVideos, openClip, refreshVideos, useVideos, Video, videoUrl } from "../videos";
+import { CLIP_LIMIT_S, createClipLink, deleteVideo, sendClipToPhone, sendFileToPhone, sendToOtherDevice, shareVideoToChat, trimVideo } from "../videoActions";
+import { Cut, VideoPlayer } from "./VideoPlayer";
 import { copyToClipboard, deleteScreenshot, saveImage, sendToPhone, shareOnSteam, shareToChat } from "../shotActions";
 import { refreshSystemSettings, useSystemSettings, watchAudioVolumes } from "../systemSettings";
 import { refreshBluetooth, watchBluetooth } from "../bluetooth";
@@ -215,6 +218,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       last = key;
       if (always || !same) setCats(next);
       void refreshScreenshots(); // (if they've changed, the columns are rebuilt with them: below)
+      void refreshVideos(); // (and videos)
       void refreshSystemSettings(); // (so are the language, hostname and developer mode)
       void refreshBluetooth(); // (and the Bluetooth devices)
       void refreshCart(CART_AGAIN_MS); // (and how many are in the shopping cart)
@@ -241,6 +245,8 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   // volumes follow the buttons), not the whole library with it.
   const rebuild = (id: string, make: () => Category) => setCats((cs) => cs.map((c) => (c.id === id ? make() : c)));
   useEffect(() => void (shotsVer && rebuild("photo", screenshotsCategory)), [shotsVer]);
+  const videosVer = useVideos();
+  useEffect(() => void (videosVer && setCats(build(getSettings()))), [videosVer]);
   const systemVer = useSystemSettings();
   useEffect(() => void (systemVer && rebuild("settings", settingsCategory)), [systemVer]);
   // (and as a system update is checked for, downloads and installs: only System Update's own item, as often as each
@@ -311,6 +317,10 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const [updating, setUpdating] = useState(false); // System Update, in place of the XMB
   const [updateGoing, setUpdateGoing] = useState(false); // (one's being downloaded in it)
   const [viewing, setViewing] = useState(false); // the selected screenshot, full screen
+  // A video file playing over everything.
+  const [playing, setPlaying] = useState<{ url: string; label: string; cut?: Cut } | null>(null);
+  const player = useRef<HTMLVideoElement>(null);
+  useEffect(() => (playing ? () => URL.revokeObjectURL(playing.url) : undefined), [playing?.url]);
   const [backTo] = useState(() => (!inGame && backToStore() ? storePlace() : null)); // the Store as it was left, back from a page it opened
   const [cartOpen, setCartOpen] = useState(!!backTo?.cart); // the shopping cart
   const [storeOpen, setStoreOpen] = useState(!!backTo && !backTo.cart?.alone); // the Store
@@ -378,9 +388,10 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const downloadsVer = useDownloads();
   const openIn = cats[Math.min(catIdx, cats.length - 1)].id;
   const folderVer: Record<string, unknown> = {
-    settings: `${themesVer}|${systemVer}|${s.customTheme}`,
+    settings: `${themesVer}|${systemVer}|${s.customTheme}|${s.videoFolders.join()}`,
     music: soundtracksVer,
     photo: shotsVer,
+    video: `${videosVer}|${s.videoGroup}`,
     network: `${downloadsVer}|${trophiesVer}|${s.trophySort}|${s.trophyGroups}|${s.trophyShowHidden}|${s.trophyHidden.join()}`, // (and a game's trophies sorted or grouped again, or games hidden)
   };
   useEffect(() => {
@@ -561,6 +572,15 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       if (it.opens === "update") setUpdating(true);
       else if (it.opens === "cart") openCart();
       else setStoreOpen(true);
+    } else if (it.video) {
+      playSound("open");
+      const win = rootRef.current!.ownerDocument.defaultView!;
+      videoUrl(it.video, win, rootRef.current!)
+        .then((url) => setPlaying({ url, label: it.label }))
+        .catch((e) => {
+          console.warn("[DeckyXMB] video", e);
+          setInfo({ title: it.label, lines: [["", "This video couldn't be opened."]] });
+        });
     } else if (it.picture) {
       playSound("open");
       setViewing(true);
@@ -720,6 +740,88 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       },
     ];
   };
+  // Group Content in the Video column: all its videos, or folders by album or by game.
+  const chooseVideoGroup = (group: Settings["videoGroup"]) => {
+    updateSettings({ videoGroup: group });
+    const next = build(getSettings());
+    setStack([]);
+    setCats(next);
+    const first = next.find((c) => c.id === "video")!.items[0];
+    if (first) setSelIds((ids) => ({ ...ids, video: first.id }));
+    showBanner(VIDEO_GROUPS.find(([id]) => id === group)![1], "video", true);
+  };
+  const nextVideoGroup = () => chooseVideoGroup(VIDEO_GROUPS[(VIDEO_GROUPS.findIndex(([id]) => id === s.videoGroup) + 1) % VIDEO_GROUPS.length][0]);
+  const videoRows = (head: boolean): PanelEntry[] => [
+    {
+      id: "group",
+      label: "Group Content",
+      icon: "setting",
+      head: head || undefined,
+      zoom: true,
+      square: true,
+      more: VIDEO_GROUPS.map(([id, label]) => ({ id, label, checked: s.videoGroup === id, run: () => chooseVideoGroup(id) })),
+      run: () => {},
+    },
+  ];
+  // △ on a video: View, Share ▸ and Delete (under Group Content, on the column itself).
+  const videoOptions = (v: Video, name: string): PanelEntry[] => {
+    const win = rootRef.current!.ownerDocument.defaultView!;
+    const failed = (what: string) => (e: unknown) => {
+      console.warn(`[DeckyXMB] ${what}`, e);
+      showBanner(what, "video");
+    };
+    const share = (id: string, label: string, what: string, run: () => unknown, disabled?: boolean): SubOption => ({
+      id,
+      label,
+      disabled,
+      run: () => void new Promise((done) => done(run())).catch(failed(what)),
+    });
+    const secs = v.clip ? Math.round(v.clip.ms / 1000) : 0;
+    const long = secs > CLIP_LIMIT_S;
+    const length = `${Math.floor(secs / 60)} min ${secs % 60} sec`;
+    const chat = share("chat", "Share to Chat", "Couldn't send it to the chat", () => shareVideoToChat(v, name, win, rootRef.current!, failed("Couldn't send it to the chat")), long);
+    const phone = share("phone", "Send to Phone", "Couldn't send it to your phone", () => (v.clip ? sendClipToPhone(v, name, win) : sendFileToPhone(v, win, rootRef.current!)), long);
+    return [
+      ...(level ? [] : videoRows(true)),
+      { id: "view", label: "View", icon: "setting", select: true, run: () => {} },
+      {
+        // Steam's own page for a recording (its trimming is there); a file is cut here.
+        id: "edit",
+        label: "Edit",
+        icon: "setting",
+        run: () => {
+          if (v.clip) return openClip(v.clip.id);
+          videoUrl(v.file!.path, win, rootRef.current!)
+            .then((url) => setPlaying({ url, label: name, cut: { path: v.file!.path } }))
+            .catch(failed("Couldn't open the video"));
+        },
+      },
+      {
+        id: "share",
+        label: "Share...",
+        icon: "setting",
+        moreNote: long ? `Some options are not available for clips over ${CLIP_LIMIT_S} seconds. This clip is ${length} long.` : undefined,
+        more: v.clip
+          ? [
+              share("device", "Send to Other Device", "Couldn't send it to the other device", () => sendToOtherDevice(v, name)),
+              phone,
+              share("link", "Create QR Link", "Couldn't make the link", () => createClipLink(v, name, win), long),
+              chat,
+            ]
+          : [phone, chat],
+        run: () => {},
+      },
+      {
+        id: "delete",
+        label: "Delete",
+        icon: "setting",
+        confirm: "Do you want to delete this video?",
+        confirmScreen: true,
+        confirmNo: true,
+        run: () => void deleteVideo(v).catch(failed("Couldn't delete the video")),
+      },
+    ];
+  };
   const gameRows = (head: boolean): PanelEntry[] => [
     {
       id: "sort",
@@ -793,15 +895,42 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const installing = installProgress();
   const sync = useAchievementSync(); // (Sync with Server: the same, ○ cancelling it)
   const switching = themeSwitching() || !!installing || !!sync;
+  // Cutting the video that's playing: mark where it starts and ends, or save that part.
+  const markCut = (end: boolean) => {
+    const v = player.current;
+    if (!v || !playing?.cut) return;
+    const t = v.currentTime;
+    const cut: Cut = { ...playing.cut, note: undefined, [end ? "end" : "start"]: t };
+    // (a start past the end, or an end before the start, lets go of the other)
+    if (cut.start !== undefined && cut.end !== undefined && cut.start >= cut.end) delete cut[end ? "start" : "end"];
+    playSound("options");
+    setPlaying({ ...playing, cut });
+  };
+  const saveCut = () => {
+    const v = player.current;
+    const cut = playing?.cut;
+    if (!v || !cut || cut.note === "Saving...") return;
+    if (cut.start === undefined && cut.end === undefined) return playSound("error");
+    playSound("open");
+    const say = (note: string) => setPlaying((p) => (p?.cut?.path === cut.path ? { ...p, cut: { ...p.cut, note } } : p));
+    say("Saving...");
+    trimVideo(cut.path, cut.start ?? 0, cut.end ?? v.duration)
+      .then((name) => say(`Saved as ${name}`))
+      .catch((e) => {
+        console.warn("[DeckyXMB] cut", e);
+        say("The copy couldn't be saved.");
+      });
+  };
   const asking = !!confirm?.item.confirmScreen; // (the XMB gives way to the question, as for a screen)
   /** ✕ or ○ closes what's shown over the XMB (a photo, a page, an information box); false if there's none. */
   const closeOverlay = () => {
-    if (!viewing && !info && !screen) return false;
+    if (!viewing && !info && !screen && !playing) return false;
     if (screen?.remove) {
       if (!deleteOver.current) return true;
       listUninstalled(); // (gone from the list as it comes back)
     }
     setViewing(false);
+    setPlaying(null);
     setInfo(null);
     setScreen(null);
     playSound("back");
@@ -814,9 +943,11 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const h = useGamepadHandlers({
     secondary: (e: any) => {
       consume(e);
-      if (e?.detail?.is_repeat || (cat.id !== "game" && cat.id !== "photo") || level || carry || panel || switching || info || confirm || viewing || screen || card) return;
+      if (playing?.cut && !e?.detail?.is_repeat) return markCut(false);
+      if (playing || e?.detail?.is_repeat || (cat.id !== "game" && cat.id !== "photo" && cat.id !== "video") || level || carry || panel || switching || info || confirm || viewing || screen || card) return;
       playSound("options");
       if (cat.id === "photo") return nextShotView();
+      if (cat.id === "video") return nextVideoGroup();
       const at = GAME_GROUPS.findIndex(([id]) => id === s.gameGroup);
       chooseGroup(GAME_GROUPS[(at + 1) % GAME_GROUPS.length][0]);
     },
@@ -825,6 +956,13 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       consume(e);
       if (carry) return b === GamepadButton.DIR_LEFT ? carryTo(-1) : b === GamepadButton.DIR_RIGHT ? carryTo(1) : undefined;
       if (switching || info || screen) return;
+      if (playing) {
+        // ◀ ▶ back or on ten seconds (one while cutting, where ▲ saves).
+        if (playing.cut && b === GamepadButton.DIR_UP) return saveCut();
+        const v = player.current;
+        if (v && (b === GamepadButton.DIR_LEFT || b === GamepadButton.DIR_RIGHT)) v.currentTime += (b === GamepadButton.DIR_RIGHT ? 1 : -1) * (playing.cut ? 1 : 10);
+        return;
+      }
       if (card) {
         // ◀ opens the colours; then the arrows move through them (five to a row), each shown on the card as it's selected.
         if (card.pick === undefined) {
@@ -921,7 +1059,8 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     },
     down: (e: any) => {
       const b = e.detail?.button;
-      if (confirm || panel || switching || info || viewing || screen || card || carry) return;
+      if (playing?.cut) return markCut(true);
+      if (confirm || panel || switching || info || viewing || screen || card || carry || playing) return;
       if (b === GamepadButton.BUMPER_LEFT || b === GamepadButton.BUMPER_RIGHT) {
         consume(e);
         const by = b === GamepadButton.BUMPER_RIGHT ? 1 : -1;
@@ -931,6 +1070,11 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     ok: (e: any) => {
       consume(e);
       if (carry) return putDown(true);
+      if (playing) {
+        const v = player.current;
+        if (v) v.paused ? void v.play() : v.pause();
+        return;
+      }
       const wanted = screen?.download && !screen.install && !switching ? manageButton(screen.download).run : undefined;
       if (wanted) {
         playSound("open");
@@ -952,6 +1096,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         return;
       }
       if (panel && subOptions && panel.sub !== undefined) {
+        if (subOptions[panel.sub].disabled) return playSound("error");
         runSub(subOptions[panel.sub]);
         return;
       }
@@ -1046,7 +1191,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         }
         return;
       }
-      if (switching || info || confirm || viewing || screen) return;
+      if (switching || info || confirm || viewing || screen || playing) return;
       if (panel) return closePanel();
       if (current?.options) {
         playSound("options");
@@ -1068,6 +1213,16 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         return setPanel({ actions: gameRows(false), plain: true, sel: 0 });
       }
       const shot = current?.picture ? allScreenshots().find((it) => `shot:${it.id}` === current.id) : undefined;
+      const video = cat.id === "video" ? allVideos().find((v) => v.id === current?.id) : undefined;
+      if (video) {
+        playSound("options");
+        const rows = videoOptions(video, current!.label);
+        return setPanel({ actions: rows, plain: true, sel: level ? 0 : 1 }); // (on View, below the one listed apart)
+      }
+      if (cat.id === "video" && current?.folderArt) {
+        playSound("options");
+        return setPanel({ actions: videoRows(false), plain: true, sel: 0 });
+      }
       if (shot) {
         playSound("options");
         return setPanel({ actions: shotOptions(shot), plain: true, sel: 0 });
@@ -1247,10 +1402,10 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       onCancelButton={toMenu("back") ?? idle ?? h.back}
       onCancelActionDescription={inFolder || confirm || panel || screen || card ? "Back" : undefined}
       onOptionsButton={toMenu("options") ?? idle ?? h.options}
-      onOptionsActionDescription={card ? undefined : (current?.options?.label ?? (current?.game || current?.picture || columnMenu || shotMenu ? "Options" : undefined))}
+      onOptionsActionDescription={card ? undefined : (current?.options?.label ?? (current?.game || current?.picture || columnMenu || shotMenu || cat.id === "video" ? "Options" : undefined))}
       onMenuButton={toMenu("options") ?? idle ?? h.options}
       onSecondaryButton={passTo || launching ? consume : h.secondary}
-      onSecondaryActionDescription={level || panel ? undefined : cat.id === "game" ? "Group Content" : cat.id === "photo" ? "Change View" : undefined}
+      onSecondaryActionDescription={level || panel ? undefined : cat.id === "game" ? "Group Content" : cat.id === "photo" ? "Change View" : cat.id === "video" ? "Group Content" : undefined}
       style={{ position: "absolute", inset: 0, overflow: "hidden", background: inGame ? undefined : "#000" }}
     >
       <div
@@ -1361,7 +1516,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
                   sel={panel.sel}
                   sub={
                     subOptions && panel.sub !== undefined
-                      ? { options: subOptions, sel: panel.sub, picture: panel.setting?.choices?.picture?.(panelItems[panel.sel].id) }
+                      ? { options: subOptions, sel: panel.sub, note: panelItems[panel.sel].moreNote, picture: panel.setting?.choices?.picture?.(panelItems[panel.sel].id) }
                       : undefined
                   }
                 />
@@ -1402,6 +1557,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         )}
         {confirm && !asking && <Confirm text={confirm.item.confirm!} yes={confirm.yes} />}
         {info && <InfoDialog title={info.title} lines={info.lines} />}
+        {playing && <VideoPlayer video={player} src={playing.url} label={playing.label} cut={playing.cut} />}
         {viewing && current?.picture && (
           <PictureViewer
             src={current.picture}
@@ -2146,7 +2302,7 @@ function Row({
             fallback={<GameTile name={item.label} />}
           />
         ) : item.folderArt ? (
-          <FolderArt srcs={art!} on={on} />
+          <FolderArt srcs={art!} on={on} icon={item.icon} />
         ) : picture ? (
           <FallbackImg
             srcs={isGame ? art! : cover!}
@@ -2874,6 +3030,7 @@ interface PanelEntry {
   image?: string; // a picture beside it (an installed theme's icon)
   head?: boolean; // listed apart, above the rest (Theme > Install)
   more?: SubOption[]; // its ▸ submenu, opened with ✕ or ▶
+  moreNote?: string; // said above that submenu (why some are dimmed)
   zoom?: boolean; // while selected, the list behind at full size (Sort By)
   square?: boolean; // the □ beside it: that button does it too
   value?: string; // shown at the right of it, in a plain list (On / Off)
@@ -3022,7 +3179,7 @@ const LIST_ARROW_OPEN_X = SUB_SHIFT - 32; // the ◂ pointing at the open submen
 const PICTURE = { left: 106, top: 470, width: 370, height: 208 };
 
 /** A group of games: the PS3's glass folder, its first game's art in it. */
-function FolderArt({ srcs, on }: { srcs: string[]; on: boolean }) {
+function FolderArt({ srcs, on, icon }: { srcs: string[]; on: boolean; icon?: IconName }) {
   const glass = "rgba(255,255,255,.62)";
   return (
     <div style={{ position: "relative", width: "100%", height: "100%", filter: on ? "drop-shadow(0 0 14px rgba(255,255,255,.4))" : undefined }}>
@@ -3034,7 +3191,7 @@ function FolderArt({ srcs, on }: { srcs: string[]; on: boolean }) {
           // (no picture of its first game's: the controller, as the PS3 had)
           fallback={
             <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <Icon name="game" size={76} />
+              <Icon name={icon ?? "game"} size={76} />
             </div>
           }
         />
@@ -3127,7 +3284,7 @@ function ListPanel({
 }: {
   entries: PanelEntry[];
   sel: number;
-  sub?: { options: SubOption[]; sel: number; picture: string | null | undefined };
+  sub?: { options: SubOption[]; sel: number; picture: string | null | undefined; note?: string };
 }) {
   const heads = entries.filter((e) => e.head).length; // (they come first)
   const scroll = Math.max(0, F_SEL_CY + (sel - heads) * LIST_STEP - LIST_BOTTOM);
@@ -3190,6 +3347,11 @@ function ListPanel({
       </PanelSheet>
       {sub && (
         <PanelSheet>
+          {sub.note && (
+            <div style={{ position: "absolute", left: 11, width: 300, bottom: `calc(100% - ${40 + rowY(sel) - LIST_STEP}px)`, fontSize: 14, lineHeight: 1.4 }} className="xmb-text">
+              {sub.note}
+            </div>
+          )}
           {sub.options.map((o, i) => (
             <div
               key={o.id}
@@ -3201,6 +3363,7 @@ function ListPanel({
                 height: LIST_STEP,
                 display: "flex",
                 alignItems: "center",
+                opacity: o.disabled ? 0.4 : undefined,
               }}
             >
               {o.label}

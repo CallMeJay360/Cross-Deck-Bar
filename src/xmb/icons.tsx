@@ -17,6 +17,7 @@ import displayPng from "../icons/settings/display.png";
 import networkSettingsPng from "../icons/settings/network.png";
 import systemPng from "../icons/settings/system.png";
 import themePng from "../icons/settings/theme.png";
+import videoSettingsPng from "../icons/settings/video.png";
 import updatePng from "../icons/settings/update.png";
 
 /** The PS3's own category icons (src/icons), used in place of the drawn glyphs when no theme replaces them. */
@@ -41,6 +42,7 @@ const WRENCHED_PNG: Partial<Record<IconName, string>> = {
   audio: audioPng,
   system: systemPng,
   theme: themePng,
+  videoSettings: videoSettingsPng,
   bluetooth: bluetoothPng,
 };
 
@@ -83,6 +85,7 @@ export type IconName =
   | "clock"
   | "check"
   | "theme"
+  | "videoSettings"
   | "setting";
 
 /** One edge of the Video icon's film, its left side at x: 13.5 wide, notched top and bottom, with three rounded holes. */
@@ -362,6 +365,7 @@ const GLYPHS: Record<Exclude<IconName, "setting">, JSX.Element> = {
     </g>
   ),
   // The PS3 Theme Settings icon: a picture with the wave across it.
+  videoSettings: <path fill="currentColor" d="M10 14h44v36H10zM18 20v10h28V20zm0 16v8h28v-8z" />,
   theme: (
     <g {...S}>
       <rect x="8" y="14" width="48" height="36" rx="3" />

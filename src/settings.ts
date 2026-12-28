@@ -33,6 +33,8 @@ export interface Settings {
   gameSort: "recent" | "az" | "za"; // the Game column's order (△ > Sort By)
   gameGroup: "all" | "album" | "az" | "za"; // how it's grouped into folders (△ > Group Content, or □)
   shotView: "all" | "local" | "uploaded"; // which screenshots the Screenshots column lists (□)
+  videoGroup: "all" | "album" | "game"; // how the Video column is grouped into folders (△ > Group Content, or □)
+  videoFolders: string[]; // folders scanned for videos besides Videos (Video Settings)
   trophySort: "original" | "name" | "newest" | "oldest" | "unearned" | "grade"; // a game's trophies, in the XMB (△ > Sort By) and on the trophy page (□): as the game lists them, by name, by when earned (or those not yet earned first, then the latest earned), or rarest first
   music: boolean; // play the game's ThemeDeck track while it's selected
   dateFormat: DateFormat;
@@ -71,6 +73,8 @@ export const DEFAULTS: Settings = {
   gameSort: "recent",
   gameGroup: "all",
   shotView: "all",
+  videoFolders: [],
+  videoGroup: "all",
   trophySort: "original",
   music: true,
   dateFormat: "DMY",

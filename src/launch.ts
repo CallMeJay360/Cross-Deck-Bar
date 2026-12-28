@@ -3,7 +3,7 @@
 // kept off the screen meanwhile: its game page isn't gone to, and (in Game Mode) its app running page, where it shows
 // the game, waits. Once the game is ready to be seen, the background goes black but for the wave's sparkles, which
 // drift on, spread towards you and fade, the music fading with them; then the game is shown.
-// (With a startup text set, it's the startup splash instead of the sparkles.)
+// (With a startup text set, and no other game running, it's the startup splash instead of the sparkles.)
 import { appRunning, closeInGame, otherGames } from "./ingame";
 import { Game, gameByAppid, launchGame } from "./library";
 import { musicHold, musicRelease, musicStop } from "./music";
@@ -212,7 +212,7 @@ export function setLaunchAnimator(fn: (g: Game, start?: () => void) => void) {
 
 /** What the XMB does as the game comes: goes black but for the sparkles, and is put back as it was after. */
 export interface LaunchScreen {
-  dark(): void;
+  dark(splash: boolean): void; // (splash: with the startup splash)
   done(): void;
   notice(n: LaunchNotice): void;
   status(s: LaunchStep | null): void;
@@ -246,7 +246,6 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen, start?: () => voi
   }
   musicHold();
   muteSteamSounds(true);
-  if (startupText()) void loadStartupSound();
   const handles: { unregister?: () => void }[] = [];
   const timers: ReturnType<typeof setTimeout>[] = [];
   let held: (() => void) | null = null; // the app running page, waiting
@@ -263,6 +262,8 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen, start?: () => voi
   };
   // Games left running beside it: theirs aren't its window, and with one Steam doesn't go to the new one by itself.
   const others = otherGames(g.appid).map((o) => o.appid);
+  const splash = !!startupText() && !others.length; // (the startup splash: only from nothing running)
+  if (splash) void loadStartupSound();
   const up = () => others.length > 0 && isRunning(g) && Number(g.overview?.local_per_client_data?.display_status) === RUNNING;
   const waitForGame = (ms = GIVE_UP_MS) => {
     clearTimeout(giveUp);
@@ -275,9 +276,8 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen, start?: () => voi
     if (showing || finished) return;
     showing = true;
     steps.stop();
-    screen.dark();
+    screen.dark(splash);
     musicRelease(LAUNCH_SPARKS_MS);
-    const splash = !!startupText();
     if (splash) timers.push(setTimeout(playStartupChime, SPLASH_CHIME_MS));
     timers.push(setTimeout(() => finish(true), splash ? SPLASH_MS : LAUNCH_SPARKS_MS));
   };

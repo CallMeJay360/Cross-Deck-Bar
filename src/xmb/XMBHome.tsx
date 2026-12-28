@@ -80,6 +80,8 @@ import messagePng from "../icons/message.png";
 import { useBannerShowing } from "../notifications";
 import onlinePng from "../icons/online.png";
 import { GAME_GROUPS, GAME_SORTS, SHOT_VIEWS, VIDEO_GROUPS, buildCategories, Category, friendsCategory, inGameCategories, inGameId, Item, letterFrom, GAME_COLUMNS, GameColumn, columnOf, screenshotsCategory, settingsCategory, SubOption, systemUpdateItem } from "./model";
+import { RunMark } from "./RunMark";
+import { useRunningGames } from "../running";
 import { glowColor, rgb, sheetColor, themeColor } from "./theme";
 import { ThemedWave } from "./Wave";
 import { InstallProgress, installProgress, themeSwitching, useThemes } from "../themes";
@@ -221,6 +223,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const arriving = downloadingApps().join();
   const uninstalls = useUninstalls(); // (a game deleted: listed again as not installed)
   const shotsVer = useScreenshots();
+  const running = useRunningGames(() => onScreen(rootRef.current)); // (games start and quit: listed at the top)
   useEffect(() => {
     // (each column's items by id and name: unchanged, there's nothing new to show)
     let last = "";
@@ -263,6 +266,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   useEffect(() => void (savedVer && rebuild("photo", screenshotsCategory)), [savedVer]);
   const videosVer = useVideos();
   useEffect(() => void (videosVer && setCats(build(getSettings()))), [videosVer]);
+  useEffect(() => rebuild("game", () => build(getSettings()).find((c) => c.id === "game")!), [running]);
   const systemVer = useSystemSettings();
   useEffect(() => void (systemVer && rebuild("settings", settingsCategory)), [systemVer]);
   // (and as a system update is checked for, downloads and installs: only System Update's own item, as often as each
@@ -444,7 +448,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         return { ...l, items, sel: at >= 0 ? at : Math.min(l.sel, Math.max(0, items.length - 1)) };
       }),
     );
-  }, [openIn, folderVer[openIn], uninstalls, s.gameSort]);
+  }, [openIn, folderVer[openIn], uninstalls, s.gameSort, running]);
   // An open setting's choices too (Theme, after one's installed or deleted).
   useEffect(() => {
     setPanel((p) => {
@@ -468,8 +472,8 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   // (and as a notification is answered, or the column is come to)
   useEffect(() => void (cat.id === "friends" && refreshFriends()), [inboxVer, cat.id]);
   const picked = cat.items.findIndex((it) => it.id === (carry ? `${carry.to}:${carry.item.game!.appid}` : selIds[cat.id]));
-  // (nothing picked yet: the first, or in the Game column the one under Search for Game)
-  const rootSel = picked >= 0 ? picked : cat.items[0]?.search && cat.items.length > 1 ? 1 : 0;
+  // (nothing picked yet: the first, or in the Game column All Games)
+  const rootSel = picked >= 0 ? picked : cat.items[0]?.search ? Math.max(0, cat.items.findIndex((it) => it.id === "all")) : 0;
   const level = stack[stack.length - 1];
   const items = level ? level.items : cat.items;
   // A folder of screenshots shows them as the PS3's grid of pictures, three to a row.
@@ -1371,6 +1375,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   // is shown. Nothing but ○ is taken meanwhile.
   const [launching, setLaunching] = useState<Game | null>(null);
   const [dark, setDark] = useState<number>();
+  const [splash, setSplash] = useState(false); // (with the startup splash over it)
   // (○ held gives it up, as Steam's own loading screen can be)
   const abortLaunch = useRef<() => void>();
   const [aborting, setAborting] = useState(false);
@@ -1436,7 +1441,10 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     const t = setTimeout(() => {
       started = true;
       giveUp = launchBehindXMB(launching, {
-        dark: () => setDark(Date.now()),
+        dark: (withSplash) => {
+          setSplash(withSplash);
+          setDark(Date.now());
+        },
         done: () => {
           // (the XMB back as it was: behind the game, or for Steam's question)
           setLaunching(null);
@@ -1685,7 +1693,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
             )}
           </Stage>
         )}
-        {dark && s.startupText.trim() && <StartupSplash text={s.startupText.trim()} box={box} />}
+        {dark && splash && <StartupSplash text={s.startupText.trim()} box={box} />}
         {confirm && !asking && <Confirm text={confirm.item.confirm!} yes={confirm.yes} />}
         {info && <InfoDialog title={info.title} lines={info.lines} />}
         {playing && <VideoPlayer video={player} src={playing.url} label={playing.label} cut={playing.cut} />}
@@ -2466,6 +2474,7 @@ function Row({
             <Icon name={item.icon ?? "info"} size={glyphSel} badge={item.badge} />
           </div>
         )}
+        {item.game && <RunMark appid={item.game.appid} scale={scale} />}
       </div>
       {/* Same timing as the icon (xmb-anim), so the text moves and resizes in step with the art. A game's title shows
           only while it's selected, as on the PS3 (its art says which it is). */}

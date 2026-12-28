@@ -48,6 +48,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 - As a game starts, the screen goes black, your text fades in with the PS3's chime, then grows towards you and is gone, timed from a real PS3.
 - Games with a launch option you've already settled get it too.
 - So does joining a friend's game from an invite, in Notifications or chat.
+- No splash or chime while another game is still running: the launch animation plays without them.
 - **Settings > System Settings > Startup Text**: "Steam Deck" to begin with. Leave it empty to turn the splash off (the black screen with sparkles comes back).
 - **Startup Sound**, under it: use your own MP3, WAV, OGG or FLAC file (up to 5 MB). △ for **Play**, **Choose File** and **Use Built-in**.
 - The chime is the PlayStation 3's game start sound. It belongs to Sony Interactive Entertainment, all rights reserved; this free fan project isn't affiliated with or endorsed by Sony.

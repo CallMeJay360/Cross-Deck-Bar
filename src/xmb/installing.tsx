@@ -1,6 +1,6 @@
 // A game installing, as the PS3 showed a download: shown by the XMB (Install), and over the Store (Purchase Completion).
 import { useEffect, useRef, useState } from "react";
-import { downloadOf, resumeDownload } from "../downloads";
+import { downloadOf, resumeDownload, sizeOf, stillInstalled, uninstallGame } from "../downloads";
 import { gameByAppid, gameNeeds } from "../library";
 import { FallbackImg, Marquee } from "./common";
 import { Page } from "./pages";
@@ -51,6 +51,98 @@ export function ProgressBar({ at, pct, gap }: { at: { left: number; width: numbe
         {pct}%
       </div>
     </>
+  );
+}
+
+const DELETE_LEAST_MS = 1500; // (most go at once: the bar is still seen to fill)
+const DELETE_MOST_MS = 120000; // still there after this: it isn't going
+const DELETE_TICK_MS = 100;
+
+/**
+ * A game being deleted (Delete on a game's options), laid out as its install screen: "Deleting..." and the bar, then
+ * "Game deleted." and ○ to go back. Steam says nothing of how far it's got, so the bar creeps up till it's gone.
+ * `onEnd`: it's over (deleted or not), and ○ may close the screen.
+ */
+export function GameDeleteScreen({ appid, title, art, onEnd }: { appid: number; title: string; art: string[]; onEnd: () => void }) {
+  const [pct, setPct] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const [size, setSize] = useState("");
+  useEffect(() => {
+    let since = 0;
+    let at = 0;
+    let id: ReturnType<typeof setInterval> | undefined;
+    let closed = false;
+    const tick = () => {
+      const spent = Date.now() - since;
+      const gone = !stillInstalled(appid);
+      at = gone ? Math.min(100, at + 100 / (DELETE_LEAST_MS / DELETE_TICK_MS)) : Math.min(90, at + (90 - at) * 0.06);
+      setPct(Math.floor(at));
+      if (at >= 100) {
+        clearInterval(id);
+        onEnd();
+      } else if (!gone && spent > DELETE_MOST_MS) {
+        clearInterval(id);
+        setFailed(true);
+        onEnd();
+      }
+    };
+    // (its size first: Steam can't say once it's gone; not waited on for long)
+    const asked = sizeOf([appid]).then(
+      (t) => !closed && setSize(t ?? ""),
+      () => {},
+    );
+    void Promise.race([asked, new Promise((r) => setTimeout(r, 1000))]).then(() => {
+      if (closed) return;
+      since = Date.now();
+      try {
+        uninstallGame(appid);
+      } catch {
+        setFailed(true);
+        onEnd();
+        return;
+      }
+      id = setInterval(tick, DELETE_TICK_MS);
+    });
+    return () => {
+      closed = true;
+      clearInterval(id);
+    };
+  }, [appid]);
+  const over = failed || pct >= 100;
+  const [line1, line2] = failed ? ["Delete failed.", ""] : pct >= 100 ? ["Game deleted.", ""] : ["Deleting...", "Please wait..."];
+  return (
+    <Page hints={over ? [["face-rt", "Back", 690]] : []}>
+      <div style={{ position: "absolute", ...INSTALL_ICON, display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <FallbackImg
+          srcs={art}
+          style={{ width: 214, height: 100, objectFit: "cover", borderRadius: 3, boxShadow: "0 2px 10px rgba(0,0,0,.4)" }}
+          fallback={<GameTile name={title} />}
+        />
+      </div>
+      <div
+        className="xmb-text"
+        style={{
+          position: "absolute",
+          left: INSTALL_ICON.left - 60,
+          width: INSTALL_ICON.width + 120,
+          top: INSTALL_ICON.top + INSTALL_ICON.height + 10,
+          textAlign: "center",
+          fontSize: 16,
+          lineHeight: "38px",
+          whiteSpace: "nowrap",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+        }}
+      >
+        {title}
+        {size && <div>{size}</div>}
+      </div>
+      <div className="xmb-text" style={{ position: "absolute", left: INSTALL_TEXT_X + 150, top: 333, fontSize: 18, lineHeight: "30px", whiteSpace: "nowrap" }}>
+        <div>{line1}</div>
+        <div>{line2}</div>
+      </div>
+      <ProgressBar at={INSTALL_BAR} pct={pct} gap={26} />
+    </Page>
   );
 }
 

@@ -2,9 +2,32 @@
 // for another controller's, as the Button Prompts Galore theme does in CSS Loader: Steam's own glyph images are
 // replaced where they're shown, in each of its windows.
 import { getSettings, subscribeSettings } from "./settings";
-import { GLYPH_SETS, STEAM_GLYPHS } from "./glyphs.data";
+import { GLYPH_SETS as PROMPT_SETS, STEAM_GLYPHS } from "./glyphs.data";
+import dpadDown from "./icons/symbols/dpad-d.png";
+import dpadLeft from "./icons/symbols/dpad-l.png";
+import dpadRight from "./icons/symbols/dpad-r.png";
+import dpadUp from "./icons/symbols/dpad-u.png";
+import select from "./icons/symbols/select.png";
+import start from "./icons/symbols/start.png";
 
-export { GLYPH_SETS };
+// "XMB": the PS3's own white face buttons, as its screens' hints show them (measured from one), with Start, Select and
+// the D-pad's directions from RetroArch's Systematic set (the D-pad with nothing pressed is DualShock 3's).
+const face = (shape: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="#fff" stroke-width="6.5">${shape}</svg>`;
+const XMB_IMAGES = {
+  "face-up": face('<path d="M32 13.5 53 49.5H11z"/>'),
+  "face-dn": face('<path d="M15 15 49 49M49 15 15 49"/>'),
+  "face-lf": face('<path d="M16 16H48V48H16z"/>'),
+  "face-rt": face('<circle cx="32" cy="32" r="16"/>'),
+  "menu-srt": start,
+  "menu-slc": select,
+  "dpad-up": dpadUp,
+  "dpad-dn": dpadDown,
+  "dpad-lf": dpadLeft,
+  "dpad-rt": dpadRight,
+};
+const DS3 = PROMPT_SETS.find((s) => s.id === "ds3")!;
+export const GLYPH_SETS = [...PROMPT_SETS, { id: "xmb", label: "XMB", images: { ...DS3.images, ...XMB_IMAGES } }];
 
 /** A button by where it is on the Deck: the bottom face button (✕), the right one (○), and so on. */
 export type GlyphButton = "face-dn" | "face-rt" | "face-lf" | "face-up" | "menu-srt" | "menu-slc";
@@ -18,7 +41,8 @@ function setOf(id: string) {
   const set = GLYPH_SETS.find((s) => s.id === id);
   if (!b && set) {
     const uris: Record<string, string> = {};
-    for (const [button, svg] of Object.entries(set.images)) uris[button] = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    for (const [button, image] of Object.entries(set.images))
+      uris[button] = image.startsWith("data:") ? image : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(image)}`;
     const css = Object.entries(uris)
       .map(([button, uri]) => `${STEAM_GLYPHS[button].map((f) => `img[src="/steaminputglyphs/${f}.svg"]`).join(",")}{content:url("${uri}")}`)
       .join("\n");

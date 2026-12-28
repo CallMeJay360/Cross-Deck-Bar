@@ -30,6 +30,9 @@ export interface Settings {
   trophyGroups: boolean; // Group Content (△ on a game's trophies): its trophies by the DLC they came with (Steam Hunters' groups)
   trophyHidden: number[]; // games hidden from Trophy Collection (△ on one: Hide Game), besides those found to have no achievements
   trophyShowHidden: boolean; // Trophy Collection lists its hidden games too (△ on a game: Show Hidden Games)
+  gameSort: "recent" | "az" | "za"; // the Game column's order (△ > Sort By)
+  gameGroup: "all" | "album" | "az" | "za"; // how it's grouped into folders (△ > Group Content, or □)
+  shotView: "all" | "local" | "uploaded"; // which screenshots the Screenshots column lists (□)
   trophySort: "original" | "name" | "newest" | "oldest" | "unearned" | "grade"; // a game's trophies, in the XMB (△ > Sort By) and on the trophy page (□): as the game lists them, by name, by when earned (or those not yet earned first, then the latest earned), or rarest first
   music: boolean; // play the game's ThemeDeck track while it's selected
   dateFormat: DateFormat;
@@ -39,7 +42,7 @@ export interface Settings {
   deepBlacks: "off" | "on"; // an installed theme's background with video levels (16 is black), as PS3 footage often shows it
   themeResolution: "native" | "1080p"; // an animated theme drawn at the screen's resolution, or at most 1080p (scaled up: less work)
   profileColour: string; // your colour (your profile, and your entry atop Friends): one of the PS3's twenty; "" = none chosen
-  controllerGlyphs: string; // the button images shown throughout Steam: "ds2" / "ds3" (DualShock 2 / 3), or "steam" (Steam's own)
+  controllerGlyphs: string; // the button images shown throughout Steam: "ds2" / "ds3" (DualShock 2 / 3), "xmb", or "steam" (Steam's own)
 }
 
 export const DEFAULTS: Settings = {
@@ -65,6 +68,9 @@ export const DEFAULTS: Settings = {
   trophyGroups: true,
   trophyHidden: [],
   trophyShowHidden: false,
+  gameSort: "recent",
+  gameGroup: "all",
+  shotView: "all",
   trophySort: "original",
   music: true,
   dateFormat: "DMY",

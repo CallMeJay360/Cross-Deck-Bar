@@ -3,6 +3,7 @@ import { CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } 
 import { Friend, friendGameArt, loadFriends, loadMe, openProfile, Presence, unreadMessages, useMyStatus } from "../friends";
 import { PROFILE_COLOURS, refreshFriendProfile, refreshProfile, useFriendProfile, useProfile } from "../profile";
 import {
+  isShortcut,
   describeGame,
   Game,
   gameNeeds,
@@ -27,8 +28,8 @@ import { refreshCart, useCart } from "../cart";
 import { isBuying } from "../checkout";
 import { backToStore, closedStore, keepStorePlace, storeAway, storePlace } from "../store";
 import { inGamescope } from "../system";
-import { closeInGame, goHomeThen, quitGame, setHomeReady, takeHomePress, useHomeMenu } from "../ingame";
-import { downloadingApps, followProgress, installGame, progressNote, progressOf, resumeDownload, useDownloads, useProgress, watchDownloads } from "../downloads";
+import { openControllerSettings, closeInGame, goHomeThen, quitGame, setHomeReady, takeHomePress, useHomeMenu } from "../ingame";
+import { downloadingApps, followProgress, installGame, progressNote, listUninstalled, progressOf, resumeDownload, useDownloads, useProgress, useUninstalls, watchDownloads } from "../downloads";
 import { openNativeGameMenu } from "../nativeMenu";
 import { getSettings, Settings, ThemeKey, updateSettings, useSettings } from "../settings";
 import { playSound } from "../sound";
@@ -63,16 +64,17 @@ import { UpdateScreen } from "./UpdateScreen";
 import { forgetStorePage } from "./storePage";
 import { StoreScreen } from "./StoreScreen";
 import { Icon, IconName } from "./icons";
-import { GameInstallScreen, GameTile, manageButton, INSTALL_BAR, INSTALL_ICON, INSTALL_TEXT_X, ProgressBar } from "./installing";
+import { GameDeleteScreen, GameInstallScreen, GameTile, manageButton, INSTALL_BAR, INSTALL_ICON, INSTALL_TEXT_X, ProgressBar } from "./installing";
 import { ConfirmScreen, Page, WAIT_RULE_BOTTOM, WAIT_RULE_TOP } from "./pages";
 import messagePng from "../icons/message.png";
 import onlinePng from "../icons/online.png";
-import { buildCategories, Category, friendsCategory, inGameCategories, inGameId, Item, letterFrom, GAME_COLUMNS, GameColumn, columnOf, screenshotsCategory, settingsCategory, SubOption, systemUpdateItem } from "./model";
+import { GAME_GROUPS, GAME_SORTS, SHOT_VIEWS, buildCategories, Category, friendsCategory, inGameCategories, inGameId, Item, letterFrom, GAME_COLUMNS, GameColumn, columnOf, screenshotsCategory, settingsCategory, SubOption, systemUpdateItem } from "./model";
 import { glowColor, rgb, sheetColor, themeColor } from "./theme";
 import { ThemedWave } from "./Wave";
 import { InstallProgress, installProgress, themeSwitching, useThemes } from "../themes";
 import { useSoundtracks } from "../soundtracks";
-import { cloudScreenshotsAsked, refreshScreenshots, useScreenshots } from "../screenshots";
+import { allScreenshots, cloudScreenshotsAsked, refreshScreenshots, Shot, useScreenshots } from "../screenshots";
+import { copyToClipboard, deleteScreenshot, saveImage, sendToPhone, shareOnSteam, shareToChat } from "../shotActions";
 import { refreshSystemSettings, useSystemSettings, watchAudioVolumes } from "../systemSettings";
 import { refreshBluetooth, watchBluetooth } from "../bluetooth";
 import { watchNetwork } from "../network";
@@ -113,6 +115,8 @@ const COVER_SEL = 96;
 const ZOOM_COVER = 70;
 const ZOOM_GLYPH = 62;
 const ZOOM_GAME = 150;
+const ZOOM_GAME_ROW = 78;
+const BANNER_MS = 1900;
 const ZOOM_ROW = ZOOM_COVER + 22;
 const SETTING = 22; // the settings disc (unselected / selected)
 const SETTING_SEL = 38;
@@ -194,11 +198,12 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const [builtCats, setCats] = useState<Category[]>(() => build(s));
   // A game picked up to be moved to another column (△: Move Category): each it's taken to is shown as it would be with it.
   const [carry, setCarry] = useState<Carry | null>(null);
-  const cats = useMemo(() => (carry ? withHeld(build({ ...s, movedGames: movedAs(s.movedGames, carry.item.game!.appid, carry.to) }), carry) : builtCats), [carry?.to, carry?.item, builtCats]);
+  const cats = useMemo(() => (carry ? withHeld(build({ ...s, gameGroup: "all", movedGames: movedAs(s.movedGames, carry.item.game!.appid, carry.to) }), carry) : builtCats), [carry?.to, carry?.item, builtCats]);
   // (downloads as they get on, wherever they're shown; the Game column made again as one's added or done)
   useProgress();
   useEffect(() => followProgress(() => onScreen(rootRef.current)), []);
   const arriving = downloadingApps().join();
+  const uninstalls = useUninstalls(); // (a game deleted: listed again as not installed)
   const shotsVer = useScreenshots();
   useEffect(() => {
     // (each column's items by id and name: unchanged, there's nothing new to show)
@@ -228,7 +233,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       clearInterval(early);
       doc.removeEventListener("visibilitychange", onVis);
     };
-  }, [s.installedOnly, s.gameFavorites, s.gameInstalled, s.gameCollections, s.movedGames, arriving]);
+  }, [s.installedOnly, s.gameFavorites, s.gameInstalled, s.gameCollections, s.movedGames, s.gameSort, s.gameGroup, arriving, uninstalls]);
   useEffect(() => watchAudioVolumes(), []); // (Sound Settings' volumes follow the volume buttons)
   useEffect(() => watchBluetooth(), []); // (Bluetooth's devices, as they connect and disconnect)
   useEffect(() => watchNetwork(), []); // (and the networks, as they come and go)
@@ -285,7 +290,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     }
     return out;
   });
-  const [confirm, setConfirm] = useState<{ item: Item; yes: boolean } | null>(null);
+  const [confirm, setConfirm] = useState<{ item: Item; yes: boolean; game?: Game } | null>(null); // (game: shown beside the question)
   // The side panel: a game's options (△ on a game) or a setting's choices.
   // sub: the selection in an option's ▸ submenu, while it's open (Theme > a theme > Apply, Delete, Information).
   // column: which folders the Game column lists (△ on one of its folders).
@@ -294,6 +299,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   );
   // A PS3 information screen (System Information): the XMB gives way to it; ✕ or ○ goes back.
   const [screen, setScreen] = useState<{
+    remove?: number; // a game being deleted
     title: string;
     icon: IconName;
     lines: [string, string][];
@@ -385,7 +391,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         return { ...l, items, sel: at >= 0 ? at : Math.min(l.sel, Math.max(0, items.length - 1)) };
       }),
     );
-  }, [openIn, folderVer[openIn]]);
+  }, [openIn, folderVer[openIn], uninstalls, s.gameSort]);
   // An open setting's choices too (Theme, after one's installed or deleted).
   useEffect(() => {
     setPanel((p) => {
@@ -580,7 +586,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         openGamePage(g);
       } else {
         playSound("open");
-        setPanel({ game: g, sel: 0 });
+        setPanel({ game: g, sel: gameSel });
       }
     } else if (it.actions) {
       playSound("open");
@@ -611,18 +617,137 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     if (gameNeeds(g) !== "downloading") resumeDownload(g.appid);
     setScreen({ title: g.name, icon: "downloads", lines: [], download: g.appid, art: g.icon, install: true });
   };
+  const deleteOver = useRef(false); // (a game's being deleted: ○ waits till it's done)
+  const deleteGame = (g: Game) => {
+    deleteOver.current = false;
+    setScreen({ title: g.name, icon: "info", lines: [], remove: g.appid, art: g.icon });
+  };
   // (a download shown, read each second meanwhile: as Download Management does while it's open)
   useEffect(() => (screen?.download ? watchDownloads() : undefined), [screen?.download]);
 
   const nativeMenu = (g: Game, e?: any) =>
     openNativeGameMenu(g.appid, g.overview, e?.currentTarget ?? rootRef.current ?? undefined, rootRef.current?.ownerDocument?.defaultView);
 
+  // Sort By and Group Content: the Game column's (and its groups'). □ goes to the next group, a label saying which.
+  const sortable = cat.id === "game" && (!level || level.folder.id.startsWith("grp:"));
+  const gameSel = sortable ? 3 : 1; // (a game's options open on the first below those listed apart: Play)
+  const [banner, setBanner] = useState<{ n: number; label: string; icon: IconName; options?: boolean } | null>(null);
+  useEffect(() => {
+    if (!banner) return;
+    const t = setTimeout(() => setBanner(null), BANNER_MS);
+    return () => clearTimeout(t);
+  }, [banner]);
+  const chooseGroup = (group: Settings["gameGroup"]) => {
+    updateSettings({ gameGroup: group });
+    const next = build(getSettings());
+    const items = next.find((c) => c.id === "game")!.items;
+    const first = items.find((it) => it.folderArt) ?? items.find((it) => it.game);
+    setStack([]);
+    setCats(next);
+    if (first) setSelIds((ids) => ({ ...ids, game: first.id }));
+    showBanner(GAME_GROUPS.find(([id]) => id === group)![1], "game", true);
+  };
+  const showBanner = (label: string, icon: IconName, options?: boolean) => setBanner((b) => ({ n: (b?.n ?? 0) + 1, label, icon, options }));
+  // Group Content in the Screenshots column: which screenshots it lists (all, only here, uploaded), from the top.
+  const chooseShotView = (view: Settings["shotView"]) => {
+    updateSettings({ shotView: view });
+    setStack([]);
+    const next = screenshotsCategory();
+    setCats((all) => all.map((c) => (c.id === next.id ? next : c)));
+    setSelIds((ids) => ({ ...ids, photo: next.items[0].id }));
+    showBanner(SHOT_VIEWS.find(([id]) => id === view)![1], "photo", true);
+  };
+  const nextShotView = () => chooseShotView(SHOT_VIEWS[(SHOT_VIEWS.findIndex(([id]) => id === s.shotView) + 1) % SHOT_VIEWS.length][0]);
+  const shotRows = (): PanelEntry[] => [
+    {
+      id: "group",
+      label: "Group Content",
+      icon: "setting",
+      zoom: true,
+      square: true,
+      more: SHOT_VIEWS.map(([id, label]) => ({ id, label, checked: s.shotView === id, run: () => chooseShotView(id) })),
+      run: () => {},
+    },
+  ];
+  // △ on the Screenshots column's folders (and on "No screenshots", so an empty view can be left).
+  const shotMenu = cat.id === "photo" && !level;
+  // △ on a screenshot: View, Share ▸ and Delete. What Steam does is left to its own boxes.
+  const shotOptions = (shot: Shot): PanelEntry[] => {
+    const win = rootRef.current!.ownerDocument.defaultView!;
+    const failed = (what: string) => (e: unknown) => {
+      console.warn(`[DeckyXMB] ${what}`, e);
+      showBanner(what, "photo");
+    };
+    // (a choice of Share's: done, then said on the band if there's something to say)
+    const share = (id: string, label: string, what: string, run: () => unknown): SubOption => ({
+      id,
+      label,
+      run: () => void new Promise((done) => done(run())).catch(failed(what)),
+    });
+    const here = !shot.cloud;
+    return [
+      { id: "view", label: "View", icon: "setting", select: true, run: () => {} },
+      {
+        id: "share",
+        label: "Share...",
+        icon: "setting",
+        more: [
+          ...(here && !shot.uploaded ? [share("steam", "Share on Steam", "Couldn't share it on Steam", () => shareOnSteam(shot))] : []),
+          share("copy", "Copy to Clipboard", "Couldn't copy the screenshot", async () => {
+            await copyToClipboard(shot);
+            showBanner("Copied to clipboard", "photo");
+          }),
+          share("save", "Save Image", "Couldn't save the image", async () => {
+            if (await saveImage(shot, win)) showBanner("Image saved", "photo");
+          }),
+          ...(here ? [share("phone", "Send to Phone", "Couldn't send it to your phone", () => sendToPhone(shot))] : []),
+          share("chat", "Share to Chat", "Couldn't send it to the chat", () => shareToChat(shot, win, rootRef.current!, failed("Couldn't send it to the chat"))),
+        ],
+        run: () => {},
+      },
+      {
+        id: "delete",
+        label: "Delete",
+        icon: "setting",
+        confirm: shot.cloud
+          ? "This screenshot is only on your Steam profile. Do you want to delete it from there?"
+          : shot.uploaded
+            ? "Do you want to delete this screenshot? The copy on your Steam profile will be kept."
+            : "Do you want to delete this screenshot?",
+        confirmScreen: true,
+        confirmNo: true,
+        run: () => void deleteScreenshot(shot).catch(failed("Couldn't delete the screenshot")),
+      },
+    ];
+  };
+  const gameRows = (head: boolean): PanelEntry[] => [
+    {
+      id: "sort",
+      label: "Sort By",
+      icon: "setting",
+      head: head || undefined,
+      zoom: true,
+      more: GAME_SORTS.map(([id, label]) => ({ id, label, checked: s.gameSort === id, run: () => updateSettings({ gameSort: id }) })),
+      run: () => {},
+    },
+    {
+      id: "group",
+      label: "Group Content",
+      icon: "setting",
+      head: head || undefined,
+      zoom: true,
+      square: true,
+      more: GAME_GROUPS.map(([id, label]) => ({ id, label, checked: s.gameGroup === id, run: () => chooseGroup(id) })),
+      run: () => {},
+    },
+  ];
+
   const panelItems: PanelEntry[] = panel?.actions
     ? panel.actions
     : panel?.column
       ? gameColumnOptions(s)
       : panel?.game
-        ? gameOptions(panel.game, nativeMenu, install, getReady, () => current && pickUp(current))
+        ? [...gameOptions(panel.game, nativeMenu, install, getReady, () => current && pickUp(current), deleteGame)].flatMap((e, i) => (i === 0 && sortable ? [e, ...gameRows(true)] : [e]))
         : panel?.setting
           ? settingOptions(panel.setting, activate)
           : [];
@@ -631,7 +756,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const previewTheme = swatch ? (panelItems[panel!.sel]?.id as ThemeKey) : undefined;
   // Picking a brightness likewise: the background fades to the selected one.
   const previewBrightness = panel?.setting?.choices?.brightness ? panelItems[panel.sel]?.id : undefined;
-  const plainList = !!(panel?.plain || panel?.setting?.choices?.head || panel?.setting?.choices?.plain);
+  const plainList = !!(panel?.game || panel?.column || panel?.plain || panel?.setting?.choices?.head || panel?.setting?.choices?.plain);
   // The side panels' light (--xmb-sheet) and the friend card's colour (--xmb-glow), in the (previewed) theme colour.
   const panelGlow = glowColor(themeColor(previewTheme ?? s.theme, now));
   const sheetGlow = sheetColor(previewTheme ?? s.theme, now);
@@ -672,6 +797,10 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   /** ✕ or ○ closes what's shown over the XMB (a photo, a page, an information box); false if there's none. */
   const closeOverlay = () => {
     if (!viewing && !info && !screen) return false;
+    if (screen?.remove) {
+      if (!deleteOver.current) return true;
+      listUninstalled(); // (gone from the list as it comes back)
+    }
     setViewing(false);
     setInfo(null);
     setScreen(null);
@@ -683,6 +812,14 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const backPresses = useRef({ n: 0, at: 0 });
   useEffect(() => () => clearTimeout(optionsHeld.current?.timer), []);
   const h = useGamepadHandlers({
+    secondary: (e: any) => {
+      consume(e);
+      if (e?.detail?.is_repeat || (cat.id !== "game" && cat.id !== "photo") || level || carry || panel || switching || info || confirm || viewing || screen || card) return;
+      playSound("options");
+      if (cat.id === "photo") return nextShotView();
+      const at = GAME_GROUPS.findIndex(([id]) => id === s.gameGroup);
+      chooseGroup(GAME_GROUPS[(at + 1) % GAME_GROUPS.length][0]);
+    },
     dir: (e: any) => {
       const b = e.detail?.button;
       consume(e);
@@ -837,7 +974,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
           playSound("dialog");
           // (The PS3's full-screen question starts on Yes; the small dialog on No.)
           const { id, label, confirm, confirmScreen, confirmNo } = entry;
-          setConfirm({ item: { id, label, confirm, confirmScreen, run: () => entry.run(e) }, yes: !!confirmScreen && !confirmNo });
+          setConfirm({ item: { id, label, confirm, confirmScreen, run: () => entry.run(e) }, yes: !!confirmScreen && !confirmNo, game: entry.confirmGame });
         } else if (entry) {
           playSound(entry.sound ?? "open");
           entry.run(e);
@@ -926,6 +1063,19 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
           ),
         });
       }
+      if (current?.folderArt) {
+        playSound("options");
+        return setPanel({ actions: gameRows(false), plain: true, sel: 0 });
+      }
+      const shot = current?.picture ? allScreenshots().find((it) => `shot:${it.id}` === current.id) : undefined;
+      if (shot) {
+        playSound("options");
+        return setPanel({ actions: shotOptions(shot), plain: true, sel: 0 });
+      }
+      if (shotMenu) {
+        playSound("options");
+        return setPanel({ actions: shotRows(), plain: true, sel: 0 });
+      }
       if (columnMenu) {
         playSound("options");
         return setPanel({ column: true, sel: 0 });
@@ -934,7 +1084,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       // (a game's options: Play, Trophies, details…, Steam's own menu under More Options; △ held: that menu at once)
       if (e?.detail?.button !== GamepadButton.OPTIONS) {
         playSound("options");
-        return setPanel({ game: current.game, sel: 0 });
+        return setPanel({ game: current.game, sel: gameSel });
       }
       if (optionsHeld.current) return; // (repeats while held)
       const game = current.game;
@@ -953,7 +1103,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       clearTimeout(held.timer);
       optionsHeld.current = null;
       playSound("options");
-      setPanel({ game: held.game, sel: 0 });
+      setPanel({ game: held.game, sel: gameSel });
     },
   });
 
@@ -1097,8 +1247,10 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       onCancelButton={toMenu("back") ?? idle ?? h.back}
       onCancelActionDescription={inFolder || confirm || panel || screen || card ? "Back" : undefined}
       onOptionsButton={toMenu("options") ?? idle ?? h.options}
-      onOptionsActionDescription={card ? undefined : (current?.options?.label ?? (current?.game || columnMenu ? "Options" : undefined))}
+      onOptionsActionDescription={card ? undefined : (current?.options?.label ?? (current?.game || current?.picture || columnMenu || shotMenu ? "Options" : undefined))}
       onMenuButton={toMenu("options") ?? idle ?? h.options}
+      onSecondaryButton={passTo || launching ? consume : h.secondary}
+      onSecondaryActionDescription={level || panel ? undefined : cat.id === "game" ? "Group Content" : cat.id === "photo" ? "Change View" : undefined}
       style={{ position: "absolute", inset: 0, overflow: "hidden", background: inGame ? undefined : "#000" }}
     >
       <div
@@ -1122,7 +1274,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         ) : (
           <ThemedWave
             now={now}
-            hidden={!launching && !screen?.install && !!bgGame?.game && bgLoaded === bgGame.id}
+            hidden={!launching && !screen?.install && !screen?.remove && !confirm?.game && !!bgGame?.game && bgLoaded === bgGame.id}
             covered={cartOpen || storeOpen}
             blur={blurred && !launching}
             theme={previewTheme}
@@ -1130,9 +1282,13 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
             dark={dark}
           />
         )}
-        {/* (not behind a game installing: its screen is over the wave, as the PS3's) */}
-        {bgGame?.game && !screen?.install && (
-          <div key={bgGame.id} className="xmb-bg" style={launching ? { opacity: 0, transition: `opacity ${LAUNCH_ART_MS}ms ease-out` } : undefined}>
+        {/* (not behind a game installing, nor Delete's question: those are over the wave, as the PS3's) */}
+        {bgGame?.game && !screen?.install && !screen?.remove && (
+          <div
+            key={bgGame.id}
+            className="xmb-bg"
+            style={launching ? { opacity: 0, transition: `opacity ${LAUNCH_ART_MS}ms ease-out` } : { opacity: confirm?.game ? 0 : undefined, transition: "opacity 300ms ease-out" }}
+          >
             <FallbackImg srcs={bgGame.game.background} style={{ width: "100%", height: "100%", objectFit: "cover" }} onLoad={() => setBgLoaded(bgGame.id)} />
             <div
               style={{ position: "absolute", inset: 0, background: "linear-gradient(90deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,.5) 50%, rgba(0,0,0,.3) 100%)" }}
@@ -1142,6 +1298,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         {/* (nor is any of it drawn, or moved on, behind the Store) */}
         <div className={launching ? "xmb-launch" : undefined} style={{ position: "absolute", inset: 0, contentVisibility: cartOpen || storeOpen ? "hidden" : undefined }}>
           <Stage box={box}>
+            {banner && <GroupBanner key={banner.n} label={banner.label} icon={banner.icon} options={banner.options} />}
             {s.clock && (
               <div style={{ opacity: clockHidden ? 0 : 1, transition: "opacity 200ms" }}>
                 <StatusBar now={now} status={status} shown={clockShown} />
@@ -1156,7 +1313,10 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
                 transition: switching || screen || card || asking || updating ? "opacity 200ms ease-out" : "opacity 500ms ease-in",
               }}
             >
-              <CategoryBar cats={cats} catIdx={catIdx} inFolder={inFolder} note={{ network: progressNote() }} only={carry && !carry.landing ? GAME_COLUMNS : undefined} />
+              {/* (faint behind the column at full size, which runs over it, as on the PS3) */}
+              <div className="xmb-anim" style={{ position: "absolute", inset: 0, opacity: zoom && !inFolder ? 0.35 : 1 }}>
+                <CategoryBar cats={cats} catIdx={catIdx} inFolder={inFolder} note={{ network: progressNote() }} only={carry && !carry.landing ? GAME_COLUMNS : undefined} />
+              </div>
               {inFolder && (
                 <ParentColumn
                   items={stack.length > 1 ? stack[stack.length - 2].items : cat.items}
@@ -1167,7 +1327,16 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
                 />
               )}
               {/* While choosing a setting the list dims and its values hide, as on the PS3. */}
-              <div className="xmb-anim" style={{ position: "absolute", inset: 0, opacity: panel?.setting ? 0.45 : 1 }}>
+              <div
+                className="xmb-anim"
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  // (in Sort By's or Group Content's choices, moved aside and dimmed, as the PS3's)
+                  opacity: panel?.setting || (zoom && panel?.sub !== undefined) ? 0.45 : 1,
+                  transform: zoom && panel?.sub !== undefined ? "translateX(-50px)" : undefined,
+                }}
+              >
                 {grid ? (
                   <PictureGrid key={`f:${level!.folder.id}`} items={items} sel={sel} motion={motion} />
                 ) : (
@@ -1202,7 +1371,9 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
             {installing ? <InstallScreen p={installing} /> : sync ? <SyncScreen p={sync} /> : switching && <PleaseWait title="Theme" icon="theme" />}
             {updating && <UpdateScreen input={updateInput} close={() => setUpdating(false)} going={setUpdateGoing} />}
             {screen &&
-              (screen.install ? (
+              (screen.remove ? (
+                <GameDeleteScreen key={screen.remove} appid={screen.remove} title={screen.title} art={screen.art ?? []} onEnd={() => (deleteOver.current = true)} />
+              ) : screen.install ? (
                 <GameInstallScreen appid={screen.download!} title={screen.title} art={screen.art ?? []} />
               ) : screen.download ? (
                 <GameInstallScreen key={screen.download} appid={screen.download} title={screen.title} art={screen.art ?? []} button={manageButton(screen.download)} />
@@ -1217,7 +1388,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
                 <FriendProfileScreen friend={current.friend} />
               ))}
             {inGame && !clockHidden && !confirm && <BackToGame />}
-            {asking && <ConfirmScreen text={confirm!.item.confirm!} yes={confirm!.yes} />}
+            {asking && <ConfirmScreen text={confirm!.item.confirm!} yes={confirm!.yes} game={confirm!.game} />}
           </Stage>
         </div>
         {launching && (
@@ -1547,7 +1718,9 @@ function travel(here: Box, there: Box, at: [number, number], opacity?: number): 
   return { "--from": `translate(${x}px, ${y}px) scale(${k})`, ...(opacity !== undefined ? { "--from-o": opacity } : {}) };
 }
 
-function rowTop(d: number, inFolder: boolean, zoom = false): number {
+function rowTop(d: number, inFolder: boolean, zoom = false, games = false): number {
+  // (games at full size: close together, the selected one's centre where it was)
+  if (zoom && games) return SEL_TOP + ((GAME_W_SEL - ZOOM_GAME) * ratio) / 2 + d * ZOOM_GAME_ROW;
   // Every row the same size, evenly apart: the selected one's centre where it was (its description beside its name).
   if (inFolder && zoom) return F_SEL_TOP + (COVER_SEL - ZOOM_COVER) / 2 + d * ZOOM_ROW;
   if (inFolder) {
@@ -1712,8 +1885,9 @@ function Column({
   }, [items, sel]);
   // Only the rows on screen, and one or two just off it either side: those slide on as the list moves, rather than
   // fading in where they land (rows are closer together in a folder, so more fit above the selection there).
+  const games = zoom && items.some((it) => it.game || it.folderArt);
   const near = (d: number) => {
-    const top = rowTop(d, inFolder, zoom);
+    const top = rowTop(d, inFolder, zoom, games);
     return top > -2 * ROW - GAME_W && top < STAGE_H + ROW;
   };
   const { rows, root, jumping } = useJump(items, sel, near);
@@ -1732,7 +1906,7 @@ function Column({
     <div ref={root} className={jumping ? "xmb-jump" : undefined}>
       {rows.map(
         ({ i, d }) =>
-          items[i].id !== held && <Row key={items[i].id} item={items[i]} d={d} x={x} inFolder={inFolder} hideValue={hideValues} zoom={zoom} motion={motion} sliding={jumping} />,
+          items[i].id !== held && <Row key={items[i].id} item={items[i]} d={d} x={x} inFolder={inFolder} hideValue={hideValues} zoom={zoom} games={games} motion={motion} sliding={jumping} />,
       )}
     </div>
   );
@@ -1857,6 +2031,7 @@ function Row({
   inFolder,
   hideValue,
   zoom = false,
+  games,
   motion,
   sliding,
 }: {
@@ -1866,6 +2041,7 @@ function Row({
   inFolder: boolean;
   hideValue?: boolean;
   zoom?: boolean;
+  games?: boolean; // (at full size, among games)
   motion?: "open" | "close" | null;
   sliding?: boolean; // come on in a jump: from off the screen, so it needn't fade in
 }) {
@@ -1914,7 +2090,7 @@ function Row({
   const edge = item.download ? 0.5 - PILL_INSET : 0.5; // (art's right edge, from its centre: a download's pill is narrower)
   const textLeft = isGame ? x + wSel * edge + 22 : x + (cover ? COVER_SEL : GLYPH_SEL) / 2 + 36;
   const textShift = isGame ? `translateX(${(w - wSel) * edge}px)` : undefined;
-  const top = rowTop(d, inFolder, zoom);
+  const top = rowTop(d, inFolder, zoom, games);
   const coming = item.game && progressOf(item.game.appid); // (its download, if it has one)
   const sub = item.game ? describeGame(item.game) : (item.description ?? item.sub);
   const choice = hideValue
@@ -1969,6 +2145,8 @@ function Row({
             style={{ width: "100%", height: "100%", filter: on ? "drop-shadow(0 0 12px rgba(255,255,255,.35))" : undefined }}
             fallback={<GameTile name={item.label} />}
           />
+        ) : item.folderArt ? (
+          <FolderArt srcs={art!} on={on} />
         ) : picture ? (
           <FallbackImg
             srcs={isGame ? art! : cover!}
@@ -2690,24 +2868,28 @@ interface PanelEntry {
   confirm?: string; // asked first (Forget)
   confirmScreen?: boolean; // asked as the PS3 does turning off: the whole screen
   confirmNo?: true; // it starts on No
+  confirmGame?: Game; // the question is about this game: its picture, name and size beside it
   select?: true; // does what ✕ on the item does
   checked?: boolean; // the current choice of a setting
   image?: string; // a picture beside it (an installed theme's icon)
   head?: boolean; // listed apart, above the rest (Theme > Install)
   more?: SubOption[]; // its ▸ submenu, opened with ✕ or ▶
-  zoom?: boolean; // while selected, the list behind at full size (a trophy's Sort By)
+  zoom?: boolean; // while selected, the list behind at full size (Sort By)
+  square?: boolean; // the □ beside it: that button does it too
+  value?: string; // shown at the right of it, in a plain list (On / Off)
   run: (e?: any) => void;
 }
 
 const GET_READY = { update: "Update", resume: "Resume Download", downloading: "Download Status" }; // (what a game not ready to play is offered instead)
 
-/** The PS3-style options for a game (△): Play, Trophies, details, Steam's own menu. */
-function gameOptions(g: Game, nativeMenu: (g: Game, e?: any) => void, install: (g: Game) => void, getReady: (g: Game) => void, pickUp: () => void): PanelEntry[] {
-  const out: PanelEntry[] = [];
+/** The PS3-style options for a game (△): Move Category apart at the top; Play, Trophies, details, Steam's own menu, Delete. */
+function gameOptions(g: Game, nativeMenu: (g: Game, e?: any) => void, install: (g: Game) => void, getReady: (g: Game) => void, pickUp: () => void, remove: (g: Game) => void): PanelEntry[] {
+  const out: PanelEntry[] = [{ id: "move", label: "Move Category", icon: "move", head: true, run: pickUp }];
   const needs = isRunning(g) ? null : gameNeeds(g);
   if (needs) out.push({ id: "ready", label: GET_READY[needs], icon: needs === "update" ? "update" : "download", run: () => getReady(g) });
-  else if (g.installed) out.push({ id: "play", label: isRunning(g) ? "Resume" : "Play", icon: "game", sound: "launch", run: () => startGame(g) });
+  else if (g.installed) out.push({ id: "play", label: isRunning(g) ? "Resume" : "Play", icon: "play", sound: "launch", run: () => startGame(g) });
   else out.push({ id: "install", label: "Install", icon: "download", run: () => install(g) });
+  if (g.installed) out.push({ id: "controller-settings", label: "Controller Settings", icon: "game", run: () => openControllerSettings(g.appid) });
   if (isRunning(g))
     out.push({
       id: "quit",
@@ -2721,26 +2903,36 @@ function gameOptions(g: Game, nativeMenu: (g: Game, e?: any) => void, install: (
   // (the trophy list says if there are none)
   out.push({ id: "ach", label: "Trophies", icon: "trophy", run: () => openAchievements(g) });
   out.push({ id: "page", label: "Game Details", icon: "info", run: () => openGamePage(g) });
-  out.push({ id: "move", label: "Move Category", icon: "move", run: pickUp });
-  out.push({ id: "menu", label: "More Options", sub: "Properties, Favorites, Manage…", icon: "quick", run: (e) => nativeMenu(g, e) });
+  out.push({ id: "menu", label: "Game Properties", icon: "quick", run: (e) => nativeMenu(g, e) });
+  if (g.installed && !isShortcut(g) && !isRunning(g))
+    out.push({
+      id: "delete",
+      label: "Delete",
+      icon: "quit",
+      confirm: "The installed game will be deleted.\nAre you sure you want to continue?",
+      confirmScreen: true,
+      confirmNo: true,
+      confirmGame: g,
+      run: () => remove(g),
+    });
   return out;
 }
 
 /** Which folders the Game column lists besides All Games: each switched on or off with ✕, the panel staying open. */
 function gameColumnOptions(s: Settings): PanelEntry[] {
-  const toggle = (id: string, label: string, icon: IconName, key: "gameFavorites" | "gameInstalled" | "gameCollections", what: string): PanelEntry => ({
+  const toggle = (id: string, label: string, icon: IconName, key: "gameFavorites" | "gameInstalled" | "gameCollections"): PanelEntry => ({
     id,
     label,
-    sub: `${s[key] ? "On" : "Off"}  ·  ${what}`,
+    value: s[key] ? "On" : "Off",
     icon,
     checked: s[key],
     keepOpen: true,
     run: () => updateSettings({ [key]: !s[key] }),
   });
   return [
-    toggle("favorites", "Favorites", "star", "gameFavorites", "Your Steam favorites"),
-    toggle("installed", "Locally Installed Games", "download", "gameInstalled", "Games on this device"),
-    toggle("collections", "Collections", "folder", "gameCollections", "Your Steam collections"),
+    toggle("favorites", "Favorites", "star", "gameFavorites"),
+    toggle("installed", "Locally Installed Games", "download", "gameInstalled"),
+    toggle("collections", "Collections", "folder", "gameCollections"),
   ];
 }
 
@@ -2829,6 +3021,81 @@ const LIST_ARROW_X = 306; // the ▸ beside an option with a submenu, from the s
 const LIST_ARROW_OPEN_X = SUB_SHIFT - 32; // the ◂ pointing at the open submenu, just short of it
 const PICTURE = { left: 106, top: 470, width: 370, height: 208 };
 
+/** A group of games: the PS3's glass folder, its first game's art in it. */
+function FolderArt({ srcs, on }: { srcs: string[]; on: boolean }) {
+  const glass = "rgba(255,255,255,.62)";
+  return (
+    <div style={{ position: "relative", width: "100%", height: "100%", filter: on ? "drop-shadow(0 0 14px rgba(255,255,255,.4))" : undefined }}>
+      <div style={{ position: "absolute", left: 0, top: -12, width: "36%", height: 18, borderRadius: "9px 14px 0 0", background: glass }} />
+      <div style={{ position: "absolute", inset: 0, borderRadius: 10, border: `7px solid ${glass}`, overflow: "hidden", background: "rgba(255,255,255,.2)" }}>
+        <FallbackImg
+          srcs={srcs}
+          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+          // (no picture of its first game's: the controller, as the PS3 had)
+          fallback={
+            <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <Icon name="game" size={76} />
+            </div>
+          }
+        />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * □ changed what a column lists: the column's icon and the new name on a band come down from the top, for a moment
+ * (options: △ : Options at the bottom too, where the column has some).
+ */
+function GroupBanner({ label, icon, options }: { label: string; icon: IconName; options?: boolean }) {
+  const wide = "calc(-1 * var(--xmb-edge, 0px))";
+  return (
+    <>
+      <style>{`@keyframes xmb-banner { 0% { transform: translateY(-100%); opacity: 0 } 12%, 86% { transform: none; opacity: 1 } 100% { transform: translateY(-100%); opacity: 0 } }
+        @keyframes xmb-hint { 0%, 100% { opacity: 0 } 12%, 86% { opacity: 1 } }`}</style>
+      <div
+        style={{
+          position: "absolute",
+          left: wide,
+          right: wide,
+          top: 0,
+          height: 87,
+          background: "linear-gradient(rgba(255,255,255,.03), rgba(255,255,255,.18))",
+          borderBottom: "1px solid rgba(255,255,255,.45)",
+          animation: `xmb-banner ${BANNER_MS}ms ease-out both`,
+        }}
+      >
+        <div className="xmb-text" style={{ position: "absolute", left: 80, bottom: 11, display: "flex", alignItems: "center", gap: 10, fontSize: 19 }}>
+          <Icon name={icon} size={28} />
+          {label}
+        </div>
+      </div>
+      {options && (
+        <div
+          className="xmb-text"
+          style={{
+            position: "absolute",
+            right: 80,
+            top: 693,
+            height: 30,
+            padding: "0 14px",
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            borderRadius: 3,
+            fontSize: 17,
+            background: "rgba(48,38,38,.78)",
+            animation: `xmb-hint ${BANNER_MS}ms linear both`,
+            zIndex: 1,
+          }}
+        >
+          <Glyph b="face-up" size={20} /> : Options
+        </div>
+      )}
+    </>
+  );
+}
+
 /** A small white pointer, as beside options with a submenu. */
 function Pointer({ left }: { left: boolean }) {
   const side = left ? { borderRight: "8px solid rgba(255,255,255,.9)" } : { borderLeft: "8px solid rgba(255,255,255,.9)" };
@@ -2862,7 +3129,7 @@ function ListPanel({
   sel: number;
   sub?: { options: SubOption[]; sel: number; picture: string | null | undefined };
 }) {
-  const heads = entries[0]?.head ? 1 : 0;
+  const heads = entries.filter((e) => e.head).length; // (they come first)
   const scroll = Math.max(0, F_SEL_CY + (sel - heads) * LIST_STEP - LIST_BOTTOM);
   const rowY = (i: number) => (entries[i]?.head ? LIST_HEAD_Y + i * LIST_STEP : F_SEL_CY + (i - heads) * LIST_STEP - scroll);
   return (
@@ -2871,7 +3138,7 @@ function ListPanel({
         {entries.map((e, i) => {
           const on = i === sel;
           const cy = rowY(i);
-          const hidden = !e.head && cy < LIST_HEAD_Y + LIST_STEP * 1.5; // scrolled up under the head
+          const hidden = !e.head && cy < LIST_HEAD_Y + LIST_STEP * (heads + 0.5); // scrolled up under the head
           const pointer = sub ? on : !!e.more?.length;
           return (
             <div
@@ -2899,6 +3166,18 @@ function ListPanel({
                   className={on && !sub ? "xmb-list-name xmb-pulse" : "xmb-list-name"}
                   style={{ maxWidth: (sub ? LIST_ARROW_OPEN_X : LIST_ARROW_X) - 12 - (e.image ? LIST_IMG + 10 : 0) }}
                 />
+                {e.value && (
+                  <div className="xmb-list-name" style={{ position: "absolute", left: LIST_ARROW_X - 22 }}>
+                    {e.value}
+                  </div>
+                )}
+                {e.square && (
+                  // (the PS3's: a pink square on a black disc)
+                  <svg width={17} height={17} viewBox="0 0 18 18" style={{ flex: "none" }}>
+                    <circle cx={9} cy={9} r={9} fill="#111" />
+                    <rect x={5} y={5} width={8} height={8} fill="none" stroke="#e58fd0" strokeWidth={1.6} />
+                  </svg>
+                )}
               </div>
               {pointer && (
                 <div style={{ position: "absolute", left: sub ? LIST_ARROW_OPEN_X : LIST_ARROW_X, top: LIST_STEP / 2 - 5 }}>

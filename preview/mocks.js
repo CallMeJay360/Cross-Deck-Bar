@@ -138,9 +138,9 @@
       // Settings are kept in memory; other backend methods can be faked with window.__xmbBackend.
       call: async (m, ...args) =>
         m === "get_settings"
-          ? (store.s ?? null)
+          ? (store.s ?? JSON.parse(sessionStorage.getItem("xmbSettings") ?? "null")) // (kept over a reload: the trophy page is one)
           : m === "set_settings"
-            ? ((store.s = args[0]), true)
+            ? ((store.s = args[0]), sessionStorage.setItem("xmbSettings", JSON.stringify(args[0])), true)
             : ((window.__xmbBackend?.[m] ?? mockBackend[m])?.(...args) ?? null),
     }),
   };
@@ -165,7 +165,7 @@
   ].map(([appid, name, ago, mins, installed]) => ({
     appid,
     display_name: name,
-    app_type: 1,
+    app_type: appid === 2620629162 ? 1073741824 : 1,
     rt_last_time_played: ago ? now - ago * day : 0,
     minutes_playtime_forever: mins,
     installed,
@@ -421,6 +421,8 @@
     };
   }
 
+  // Each game's details: here only the room it takes (Delete's question says how much).
+  window.appDetailsStore ??= { RequestAppDetails: async (id) => ({ lDiskUsageBytes: (2 + (id % 40)) * 2 ** 30 }) };
   window.appStore = {
     GetAppOverviewByAppID: (id) => games.find((g) => g.appid === id),
     // Album covers: a game's portrait art stands in for the first soundtrack's; the second has none.
@@ -429,7 +431,15 @@
   window.App = { m_CurrentUser: { strPersonaName: "Cal" } };
   window.SteamClient = {
     Downloads: new Proxy({}, { get: (_, k) => window.__downloads?.[k] ?? (() => {}) }),
-    Installs: new Proxy({}, { get: (_, k) => window.__installs?.[k] ?? (() => {}) }),
+    Installs: new Proxy(
+      {},
+      {
+        get: (_, k) =>
+          window.__installs?.[k] ??
+          // Deleting: here the game stops being installed a moment later, nothing really removed.
+          (k === "OpenUninstallWizard" ? (ids) => setTimeout(() => games.filter((g) => ids.includes(g.appid)).forEach((g) => (g.installed = false)), 2500) : () => {}),
+      },
+    ),
     Apps: {
       RunGame: (id) => toast("RunGame(" + id + ")"),
       GetMyAchievementsForApp: async (appid) => {
@@ -490,6 +500,7 @@
         [...Array.from({ length: 10 }, (_, i) => [1145360, i + 1, 3 + i * 3]), [7, 11, 1]].map(([app, h, daysAgo]) => ({
           nAppID: app,
           hHandle: h,
+          publishedFileID: [2, 5, 8].includes(h) ? String(9000 + h) : "0", // (three uploaded)
           nWidth: 1280,
           nHeight: 800,
           nCreated: now - daysAgo * day,

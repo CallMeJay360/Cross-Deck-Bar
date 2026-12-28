@@ -8,6 +8,16 @@ import photoPng from "../icons/photo.png";
 import settingsPng from "../icons/settings.png";
 import usersPng from "../icons/users.png";
 import videoPng from "../icons/video.png";
+// The PS3's own Settings icons (the wrench already on them, but for System Update's).
+import audioPng from "../icons/settings/audio.png";
+import bluetoothPng from "../icons/settings/bluetooth.png";
+import clockPng from "../icons/settings/clock.png";
+import controllerPng from "../icons/settings/controller.png";
+import displayPng from "../icons/settings/display.png";
+import networkSettingsPng from "../icons/settings/network.png";
+import systemPng from "../icons/settings/system.png";
+import themePng from "../icons/settings/theme.png";
+import updatePng from "../icons/settings/update.png";
 
 /** The PS3's own category icons (src/icons), used in place of the drawn glyphs when no theme replaces them. */
 const CATEGORY_PNG: Partial<Record<IconName, string>> = {
@@ -19,6 +29,19 @@ const CATEGORY_PNG: Partial<Record<IconName, string>> = {
   game: gamePng,
   network: networkPng,
   friends: friendsPng,
+  update: updatePng,
+};
+
+/** Those for the Settings column with the wrench already on them (used only where a wrench is asked for). */
+const WRENCHED_PNG: Partial<Record<IconName, string>> = {
+  controller: controllerPng,
+  display: displayPng,
+  clock: clockPng,
+  wifi: networkSettingsPng,
+  audio: audioPng,
+  system: systemPng,
+  theme: themePng,
+  bluetooth: bluetoothPng,
 };
 
 export type IconName =
@@ -414,10 +437,15 @@ const WRENCH_DISC = (
 export function Icon({ name, size, badge, plain }: { name: IconName; size: number; badge?: boolean; plain?: boolean }) {
   // An installed PS3 theme's own icon (its settings icons already include the wrench disc), or the category's.
   const themed = plain ? undefined : themeIcon(name);
-  const src = themed ?? (plain ? undefined : CATEGORY_PNG[name]);
+  const wrenched = badge && !plain && !themed ? WRENCHED_PNG[name] : undefined;
+  const src = themed ?? wrenched ?? (plain ? undefined : CATEGORY_PNG[name]);
   if (src) {
-    const img = <img src={src} width={size} height={size} style={{ display: "block", objectFit: "contain" }} />;
-    if (themed || !badge) return img;
+    // (the wrenched ones have room around them, made up for; the see-through look is in the pictures)
+    // (drawn larger, not scaled after: scaling would blur them)
+    const px = wrenched ? size * 1.2 : size;
+    const look = wrenched ? { margin: (size - px) / 2 } : undefined;
+    const img = <img src={src} width={px} height={px} style={{ display: "block", objectFit: "contain", ...look }} />;
+    if (themed || wrenched || !badge) return img;
     return (
       <div style={{ position: "relative", width: size, height: size }}>
         {img}

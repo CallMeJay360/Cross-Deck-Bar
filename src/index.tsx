@@ -1,5 +1,5 @@
 import { definePlugin, routerHook } from "@decky/api";
-import { ButtonItem, DropdownItem, PanelSection, PanelSectionRow, staticClasses, ToggleField, useParams } from "@decky/ui";
+import { DropdownItem, PanelSection, PanelSectionRow, staticClasses, ToggleField, useParams } from "@decky/ui";
 import { ReactNode } from "react";
 import { dropOrder } from "./checkout";
 import { lastTrophyAppid, TROPHY_ROUTE } from "./library";
@@ -9,15 +9,12 @@ import { SafeBoundary } from "./safety";
 import { initSettings, updateSettings, useSettings } from "./settings";
 import { startControllerGlyphs } from "./glyphs";
 import { patchSteamSounds } from "./sound";
-import { openWeb } from "./system";
 import { initThemes } from "./themes";
 import { Icon } from "./xmb/icons";
 import { Glyph } from "./xmb/common";
 import { TrophyPage } from "./xmb/TrophyPage";
 import { InGameSwitch } from "./xmb/InGame";
 import { XMBHome } from "./xmb/XMBHome";
-
-const PATREON = "https://www.patreon.com/c/InsaneCallum";
 
 /** Renders the XMB in place of Steam's home, or Steam's home when turned off / on error. */
 function HomeSwitch({ original }: { original: ReactNode }) {
@@ -113,12 +110,11 @@ function QuickAccessPanel() {
       </PanelSection>
       <PanelSection title="About">
         <PanelSectionRow>
-          <div style={{ fontSize: 13, opacity: 0.7, lineHeight: 1.5 }}>Made by InsaneCallum</div>
-        </PanelSectionRow>
-        <PanelSectionRow>
-          <ButtonItem layout="below" description="Opens in Steam's browser." onClick={() => openWeb(PATREON)}>
-            Support on Patreon
-          </ButtonItem>
+          <div style={{ fontSize: 13, opacity: 0.7, lineHeight: 1.5 }}>
+            Forked by CallMeJay
+            <br />
+            Originally created by InsaneCallum
+          </div>
         </PanelSectionRow>
       </PanelSection>
     </>
@@ -134,7 +130,7 @@ function TrophyRoute() {
   }
   appid ||= lastTrophyAppid();
   return (
-    <SafeBoundary fallback={<div style={{ padding: 48 }}>DeckyXMB: the trophy list failed to load.</div>}>
+    <SafeBoundary fallback={<div style={{ padding: 48 }}>Cross-Deck-Bar: the trophy list failed to load.</div>}>
       <TrophyPage appid={appid} />
     </SafeBoundary>
   );
@@ -158,10 +154,10 @@ export default definePlugin(() => {
   });
   const unwatchSteamButton = watchSteamButton();
   return {
-    name: "DeckyXMB",
-    titleView: <div className={staticClasses.Title}>DeckyXMB</div>,
+    name: "Cross-Deck-Bar",
+    titleView: <div className={staticClasses.Title}>Cross-Deck-Bar</div>,
     content: (
-      <SafeBoundary fallback={<div style={{ padding: 16 }}>DeckyXMB: settings failed to load.</div>}>
+      <SafeBoundary fallback={<div style={{ padding: 16 }}>Cross-Deck-Bar: settings failed to load.</div>}>
         <QuickAccessPanel />
       </SafeBoundary>
     ),

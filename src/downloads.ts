@@ -20,6 +20,8 @@ export interface Download {
   left: string; // the time left while it's going ("6 minutes remaining")
 }
 
+declare const appStore: any;
+
 /** Bytes as the PS3 put them, though never in KB: "512 MB", "3.4 GB", "35 GB". */
 const GB = 2 ** 30;
 // (a small one in MB to a decimal or two, not "0 MB": a 47 KB update is 0.05 MB)
@@ -129,6 +131,19 @@ export function resumeDownload(appid: number) {
 export function installGame(...appids: number[]) {
   SteamClient.Installs.OpenInstallWizard(appids, client());
 }
+/** Uninstalls a game from this device ("0") without Steam's own prompt: the XMB has asked already. */
+export function uninstallGame(appid: number) {
+  SteamClient.Installs.OpenUninstallWizard([appid], "0", true);
+}
+/** Whether Steam still has it installed (Delete's screen looks until it hasn't). */
+export function stillInstalled(appid: number): boolean {
+  const a = appStore.GetAppOverviewByAppID(appid);
+  return !!(a?.installed ?? a?.local_per_client_data?.installed);
+}
+const removed = signal();
+export const useUninstalls = removed.use;
+/** A game's been deleted: the XMB lists it again, as not installed. */
+export const listUninstalled = removed.notify;
 /** How much room some games take (or will): "6.5 GB" ("": Steam doesn't say). */
 export async function sizeOf(appids: number[]): Promise<string> {
   const each = await Promise.all(

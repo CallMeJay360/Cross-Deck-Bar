@@ -18,6 +18,8 @@ export interface Shot {
   created: number; // unix seconds
   caption: string;
   cloud: boolean; // only on your Steam profile
+  uploaded: boolean; // on your Steam profile (whether or not it's on this device too)
+  raw: any; // Steam's own record of it (for its options: shotActions.ts)
 }
 
 const HOST = "https://steamloopback.host/";
@@ -44,6 +46,7 @@ async function readLocal() {
     .map((s) => ({
       published: String(s.publishedFileID ?? ""),
       shot: {
+        raw: s,
         appid: Number(s.nAppID) || 0,
         id: `local:${s.nAppID}:${s.hHandle}`,
         url: HOST + s.strUrl,
@@ -54,6 +57,7 @@ async function readLocal() {
         created: Number(s.nCreated) || 0,
         caption: String(s.strCaption ?? ""),
         cloud: false,
+        uploaded: !NOT_UPLOADED.includes(String(s.publishedFileID ?? "")),
       },
     }));
 }
@@ -87,12 +91,33 @@ async function readCloud(): Promise<boolean> {
         created: Number(f.time_created) || 0,
         caption: String(f.title ?? ""),
         cloud: true,
+        uploaded: true,
+        raw: f,
       });
     }
     if (!files.length || found.length >= Number(body.total ?? 0)) break;
   }
   cloud = found;
   return true;
+}
+
+/** The list made again from what's been read; notifies if it's changed. */
+function publish() {
+  // An uploaded screenshot that's also on this device is listed once, from the device.
+  const here = new Set(local.map((l) => l.published).filter((p) => !NOT_UPLOADED.includes(p)));
+  const next = [...local.map((l) => l.shot), ...cloud.filter((c) => !here.has(c.id.slice("cloud:".length)))].sort((a, b) => b.created - a.created);
+  const key = (l: Shot[]) => l.map((s) => `${s.id}:${s.uploaded}`).join();
+  if (key(next) !== key(shots)) {
+    shots = next;
+    changes.notify();
+  }
+}
+
+/** One just deleted: gone from the list at once. */
+export function forgetScreenshot(id: string) {
+  local = local.filter((l) => l.shot.id !== id);
+  cloud = cloud.filter((c) => c.id !== id);
+  publish();
 }
 
 /** Read them again (on showing the home screen); notifies if any were taken, uploaded or deleted. */
@@ -113,14 +138,7 @@ export function refreshScreenshots(): Promise<void> {
         console.warn("[DeckyXMB] Steam Cloud screenshots unavailable", e);
       }
     }
-    // An uploaded screenshot that's also on this device is listed once, from the device.
-    const here = new Set(local.map((l) => l.published).filter((p) => !NOT_UPLOADED.includes(p)));
-    const next = [...local.map((l) => l.shot), ...cloud.filter((c) => !here.has(c.id.slice("cloud:".length)))].sort((a, b) => b.created - a.created);
-    const key = (l: Shot[]) => l.map((s) => s.id).join();
-    if (key(next) !== key(shots)) {
-      shots = next;
-      changes.notify();
-    }
+    publish();
     loading = null;
   })();
   return loading;

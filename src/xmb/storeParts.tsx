@@ -322,9 +322,9 @@ export const MoreArrow = ({ up, top, left = "50%" }: { up?: boolean; top: number
   />
 );
 
-/** A button of the controller's as the Store drew them, a glass disc (or as Steam's, with its own symbols chosen). */
+/** A button of the controller's as the Store drew them, a glass disc (or with Steam's symbols or XMB's chosen, those). */
 export function StoreGlyph({ b }: { b: GlyphButton }) {
-  if (getSettings().controllerGlyphs === "steam") return <Glyph b={b} size={22} />;
+  if (["steam", "xmb"].includes(getSettings().controllerGlyphs)) return <Glyph b={b} size={22} />;
   const shape = { "face-rt": "M13 7.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 1 0 0-11z", "face-dn": "M8.5 8.5l9 9M17.5 8.5l-9 9", "face-up": "M13 7l6 10.5H7z", "face-lf": "M8 8h10v10H8z" }[b as string];
   return (
     <span

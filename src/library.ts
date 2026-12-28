@@ -56,6 +56,9 @@ function custom(fn: string, app: any): string[] {
   }
 }
 
+/** A non-Steam game (Steam can't uninstall one). */
+export const isShortcut = (g: Game) => g.overview?.app_type === APP_TYPE_SHORTCUT;
+
 function toGame(a: any): Game {
   const shortcut = a.app_type === APP_TYPE_SHORTCUT;
   const icon = [...custom("GetCustomLandcapeImageURLs", a), ...custom("GetCustomLandscapeImageURLs", a)];

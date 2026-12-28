@@ -108,6 +108,9 @@ In the preview the arrow keys are the D-pad. Enter = ✕, Esc = ○, Y = △, X 
 
 Originally made by **InsaneCallum**.
 
+The XMB controller symbols' Start, Select and D-pad are from the Systematic icon set in
+[RetroArch's assets](https://github.com/libretro/retroarch-assets) (CC BY 4.0).
+
 The DualShock controller symbols come from [Button Prompts Galore](https://github.com/Callum-Bell/sdh-controller-prompts) (ZeusOfTheCrows and InsaneCallum, CC0).
 
 DLC trophy groups come from the [Steam Hunters](https://steamhunters.com) API, found through BossSloth's [SteamHunter plugin](https://github.com/BossSloth/SteamHunter-plugin).

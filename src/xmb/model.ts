@@ -5,6 +5,7 @@ import { Friend, loadFriends, loadMe, MY_STATUSES, myStatus, openFriendGame, ope
 import {
   allGameIds,
   allGamesByName,
+  isShortcut,
   CDN,
   collections,
   Game,
@@ -139,6 +140,7 @@ export interface Item {
   badge?: boolean; // the PS3's small wrench disc on Settings-column icons
   game?: Game;
   art?: string[]; // landscape art, drawn like a game's
+  folderArt?: true; // (in a folder's shape: a group of games, its first one's art in it)
   logo?: string[]; // (in place of art, with Game Icons: Logo) a game's logo, then its art
   cover?: string[]; // square art in place of the icon (a soundtrack's album cover)
   run?: () => void;
@@ -747,10 +749,27 @@ function albumItems(g: Game): Item[] {
 
 const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
 
+/** The Screenshots column's views, in the order □ steps through them. */
+export const SHOT_VIEWS: [Settings["shotView"], string][] = [
+  ["all", "By Game"],
+  ["local", "Local Only"],
+  ["uploaded", "Uploaded to Steam"],
+];
+const NO_SHOTS: Record<Settings["shotView"], string> = {
+  all: "Screenshots you take in games, and those on your Steam profile, are listed here.",
+  local: "Screenshots on this device that haven't been uploaded are listed here.",
+  uploaded: "Screenshots on your Steam profile are listed here.",
+};
+/** Those the chosen view lists. */
+function viewedScreenshots(): Shot[] {
+  const view = getSettings().shotView;
+  return view === "all" ? allScreenshots() : allScreenshots().filter((s) => s.uploaded === (view === "uploaded"));
+}
+
 /** The Photo column's folders: a game's screenshots each, the game with the newest first; ✕ on one shows it. */
 function screenshotFolders(): Item[] {
   const byGame = new Map<number, Shot[]>();
-  for (const s of allScreenshots()) {
+  for (const s of viewedScreenshots()) {
     const list = byGame.get(s.appid);
     if (list) list.push(s);
     else byGame.set(s.appid, [s]);
@@ -761,7 +780,7 @@ function screenshotFolders(): Item[] {
         id: "shots-none",
         label: "No screenshots",
         icon: "info",
-        description: "Screenshots you take in games, and those on your Steam profile, are listed here.",
+        description: NO_SHOTS[getSettings().shotView],
       },
     ];
   return [...byGame].map(([appid, list]) => {
@@ -774,7 +793,7 @@ function screenshotFolders(): Item[] {
       art: appid === STEAM_APPID && !g ? [`${CDN}/753/header.jpg`, list[0].thumb] : [...(g?.icon ?? [`${CDN}/${appid}/header.jpg`]), list[0].thumb],
       // (read again each time, so a folder left open shows screenshots taken or uploaded since)
       children: () =>
-        allScreenshots()
+        viewedScreenshots()
           .filter((s) => s.appid === appid)
           .map((s) => ({
             id: `shot:${s.id}`,
@@ -999,6 +1018,39 @@ function once<T>(fn: () => T): () => T {
   return () => (v ??= { value: fn() }).value;
 }
 
+/** Sort By's and Group Content's choices for the Game column, in the order they're listed (and □ goes through them). */
+export const GAME_SORTS = [["recent", "Recently Played"], ["az", "A to Z"], ["za", "Z to A"]] as const;
+export const GAME_GROUPS = [["all", "All"], ["album", "By Album"], ["az", "A to Z"], ["za", "Z to A"]] as const;
+
+// (by recently played they're left as they come: those on their way first)
+function sortGames(games: Game[], by = getSettings().gameSort): Game[] {
+  if (by === "recent") return games;
+  return [...games].sort((a, b) => (by === "az" ? 1 : -1) * a.name.localeCompare(b.name));
+}
+
+/** The Game column's games as Group Content has them: one by one, or in folders (only those with games in). */
+function groupGames(load: () => Game[], group: Settings["gameGroup"]): Item[] {
+  if (group === "all") return sortGames(load()).map((g) => gameItem(g, "game"));
+  const games = load();
+  const groups: [string, string, (g: Game) => boolean][] =
+    group === "album"
+      ? [
+          ["steam", "Steam Games", (g) => !isShortcut(g)],
+          ["other", "Non-Steam Games", isShortcut],
+        ]
+      : [...new Set(games.map((g) => letterOf(g.name)))]
+          .sort((a, b) => (group === "az" ? 1 : -1) * a.localeCompare(b))
+          .map((l) => [l, l, (g: Game) => letterOf(g.name) === l]);
+  return groups.flatMap(([key, label, has]) => {
+    const own = () => sortGames(load().filter(has));
+    const list = own();
+    if (!list.length) return [];
+    const id = `grp:${key}`;
+    const sub = `${list.length} ${list.length === 1 ? "Title" : "Titles"}`;
+    return [{ id, label, sub, art: list[0].icon, folderArt: true as const, children: () => own().map((g) => gameItem(g, id)) }];
+  });
+}
+
 /** A Game column folder: its games, less those moved to other columns. */
 function gamesFolder(id: string, label: string, icon: IconName, load: () => Game[]): Item {
   return { id, label, icon, sub: "Folder", byLetter: true, children: () => unmoved(load()).map((g) => gameItem(g, id)) };
@@ -1065,13 +1117,13 @@ export function inGameCategories(cats: Category[], appid: number): Category[] {
     const others = otherGames(appid).flatMap((o) => gameByAppid(o.appid) ?? []);
     const listed = new Set([appid, ...others.map((o) => o.appid)].map(inGameId));
     const items = c.items.filter((it) => !listed.has(it.id));
-    const first = items.findIndex((it) => it.game);
+    const first = items.findIndex((it) => it.game || it.folderArt);
     const at = first < 0 ? items.length : first; // (after the folders)
     return { ...c, items: [...items.slice(0, at), controller, quit, ...(running ? [running] : []), ...others.map((o) => gameItem(o, "game")), ...items.slice(at)] };
   });
 }
 
-export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorites" | "gameInstalled" | "gameCollections" | "movedGames">): Category[] {
+export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorites" | "gameInstalled" | "gameCollections" | "movedGames" | "gameSort" | "gameGroup">): Category[] {
   const cols = collections();
   const fav = s.gameFavorites ? cols.find((c) => c.id === "favorite") : undefined;
   const installed = cols.find((c) => c.id === "local-install");
@@ -1123,7 +1175,10 @@ export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorit
           : []),
         ...(s.gameCollections ? cols.filter((c) => !NOT_COLLECTIONS.includes(c.id)).map((c) => gamesFolder(`col-${c.id}`, c.name, "folder", c.games)) : []),
         // (games on their way for the first time come first, as the PS3 put them)
-        ...unmoved([...recent.filter(arriving), ...recent.filter((g) => !arriving(g) && (!s.installedOnly || g.installed))], s.movedGames).map((g) => gameItem(g, "game")),
+        ...groupGames(() => {
+          const all = recentGames(false);
+          return unmoved([...all.filter(arriving), ...all.filter((g) => !arriving(g) && (!s.installedOnly || g.installed))], s.movedGames);
+        }, s.gameGroup),
       ],
     },
     {

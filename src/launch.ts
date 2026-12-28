@@ -5,11 +5,12 @@
 // drift on, spread towards you and fade, the music fading with them; then the game is shown.
 // (With a startup text set, it's the startup splash instead of the sparkles.)
 import { appRunning, closeInGame, otherGames } from "./ingame";
-import { Game, launchGame } from "./library";
-import { musicHold, musicRelease } from "./music";
+import { Game, gameByAppid, launchGame } from "./library";
+import { musicHold, musicRelease, musicStop } from "./music";
 import { closeSteamNotices, dropSteamNotices, Notice, noticesFor, noticesRead, noticeWaiting } from "./notices";
 import { getSettings } from "./settings";
 import { loadStartupSound, muteSteamSounds, playStartupChime } from "./sound";
+import { stopSoundtrack } from "./soundtracks";
 import { steamText } from "./steamText";
 import { inGamescope, mainHistory } from "./system";
 
@@ -158,7 +159,7 @@ function followSteps(screen: LaunchScreen) {
 }
 
 // (one for each XMB there is, the last the one in front: over a game, its own)
-const animators: ((g: Game) => void)[] = [];
+const animators: ((g: Game, start?: () => void) => void)[] = [];
 
 /**
  * Starts a game (or, already running, goes back to it): with the XMB's animation if it's on screen, or else straight away.
@@ -174,8 +175,34 @@ export function startGame(g: Game) {
   else launchGame(g);
 }
 
+/**
+ * Takes up an invite to play: Steam starts the game itself (`accept`), so the XMB's animation and startup splash are put
+ * round that. With the game already running, or not installed (Steam asks to install it), it's left to Steam.
+ */
+export function joinGame(appid: number, accept: () => void) {
+  const g = gameByAppid(appid);
+  const animate = animators[animators.length - 1];
+  if (!g?.installed || isRunning(g) || !animate) return accept();
+  aborts.get(g.appid)?.();
+  animate(g, accept);
+}
+
+/** Starts it: the usual way, or by what was handed over (an invite being taken up). */
+export function runLaunch(g: Game, start?: () => void): boolean {
+  if (!start) return launchGame(g);
+  musicStop();
+  stopSoundtrack();
+  try {
+    start();
+    return true;
+  } catch (e) {
+    console.warn("[DeckyXMB] invite not taken up", e);
+    return false;
+  }
+}
+
 /** The XMB's animation, while it's on screen. Returns what takes it off. */
-export function setLaunchAnimator(fn: (g: Game) => void) {
+export function setLaunchAnimator(fn: (g: Game, start?: () => void) => void) {
   animators.push(fn);
   return () => {
     const at = animators.lastIndexOf(fn);
@@ -210,11 +237,11 @@ export interface LaunchNotice {
  * dropped; to the app running page (Game Mode's showing the game), kept till the XMB has gone black. A question or
  * error from Steam puts the XMB straight back, to be seen. Returns what gives it up (not once the game's ready).
  */
-export function launchBehindXMB(g: Game, screen: LaunchScreen): () => void {
+export function launchBehindXMB(g: Game, screen: LaunchScreen, start?: () => void): () => void {
   const history = mainHistory();
   if (!history) {
     screen.done();
-    launchGame(g);
+    runLaunch(g, start);
     return () => {};
   }
   musicHold();
@@ -401,7 +428,7 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen): () => void {
     abortLaunch(g, action);
   };
   waitForGame();
-  if (!launchGame(g)) finish(false);
+  if (!runLaunch(g, start)) finish(false);
   return abort;
 }
 

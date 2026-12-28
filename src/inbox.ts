@@ -3,6 +3,7 @@
 import { showChat } from "./chat";
 import { formatDate, formatTime } from "./datetime";
 import { Friend, personFriend } from "./friends";
+import { joinGame } from "./launch";
 import { signal } from "./signal";
 import { openFriends } from "./system";
 import { findExport, lookup } from "./webpack";
@@ -96,7 +97,7 @@ const invites = (): InboxEntry[] =>
       key: `invite:${invite.unAccountIDInviter}:${invite.rtTimestamp}`,
       kind: "invite",
       from,
-      accept: then(() => invite.AcceptGameInvite()),
+      accept: then(() => joinGame(invite.appID, () => invite.AcceptGameInvite())),
       decline: then(() => invite.DismissInvite()),
     };
   });

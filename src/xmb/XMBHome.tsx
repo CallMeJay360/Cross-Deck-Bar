@@ -21,7 +21,6 @@ import {
   takeTrophyListRequest,
   useAchievementSync,
   cancelSync,
-  launchGame,
   openGamePage,
   trophiesEarned,
   useAchievementProgress,
@@ -44,7 +43,7 @@ import { openNativeGameMenu } from "../nativeMenu";
 import { getSettings, Settings, ThemeKey, updateSettings, useSettings } from "../settings";
 import { playSound } from "../sound";
 import { steamText } from "../steamText";
-import { isRunning, LAUNCH_ART_MS, LAUNCH_MENU_DELAY_MS, LAUNCH_MENU_MS, LAUNCH_START_MS, launchBehindXMB, LaunchNotice, LaunchStep, setLaunchAnimator, SPLASH_MS, startGame } from "../launch";
+import { isRunning, LAUNCH_ART_MS, LAUNCH_MENU_DELAY_MS, LAUNCH_MENU_MS, LAUNCH_START_MS, launchBehindXMB, LaunchNotice, joinGame, LaunchStep, runLaunch, setLaunchAnimator, SPLASH_MS, startGame } from "../launch";
 import splashFont from "../fonts/webslinger-bold.ttf";
 import {
   BASE_CSS,
@@ -1412,17 +1411,21 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     }
   };
   const leaving = useRef(false);
+  const startBy = useRef<() => void>(); // (an invite being taken up: Steam starts the game by it)
   useEffect(
     () =>
-      setLaunchAnimator((g) => {
-        if (!inGame) return setLaunching(g);
+      setLaunchAnimator((g, start) => {
+        if (!inGame) {
+          startBy.current = start;
+          return setLaunching(g);
+        }
         // (over a game, left running: started from the home screen; on the desktop its window comes in front by itself)
         if (inGamescope() && !leaving.current) {
           leaving.current = true; // (still here after: it wasn't gone to, and the game's just started)
-          return goHomeThen(() => startGame(g));
+          return goHomeThen(() => (start ? joinGame(g.appid, start) : startGame(g)));
         }
         closeInGame();
-        launchGame(g);
+        runLaunch(g, start);
       }),
     [],
   );
@@ -1447,7 +1450,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
           setAborting(false); // (○ still held from the loading screen isn't an answer to it)
           setNotice({ of, never: false });
         },
-      });
+      }, startBy.current);
     }, LAUNCH_START_MS);
     abortLaunch.current = () => {
       if (started) return giveUp?.();
@@ -1458,7 +1461,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     return () => {
       abortLaunch.current = undefined;
       clearTimeout(t);
-      if (!started) launchGame(launching); // (gone first: started anyway)
+      if (!started) runLaunch(launching, startBy.current); // (gone first: started anyway)
     };
   }, [launching]);
   // The Steam button held (steamButton.ts): the PS3's menu for it over the XMB, which passes what's pressed on to it.

@@ -174,8 +174,8 @@ export function ChatScreen({ account, attached, input, close }: { account: numbe
     }
     playSound("options");
     const join = () => {
-      invite.accept();
       close();
+      invite.accept();
     };
     setMenu({ choices: [{ label: "Join Game", run: join }, { label: "Decline", run: invite.decline }], sel: 0 });
   };

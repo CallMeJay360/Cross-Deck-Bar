@@ -476,6 +476,7 @@
     AcceptGameInvite() {
       pending.length = 0;
       toast("Invite accepted");
+      window.__gameReady?.();
     },
     DismissInvite() {
       pending.length = 0;
@@ -541,7 +542,7 @@
     said(3, t - 90010, '[video src=https://cdn.cloudflare.steamstatic.com/steam/apps/81613/movie480.mp4 type=video/mp4][url=x]x[/url][/video]'),
     said(3, t - 90020, '[lobbyinvite appid="620" lobbyid="1"][/lobbyinvite]'),
   );
-  const live = { appID: 620, AcceptGameInvite: () => toast("Invite accepted"), DismissInvite() {} };
+  const live = { appID: 620, AcceptGameInvite: () => (toast("Invite accepted"), window.__gameReady?.()), DismissInvite() {} };
   Object.assign(window.g_FriendsUIApp.ChatStore.GameInviteStore, {
     m_mapGameInvites: new Map([[3, new Map([[t - 90020, live]])]]),
     m_mapLatestInvite: new Map([[3, live]]),

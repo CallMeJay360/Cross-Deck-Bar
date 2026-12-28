@@ -1,5 +1,6 @@
 // One friend's conversation, for the XMB's message screen: read from, and sent through, Steam's friends UI's own chat
 // store (names confirmed on device 2026-12). Nothing is kept here: Steam has the messages.
+import { joinGame } from "./launch";
 import { codeOf, findValue, lookup } from "./webpack";
 
 /** A piece of a message: words, or one of Steam's pictures (an emoticon sits among the words, the others on their own). */
@@ -207,7 +208,7 @@ export function liveInvite(account: number, at: number): { accept: () => void; d
     const invite = store.m_mapGameInvites?.get(account)?.get(at);
     if (!invite || store.m_mapLatestInvite?.get(account) !== invite) return null;
     if (people()?.GetPlayer?.(account)?.persona?.m_unGamePlayedAppID != invite.appID) return null;
-    return { accept: () => invite.AcceptGameInvite(), decline: () => invite.DismissInvite() };
+    return { accept: () => joinGame(invite.appID, () => invite.AcceptGameInvite()), decline: () => invite.DismissInvite() };
   } catch (e) {
     console.warn("[DeckyXMB] invite not read", e);
     return null;

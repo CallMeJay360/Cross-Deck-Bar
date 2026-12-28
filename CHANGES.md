@@ -43,6 +43,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 - ✕ on a picture shows it full screen; △ has **Save Image** and **Copy to Clipboard**.
 - ✕ on a game invite, while the friend is still in that game: **Join Game** or **Decline**.
 - **Open Chat** is in a friend's △ menu.
+- **Join Game** is at the top of that menu while the friend is in a game you can join, with no invite needed. It goes by the same check as Steam's friends list, and you need to own the game.
 
 ### Notifications in Friends
 - **Friends > Notifications**, above Friends & Chat, with a count of what's waiting: game invites, friend requests and unread messages.
@@ -62,7 +63,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 ### PS3 startup splash
 - As a game starts, the screen goes black, your text fades in with the PS3's chime, then grows towards you and is gone, timed from a real PS3.
 - Games with a launch option you've already settled get it too.
-- So does joining a friend's game from an invite, in Notifications or chat.
+- So does joining a friend's game: from an invite, in Notifications or chat, or with **Join Game** in their △ menu.
 - No splash or chime while another game is still running: the launch animation plays without them.
 - **Settings > System Settings > Startup Text**: "Steam Deck" to begin with. Leave it empty to turn the splash off (the black screen with sparkles comes back).
 - **Startup Sound**, under it: use your own MP3, WAV, OGG or FLAC file (up to 5 MB). △ for **Play**, **Choose File** and **Use Built-in**.

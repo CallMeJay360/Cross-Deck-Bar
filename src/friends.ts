@@ -3,11 +3,13 @@
 // (display_name, persona.online_state / avatar_url_*, current_game_name,
 // current_game_rich_presence, localized_online_status). Degrades to empty.
 import { Navigation } from "@decky/ui";
+import { joinGame } from "./launch";
 import { CDN } from "./library";
 import { signal } from "./signal";
 import { openWeb } from "./system";
 
 declare const appStore: any;
+declare const SteamClient: any;
 
 export type Presence = "ingame" | "online" | "away" | "offline";
 
@@ -154,6 +156,29 @@ export function openFriendGame(f: Friend) {
   }
   if (owned) return Navigation.Navigate(`/library/app/${f.appid}`);
   openWeb(`https://store.steampowered.com/app/${f.appid}/`);
+}
+
+/**
+ * How to join the game a friend is in, without an invite, or null if it can't be. What Steam's friends menu goes by (read
+ * from its own code): the game is joinable (a lobby, a server, or the game saying so) and you have it; a lobby is joined
+ * by joinlobby, anything else by rungame with the game's connect string. A game that says it's joinable but hasn't sent
+ * that string yet isn't offered (Steam's menu shows a box and waits for it).
+ */
+export function friendJoin(f: Friend): (() => void) | null {
+  try {
+    const p = ((globalThis as any).friendStore?.allFriends ?? []).find((x: any) => String(x.steamid64) === f.steamid)?.persona;
+    const appid = Number(p?.m_unGamePlayedAppID ?? 0);
+    if (!appid || !p.is_in_joinable_game || !appStore?.GetAppOverviewByAppID?.(appid)) return null;
+    const connect: string | undefined = p.connect_string;
+    if (p.has_joinable_game_flag && !connect) return null;
+    const url = p.is_in_valid_lobby
+      ? `steam://joinlobby/${appid}/${p.m_game_lobby_id}/${f.steamid}`
+      : `steam://rungame/${appid}/${f.steamid}` + (connect !== undefined ? `/${encodeURIComponent(connect)}` : "");
+    return () => joinGame(appid, () => SteamClient.URL.ExecuteSteamURL(url));
+  } catch (e) {
+    console.warn("[DeckyXMB] friend's game not read", e);
+    return null;
+  }
 }
 
 /** Landscape art for a friend's game (Steam's CDN, same as the Game column). */

@@ -4,7 +4,7 @@ import { showAddFriend } from "../addFriend";
 import { addVideoFolder, allVideos, openClip, removeVideoFolder, Video } from "../videos";
 import { DATE_FORMATS, formatDateTime, TIME_FORMATS } from "../datetime";
 import { ChatEntry, clearInbox, dismissNotice, InboxEntry, loadChats, loadInbox, openChat } from "../inbox";
-import { Friend, loadFriends, loadMe, MY_STATUSES, myStatus, openFriendGame, openProfile, setMyStatus } from "../friends";
+import { Friend, loadFriends, loadMe, MY_STATUSES, myStatus, friendJoin, openFriendGame, openProfile, setMyStatus } from "../friends";
 import {
   allGameIds,
   allGamesByName,
@@ -225,11 +225,15 @@ function friendItem(f: Friend): Item {
     // (✕ shows their profile, as yours)
     options: {
       label: "Options",
-      actions: () => [
-        { id: "profile", label: "View Profile", icon: "users", run: () => openProfile(f) },
-        { id: "chat", label: "Open Chat", icon: "chat", run: () => openChat(Number(BigInt.asUintN(32, BigInt(f.steamid)))) },
-        ...(f.appid ? [{ id: "game", label: "Game Details", sub: f.game, icon: "game" as IconName, run: () => openFriendGame(f) }] : []),
-      ],
+      actions: () => {
+        const join = friendJoin(f); // (asked as the menu opens: what's joinable changes)
+        return [
+          ...(join ? [{ id: "join", label: "Join Game", sub: f.game, icon: "game" as IconName, run: join }] : []),
+          { id: "profile", label: "View Profile", icon: "users", run: () => openProfile(f) },
+          { id: "chat", label: "Open Chat", icon: "chat", run: () => openChat(Number(BigInt.asUintN(32, BigInt(f.steamid)))) },
+          ...(f.appid ? [{ id: "game", label: "Game Details", sub: f.game, icon: "game" as IconName, run: () => openFriendGame(f) }] : []),
+        ];
+      },
     },
   };
 }

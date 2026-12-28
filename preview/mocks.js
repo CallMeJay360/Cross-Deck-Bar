@@ -467,6 +467,8 @@
   const account = (accountName, personaName, hue) => ({ accountName, personaName, avatarUrl: avatarSvg(hue, personaName[0]), rememberPassword: true, hasPin: false });
   window.loginStore = { m_strAccountName: "cal", m_vecLoginUsers: [account("cal", "Cal", 45), account("second", "Player Two", 280)] };
 
+  // (Riley's Hades is in a lobby, so Join Game is offered on them)
+  Object.assign(window.friendStore.allFriends[1].persona, { is_in_joinable_game: true, is_in_valid_lobby: true, m_game_lobby_id: "109775240000000000" });
   // (Notifications: an invite, a friend request and a message waiting; accepting or declining takes one away)
   const people = { 1: friend("Alex", 330, "ingame", "Portal 2", 620), 2: friend("Robin", 90, "online"), 3: friend("Jordan", 120, "away") };
   const ui = window.friendStore.m_FriendsUIFriendStore;
@@ -745,7 +747,7 @@
         };
       })(),
     },
-    URL: { ExecuteSteamURL: (u) => toast(u) },
+    URL: { ExecuteSteamURL: (u) => (toast(u), /joinlobby|rungame/.test(u) && window.__gameReady?.()) },
   };
   let lang = "english";
   window.LocalizationManager = {

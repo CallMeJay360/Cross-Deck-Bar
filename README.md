@@ -61,6 +61,7 @@ Recorded on a Steam Machine.
 - **Friends**
   - In the PS3 list style: avatar, presence and what they're playing. The selected friend gets the large card with their game art.
   - Your own entry at the top, with your level, latest trophies and colour.
+  - △ on a friend in a game you can join offers **Join Game**, no invite needed.
 - **Settings:** the PS3's settings, made with Steam's own:
   - System Update; Theme; Date and Time; Display; Sound; Controller; Bluetooth; Network.
   - Controller Symbols sets the button symbols shown throughout Steam: XMB (the default), DualShock 3, DualShock 2 or Steam's own (CSSLoader Icon Replacers will work).

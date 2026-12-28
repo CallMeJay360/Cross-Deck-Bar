@@ -15,15 +15,6 @@ Turning off "Use XMB as Home" or uninstalling the plugin brings Steam's normal h
 
 PS3 themes, packages and `.rap` files are not included. Use your own.
 
-<p align="center">
-    <a href="https://dl.insanux.com/?mod=D1sBgsx6k1pGimd">
-        <img alt="Download" src="https://img.shields.io/badge/Download-Here-blue?style=for-the-badge">
-    </a>
-    <a href="https://www.patreon.com/c/InsaneCallum">
-        <img alt="Patreon" src="https://img.shields.io/badge/Patreon-Support%20Me-FF424D?style=for-the-badge&logo=patreon&logoColor=white">
-    </a>
-</p>
-
 ## Previews
 
 Recorded on a Steam Machine.
@@ -115,7 +106,7 @@ In the preview the arrow keys are the D-pad. Enter = ✕, Esc = ○, Y = △, X 
 
 ## Credits
 
-Made by **InsaneCallum**. If you enjoy it, you can support me on [Patreon](https://www.patreon.com/c/InsaneCallum).
+Originally made by **InsaneCallum**.
 
 The DualShock controller symbols come from [Button Prompts Galore](https://github.com/Callum-Bell/sdh-controller-prompts) (ZeusOfTheCrows and InsaneCallum, CC0).
 

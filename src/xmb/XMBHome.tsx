@@ -1,6 +1,7 @@
 import { Focusable, GamepadButton } from "@decky/ui";
 import { ComponentProps, CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Friend, friendGameArt, loadFriends, loadMe, openProfile, Presence, unreadMessages, useMyStatus } from "../friends";
+import { Friend, friendGameArt, loadFriends, loadMe, openProfile, Presence, useMyStatus } from "../friends";
+import { inboxChanged, loadInbox, useInbox } from "../inbox";
 import { PROFILE_COLOURS, refreshFriendProfile, refreshProfile, useFriendProfile, useProfile } from "../profile";
 import {
   isShortcut,
@@ -389,11 +390,13 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const soundtracksVer = useSoundtracks();
   const trophiesVer = useTrophyLists();
   const downloadsVer = useDownloads();
+  const inboxVer = useInbox();
   const openIn = cats[Math.min(catIdx, cats.length - 1)].id;
   const folderVer: Record<string, unknown> = {
     settings: `${themesVer}|${systemVer}|${s.customTheme}|${s.videoFolders.join()}`,
     music: soundtracksVer,
     photo: shotsVer,
+    friends: inboxVer,
     video: `${videosVer}|${s.videoGroup}`,
     network: `${downloadsVer}|${trophiesVer}|${s.trophySort}|${s.trophyGroups}|${s.trophyShowHidden}|${s.trophyHidden.join()}`, // (and a game's trophies sorted or grouped again, or games hidden)
   };
@@ -420,12 +423,14 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const refreshFriends = () => rebuild("friends", friendsCategory);
   useEffect(() => {
     if (cat.id !== "friends") return;
-    const id = setInterval(() => onScreen(rootRef.current) && refreshFriends(), FRIENDS_REFRESH_MS);
+    const id = setInterval(() => onScreen(rootRef.current) && inboxChanged(), FRIENDS_REFRESH_MS);
     return () => clearInterval(id);
   }, [cat.id]);
   // (and at once as you set your status)
   const statusVer = useMyStatus();
   useEffect(() => void (statusVer && refreshFriends()), [statusVer]);
+  // (and as a notification is answered, or the column is come to)
+  useEffect(() => void (cat.id === "friends" && refreshFriends()), [inboxVer, cat.id]);
   const rootSel = Math.max(
     0,
     cat.items.findIndex((it) => it.id === (carry ? `${carry.to}:${carry.item.game!.appid}` : selIds[cat.id])),
@@ -566,7 +571,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   // actions
   const activate = (it: Item | undefined) => {
     if (!it) return;
-    if (it.friend) {
+    if (it.friend && !it.notice) {
       // (your profile, or a friend's)
       playSound("open");
       setCard({});
@@ -947,6 +952,11 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     secondary: (e: any) => {
       consume(e);
       if (playing?.cut && !e?.detail?.is_repeat) return markCut(false);
+      // □ on a notification: off the list.
+      if (current?.dismiss && !(e?.detail?.is_repeat || playing || panel || switching || info || confirm || viewing || screen || card)) {
+        playSound("options");
+        return current.dismiss();
+      }
       if (playing || e?.detail?.is_repeat || (cat.id !== "game" && cat.id !== "photo" && cat.id !== "video") || level || carry || panel || switching || info || confirm || viewing || screen || card) return;
       playSound("options");
       if (cat.id === "photo") return nextShotView();
@@ -1205,9 +1215,10 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         return setPanel({
           actions: list,
           plain: true,
+          // (else the first below any listed apart)
           sel: Math.max(
             0,
-            list.findIndex((a) => a.checked),
+            list.some((a) => a.checked) ? list.findIndex((a) => a.checked) : list.findIndex((a) => !a.head),
           ),
         });
       }
@@ -1410,7 +1421,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       onOptionsActionDescription={card ? undefined : (current?.options?.label ?? (current?.game || current?.picture || columnMenu || shotMenu || cat.id === "video" ? "Options" : undefined))}
       onMenuButton={toMenu("options") ?? idle ?? h.options}
       onSecondaryButton={passTo || launching ? consume : h.secondary}
-      onSecondaryActionDescription={level || panel ? undefined : cat.id === "game" ? "Group Content" : cat.id === "photo" ? "Change View" : cat.id === "video" ? "Group Content" : undefined}
+      onSecondaryActionDescription={current?.dismiss && !panel ? "Dismiss" : level || panel ? undefined : cat.id === "game" ? "Group Content" : cat.id === "photo" ? "Change View" : cat.id === "video" ? "Group Content" : undefined}
       style={{ position: "absolute", inset: 0, overflow: "hidden", background: inGame ? undefined : "#000" }}
     >
       <div
@@ -1789,6 +1800,13 @@ function ItemIcon({ item, size }: { item: Item; size: number }) {
       </div>
     );
   }
+  // (a friend's, in the strip beside an open folder: their avatar)
+  if (item.friend)
+    return (
+      <div style={{ width: size, height: size }}>
+        <Avatar srcs={[item.friend.avatarFull, item.friend.avatar]} />
+      </div>
+    );
   return <Icon name={item.icon ?? "info"} size={size} badge={item.badge} />;
 }
 
@@ -2766,7 +2784,7 @@ function barStatus(): BarStatus {
   return {
     avatar: me?.avatar || me?.avatarFull || "",
     online: loadFriends().filter((f) => f.presence !== "offline").length,
-    message: unreadMessages(),
+    message: loadInbox().some((n) => n.kind === "message"),
   };
 }
 

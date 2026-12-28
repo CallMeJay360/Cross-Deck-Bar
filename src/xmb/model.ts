@@ -2,6 +2,7 @@
 // home is shown, so new installs / collections appear without a restart.
 import { addVideoFolder, allVideos, openClip, removeVideoFolder, Video } from "../videos";
 import { DATE_FORMATS, formatDateTime, TIME_FORMATS } from "../datetime";
+import { clearInbox, dismissNotice, InboxEntry, loadInbox } from "../inbox";
 import { Friend, loadFriends, loadMe, MY_STATUSES, myStatus, openFriendGame, openProfile, setMyStatus } from "../friends";
 import {
   allGameIds,
@@ -160,6 +161,8 @@ export interface Item {
   choices?: Choices; // a setting: ✕ opens its options in the side panel
   friend?: Friend; // a Steam friend: drawn as a PS3 friend entry
   me?: true; // you, atop the friends: ✕ shows your profile
+  notice?: true; // one of Notifications': drawn as a friend entry, but ✕ answers it (not their profile)
+  dismiss?: () => void; // □ takes it off the list
   actions?: () => Action[]; // ✕ opens these in the side panel
   value?: string; // shown in the value column, as a setting's is (Hostname)
   screen?: { title: string; icon: IconName; lines: () => Promise<[string, string][]>; pending?: () => [string, string][]; download?: number; art?: string[] }; // ✕ shows a PS3 information screen (System Information); pending: its lines till then; download: a download's own (its app id), art: its game's
@@ -178,6 +181,7 @@ export interface Action {
   sub?: string;
   icon: IconName;
   checked?: boolean; // an on/off option: ticked when on
+  head?: boolean; // listed apart, above the rest (Notifications' Clear All)
   confirm?: string; // ask before running (Forget)
   confirmScreen?: boolean; // ask it as the PS3 does turning off: the whole screen (a download's Cancel)
   select?: true; // does what ✕ on the item does (a download's Status: its information)
@@ -198,6 +202,48 @@ function friendItem(f: Friend): Item {
         { id: "profile", label: "View Profile", icon: "users", run: () => openProfile(f) },
         ...(f.appid ? [{ id: "game", label: "Game Details", sub: f.game, icon: "game" as IconName, run: () => openFriendGame(f) }] : []),
       ],
+    },
+  };
+}
+
+/** One of Notifications': ✕ on a message opens Steam's chat; on an invite or request, Accept or Decline. */
+function noticeItem(n: InboxEntry): Item {
+  const f = n.from;
+  const profile: Action = { id: "profile", label: "View Profile", icon: "users", run: () => openProfile(f) };
+  const actions = (): Action[] => [
+    ...(n.accept ? [{ id: "accept", label: "Accept", icon: "check" as IconName, run: n.accept }] : []),
+    ...(n.decline ? [{ id: "decline", label: "Decline", icon: "decline" as IconName, run: n.decline }] : []),
+    profile,
+  ];
+  return {
+    id: n.id,
+    label: f.name,
+    friend: f,
+    notice: true,
+    dismiss: () => dismissNotice(n),
+    ...(n.open ? { run: n.open } : { actions }),
+    options: {
+      label: "Options",
+      actions: () => [
+        { id: "clear", label: "Clear All", icon: "decline", head: true, run: clearInbox }, // (apart, above the rest)
+        ...(n.open ? [{ id: "chat", label: "Open Chat", icon: "chat" as IconName, run: n.open }, profile] : actions()),
+        { id: "dismiss", label: "Dismiss", icon: "decline", run: () => dismissNotice(n) },
+      ],
+    },
+  };
+}
+
+/** Notifications, atop Friends: a folder of what's waiting for you. */
+function inboxItem(): Item {
+  const waiting = loadInbox().length;
+  return {
+    id: "notifications",
+    label: "Notifications",
+    sub: waiting ? `${waiting} new` : undefined,
+    icon: "bell",
+    children: () => {
+      const items = loadInbox().map(noticeItem);
+      return items.length ? items : [{ id: "none", label: "No new notifications", icon: "bell" }];
     },
   };
 }
@@ -1448,6 +1494,7 @@ export const friendsCategory = (): Category => ({
   label: "Friends",
   icon: "friends",
   items: [
+    inboxItem(),
     { id: "friends", label: "Friends & Chat", icon: "chat", run: sys.openFriends },
     ...[loadMe()].filter((m) => !!m).map(meItem),
     ...loadFriends().map(friendItem),

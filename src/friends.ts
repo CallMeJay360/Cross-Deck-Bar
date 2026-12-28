@@ -47,6 +47,13 @@ function toFriend(f: any): Friend {
   };
 }
 
+/** Anyone Steam knows, friend or not yet, as a friend entry saying `detail`; with `appid`, shown in that game. */
+export function personFriend(player: any, detail: string, appid = 0): Friend {
+  const f = toFriend(player);
+  const presence = appid ? "ingame" : f.presence === "ingame" ? "online" : f.presence;
+  return { ...f, presence, game: "", appid, detail };
+}
+
 export function loadFriends(): Friend[] {
   try {
     const all: any[] = (globalThis as any).friendStore?.allFriends ?? [];
@@ -103,15 +110,6 @@ export function loadMe(): Friend | null {
   } catch (e) {
     console.warn("[DeckyXMB] own profile read failed", e);
     return null;
-  }
-}
-
-/** Whether a friend has sent you a message you haven't read (Steam's friends UI's own count). */
-export function unreadMessages(): boolean {
-  try {
-    return (globalThis as any).g_FriendsUIApp?.ChatStore?.FriendChatStore?.GetUnreadFriendMessageCount?.() > 0;
-  } catch {
-    return false;
   }
 }
 

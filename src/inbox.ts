@@ -1,0 +1,180 @@
+// What's waiting for you, for Friends > Notifications: game invites, friend requests and unread messages, read from
+// Steam's friends UI's own stores (names confirmed on device 2026-12).
+import { formatDate, formatTime } from "./datetime";
+import { Friend, personFriend } from "./friends";
+import { signal } from "./signal";
+import { openFriends } from "./system";
+import { findExport, lookup } from "./webpack";
+
+const changed = signal();
+export const useInbox = changed.use;
+export const inboxChanged = changed.notify;
+
+export interface InboxEntry {
+  id: string;
+  key: string; // this one of them, as cleared (a later message from the same friend is another)
+  kind: "invite" | "request" | "message";
+  from: Friend; // who it's from, its line under their name
+  accept?: () => void;
+  decline?: () => void;
+  open?: () => void; // a message: Steam's own chat
+}
+
+const global = () => globalThis as any;
+const uiStore = () => global().friendStore?.m_FriendsUIFriendStore;
+const app = () => global().g_FriendsUIApp;
+
+function when(unix: number): string {
+  if (!unix) return "";
+  const d = new Date(unix * 1000);
+  return d.toDateString() === new Date().toDateString() ? formatTime(d) : formatDate(d, false);
+}
+
+// Steam's friends store for this UI: what its own "Send Message" buttons call.
+const steamChat = lookup<any>(() =>
+  findExport(
+    "SetQAMFriendsChatExpanded",
+    (v) => typeof v?.SetQAMFriendsChatExpanded === "function" && typeof v.ShowFriendChatDialog === "function",
+  ),
+);
+
+/** A friend's chat in the side panel, where B goes back; if Steam's way of doing that can't be found, the friends list. */
+function openChat(account: number) {
+  try {
+    const chat = steamChat();
+    if (chat) return void chat.ShowFriendChatDialog(global().SteamUIStore.WindowStore.GamepadUIMainWindowInstance, { GetAccountID: () => account });
+  } catch (e) {
+    console.warn("[DeckyXMB] chat not opened", e);
+  }
+  openFriends();
+}
+
+/** The line under the sender's name (with when it came, if Steam says). */
+const line = (text: string, unix = 0) => [text, when(unix)].filter(Boolean).join("  \u00b7  ");
+
+/** Runs one of Steam's, then has the list read again (Steam's answer can take a moment). */
+function then(run: () => unknown) {
+  return () => {
+    void Promise.resolve()
+      .then(run)
+      .catch((e) => console.warn("[DeckyXMB] notification not answered", e))
+      .finally(() => {
+        changed.notify();
+        setTimeout(changed.notify, 1500);
+      });
+  };
+}
+
+/** Each kind is read on its own: one that can't be (Steam changed it) doesn't take the others with it. */
+function read(from: () => InboxEntry[]): InboxEntry[] {
+  try {
+    return from();
+  } catch (e) {
+    console.warn("[DeckyXMB] notifications not read", e);
+    return [];
+  }
+}
+
+const gameName = (appid: number) => global().appStore?.GetAppOverviewByAppID?.(appid)?.display_name;
+
+/** A chat message that is only an invite to play (Steam's markup for one). */
+const INVITE = /^\s*\[(gameinvite|lobbyinvite)\b[^\]]*?appid="?(\d+)/;
+
+// A game invite: Steam keeps it while the friend is still in that game.
+const invites = (): InboxEntry[] =>
+  (app()?.ChatStore?.GameInviteStore?.GetPendingInvites?.(() => true) ?? []).map((invite: any) => {
+    const player = uiStore().GetPlayer(invite.unAccountIDInviter);
+    const game = gameName(invite.appID) ?? player.current_game_name;
+    const from = personFriend(player, line(game ? `Game invite - ${game}` : "Game invite", invite.rtTimestamp), invite.appID);
+    return {
+      id: `invite:${invite.unAccountIDInviter}`,
+      key: `invite:${invite.unAccountIDInviter}:${invite.rtTimestamp}`,
+      kind: "invite",
+      from,
+      accept: then(() => invite.AcceptGameInvite()),
+      decline: then(() => invite.DismissInvite()),
+    };
+  });
+
+const requests = (): InboxEntry[] =>
+  [...(uiStore()?.m_setIncomingInviteAccountIDs ?? [])].map((account: number) => {
+    const from = personFriend(uiStore().GetPlayer(account), "Friend request");
+    return {
+      id: `request:${account}`,
+      key: `request:${account}`,
+      kind: "request",
+      from,
+      // (adding someone who has asked you is how Steam accepts them; removing them turns them down)
+      accept: then(() => uiStore().SendFriendInviteBySteamID(from.steamid)),
+      decline: then(() => uiStore().RemoveFriendBySteamID(from.steamid)),
+    };
+  });
+
+// An invite comes as a chat message too: that isn't listed beside the invite itself.
+function message(chat: any): InboxEntry | null {
+  const account = chat.m_unAccountIDFriend;
+  const unread: string[] = (chat.m_rgChatMessages ?? [])
+    .slice(-chat.unread_message_count)
+    .filter((m: any) => m.unAccountID === account)
+    .map((m: any) => String(m.strMessageInternal ?? ""));
+  const said = unread.length ? unread : [String(chat.m_strLastMessage ?? "")];
+  const words = said.filter((text) => !INVITE.test(text));
+  const from = (text: string) => personFriend(uiStore().GetPlayer(account), line(text, chat.time_last_message));
+  const open = () => {
+    openChat(account);
+    setTimeout(changed.notify, 1500);
+  };
+  if (words.length) {
+    // (Steam's markup, for emoticons, links and such, taken out)
+    const text = words[words.length - 1].replace(/\[[^\]]*\]/g, "").trim();
+    return { id: `message:${account}`, key: `message:${account}:${chat.time_last_message}`, kind: "message", from: from(text || "New message"), open };
+  }
+  // Only invites: nothing more if Steam has it listed, or it's been answered.
+  const gis = app().ChatStore.GameInviteStore;
+  const invite = gis?.m_mapLatestInvite?.get(account);
+  if (invite && (invite.bAccepted || invite.bDismissed || gis.GetPendingInvite?.(account))) return null;
+  // (one that's run out, the friend having left the game: still said, once, as what it was)
+  const game = gameName(Number(INVITE.exec(said[said.length - 1])![2]));
+  const stamp = invite?.rtTimestamp ?? chat.time_last_message;
+  return { id: `invite:${account}`, key: `invite:${account}:${stamp}`, kind: "message", from: from(game ? `Game invite - ${game}` : "Game invite"), open };
+}
+
+const messages = (): InboxEntry[] =>
+  [...(app()?.ChatStore?.FriendChatStore?.m_rgFriendChats ?? [])]
+    .filter((chat: any) => chat.unread_message_count > 0 && !chat.is_blocked_friend)
+    .sort((a: any, b: any) => b.time_last_message - a.time_last_message)
+    .map(message)
+    .filter((entry): entry is InboxEntry => !!entry);
+
+// What's been cleared from the list: hidden here only. Nothing is turned down or marked read in Steam.
+const CLEARED = "DeckyXMB.clearedNotifications";
+
+function cleared(): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(CLEARED) ?? "[]");
+  } catch {
+    return [];
+  }
+}
+
+const everything = (): InboxEntry[] => [...read(invites), ...read(requests), ...read(messages)];
+
+/** Invites first, then friend requests, then messages (newest first), less what's been cleared. */
+export function loadInbox(): InboxEntry[] {
+  const gone = new Set(cleared());
+  return everything().filter((n) => !gone.has(n.key));
+}
+
+function hide(keys: string[]) {
+  try {
+    // (kept only while Steam still has them, so the list of them doesn't grow)
+    const gone = new Set([...cleared(), ...keys]);
+    localStorage.setItem(CLEARED, JSON.stringify(everything().map((n) => n.key).filter((k) => gone.has(k))));
+  } catch (e) {
+    console.warn("[DeckyXMB] notifications not cleared", e);
+  }
+  changed.notify();
+}
+
+export const dismissNotice = (n: InboxEntry) => hide([n.key]);
+export const clearInbox = () => hide(everything().map((n) => n.key));

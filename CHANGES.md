@@ -4,6 +4,13 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## Additions
 
+### Notifications in Friends
+- **Friends > Notifications**, above Friends & Chat, with a count of what's waiting: game invites, friend requests and unread messages.
+- ✕ on an invite or friend request: **Accept**, **Decline** or **View Profile**. ✕ on a message opens that chat in Steam's side panel, so ○ backs out.
+- A game invite is one entry, not an invite and a message. It can be accepted while the friend is still in the game; after that ✕ opens the chat.
+- **□** dismisses one; **△** has **Dismiss** and, apart at the top, **Clear All**. These only take it off the XMB: nothing is declined, deleted or marked read in Steam.
+- The status bar's envelope goes by the same list.
+
 ### PS3-style notifications
 - Steam's pop-ups appear as the PS3's banner at the top right, fading in and out where the status bar is, on the home screen and in games.
 - Friend notifications have the two-faces icon. A message reads "A message has been received.", then the sender, then the message; the banner grows downwards for a long one. A game invite names the game.

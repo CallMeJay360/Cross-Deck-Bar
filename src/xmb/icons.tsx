@@ -56,6 +56,8 @@ export type IconName =
   | "network"
   | "friends"
   | "message"
+  | "bell"
+  | "decline"
   | "move"
   | "folder"
   | "gamesFolder"
@@ -215,6 +217,13 @@ const GLYPHS: Record<Exclude<IconName, "setting">, JSX.Element> = {
     </g>
   ),
   // Two people, the one behind (smaller, up and to the right) with a gap cut where the one in front overlaps it.
+  bell: (
+    <path
+      fill="currentColor"
+      d="M32 6a4 4 0 0 1 4 4v2c8 2 13 9 13 18v10l6 8v3H9v-3l6-8V30c0-9 5-16 13-18v-2a4 4 0 0 1 4-4ZM25 55h14a7 7 0 0 1-14 0Z"
+    />
+  ),
+  decline: <path fill="none" stroke="currentColor" strokeWidth="7" strokeLinecap="round" d="M16 16l32 32M48 16L16 48" />,
   message: <path fill="currentColor" d="M12 12h40a6 6 0 0 1 6 6v22a6 6 0 0 1-6 6H30L17 56V46h-5a6 6 0 0 1-6-6V18a6 6 0 0 1 6-6Z" />,
   friends: (
     <g fill="currentColor" transform="translate(0 0.7)">

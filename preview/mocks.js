@@ -455,8 +455,37 @@
     },
   };
 
-  // (a message waiting, for the status bar's icon)
-  window.g_FriendsUIApp = { ChatStore: { FriendChatStore: { GetUnreadFriendMessageCount: () => 1 } } };
+  // (Notifications: an invite, a friend request and a message waiting; accepting or declining takes one away)
+  const people = { 1: friend("Alex", 330, "ingame", "Portal 2", 620), 2: friend("Robin", 90, "online"), 3: friend("Jordan", 120, "away") };
+  const ui = window.friendStore.m_FriendsUIFriendStore;
+  const incoming = new Set([2]);
+  const invite = (id) => ({
+    unAccountIDInviter: id,
+    appID: 620,
+    rtTimestamp: Math.floor(Date.now() / 1000) - 300,
+    AcceptGameInvite() {
+      pending.length = 0;
+      toast("Invite accepted");
+    },
+    DismissInvite() {
+      pending.length = 0;
+    },
+  });
+  const pending = [invite(1)];
+  ui.m_setIncomingInviteAccountIDs = incoming;
+  ui.GetPlayer = (id) => people[id];
+  ui.SendFriendInviteBySteamID = () => (incoming.clear(), toast("Friend request accepted"));
+  ui.RemoveFriendBySteamID = () => incoming.clear();
+  window.g_FriendsUIApp = {
+    ChatStore: {
+      GameInviteStore: { GetPendingInvites: () => pending },
+      FriendChatStore: {
+        GetUnreadFriendMessageCount: () => 1,
+        m_rgFriendChats: [{ m_unAccountIDFriend: 3, unread_message_count: 1, time_last_message: Math.floor(Date.now() / 1000) - 90000, m_strLastMessage: "you on tonight?" }],
+      },
+    },
+    UIStore: { ShowFriendChatDialog() {} },
+  };
 
   // Starting a game: here it's "ready" a moment later, so the launch and its startup splash are seen through.
   const history = { location: { pathname: "/library/home" }, push() {}, replace() {}, goBack() {} };

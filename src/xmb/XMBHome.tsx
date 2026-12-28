@@ -1,3 +1,6 @@
+import { openKeyboard, typeInto } from "../keyboard";
+import { newSearch, searchQuery, setSearchQuery } from "../search";
+import { FIELD, SearchField } from "./SearchField";
 import { Focusable, GamepadButton } from "@decky/ui";
 import { ComponentProps, CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Friend, friendGameArt, loadFriends, loadMe, openProfile, Presence, useMyStatus } from "../friends";
@@ -99,6 +102,7 @@ const BAR_Y = 233; // centre line of the category icons
 const COL_X = 377; // centre x of the selected category / item column
 const CAT_GAP = 137;
 const CAT_ICON = 76;
+const SEARCH_LONGEST = 40;
 const ROW = 53; // vertical step between unselected items
 const SEL_TOP = 335; // top of the selected item: a selected glyph's centre at 377, 144 below the bar's
 const BELOW = 139; // from the selected row's top to the next one's (centre to centre ~117)
@@ -464,10 +468,9 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   useEffect(() => void (statusVer && refreshFriends()), [statusVer]);
   // (and as a notification is answered, or the column is come to)
   useEffect(() => void (cat.id === "friends" && refreshFriends()), [inboxVer, cat.id]);
-  const rootSel = Math.max(
-    0,
-    cat.items.findIndex((it) => it.id === (carry ? `${carry.to}:${carry.item.game!.appid}` : selIds[cat.id])),
-  );
+  const picked = cat.items.findIndex((it) => it.id === (carry ? `${carry.to}:${carry.item.game!.appid}` : selIds[cat.id]));
+  // (nothing picked yet: the first, or in the Game column the one under Search for Game)
+  const rootSel = picked >= 0 ? picked : cat.items[0]?.search && cat.items.length > 1 ? 1 : 0;
   const level = stack[stack.length - 1];
   const items = level ? level.items : cat.items;
   // A folder of screenshots shows them as the PS3's grid of pictures, three to a row.
@@ -475,7 +478,40 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const sel = level ? level.sel : rootSel;
   const current: Item | undefined = items[sel];
   // △ on a folder in the Game column (All Games and those listed after it) chooses which folders it lists.
-  const columnMenu = cat.id === "game" && !level && !!current?.children;
+  const columnMenu = cat.id === "game" && !level && !!current?.children && !current.search;
+  // Search for Game: its text box's words, typed on Steam's keyboard (put away with ○, to go through what's found).
+  const searching = !!level?.folder.search;
+  const [words, setWords] = useState(() => ({ text: searchQuery(), at: [...searchQuery()].length }));
+  const wordsNow = useRef(words); // (keys can come quicker than it's drawn)
+  const [typing, setTyping] = useState(false);
+  const hideKeys = useRef<(() => void) | null>(null);
+  const stopTyping = () => {
+    hideKeys.current?.();
+    hideKeys.current = null;
+    setTyping(false);
+  };
+  const typed = (key: string) => {
+    wordsNow.current = typeInto(wordsNow.current, key, SEARCH_LONGEST);
+    setWords(wordsNow.current);
+    if (wordsNow.current.text === searchQuery()) return; // (only the cursor moved)
+    setSearchQuery(wordsNow.current.text);
+    setStack((st) => st.map((l) => (l.folder.search ? { ...l, items: l.folder.children!(), sel: 0 } : l)));
+  };
+  const startTyping = () => {
+    if (hideKeys.current) return;
+    hideKeys.current = openKeyboard({
+      typed,
+      enter: stopTyping,
+      enterLabel: "Done",
+      closed: () => {
+        hideKeys.current = null;
+        setTyping(false);
+      },
+    });
+    setTyping(true); // (without Steam's keyboard, a plugged-in one still types)
+  };
+  useEffect(() => () => hideKeys.current?.(), []);
+  useEffect(() => void (!searching && stopTyping()), [searching]);
   // A folder that does something while it's open (Register New Device: searches for devices) starts as it opens, and
   // stops as it's left (backed out of, or another opened inside it).
   const openFolder = level?.folder;
@@ -633,10 +669,20 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     } else if (it.children) {
       playSound("open");
       setMotion("open");
+      if (it.search) {
+        newSearch();
+        wordsNow.current = { text: "", at: 0 };
+        setWords(wordsNow.current);
+      }
       setStack([...stack, openLevel(memory, cat.id, stack, it, true)]);
+      if (it.search) startTyping();
     } else if (it.game) {
       const g = it.game;
-      if (s.gameConfirm === "launch" && gameNeeds(g) && !isRunning(g)) {
+      if (searching) {
+        // (one found: its options, to play or install it)
+        playSound("open");
+        setPanel({ game: g, sel: gameSel });
+      } else if (s.gameConfirm === "launch" && gameNeeds(g) && !isRunning(g)) {
         playSound("open");
         getReady(g);
       } else if ((s.gameConfirm === "launch" && g.installed) || (inGame && isRunning(g))) {
@@ -991,6 +1037,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         playSound("options");
         return current.dismiss();
       }
+      if (searching && !(e?.detail?.is_repeat || panel || switching || info || confirm || viewing || screen || card || carry)) return startTyping();
       if (playing || e?.detail?.is_repeat || (cat.id !== "game" && cat.id !== "photo" && cat.id !== "video") || level || carry || panel || switching || info || confirm || viewing || screen || card) return;
       playSound("options");
       if (cat.id === "photo") return nextShotView();
@@ -1128,6 +1175,10 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         return wanted(); // (its screen stays, to see it go)
       }
       if (switching || closeOverlay()) return;
+      if (searching && !panel && !confirm && !card) {
+        if (typing) return stopTyping();
+        if (!current) return startTyping();
+      }
       if (card) {
         if (card.pick === undefined) return;
         updateSettings({ profileColour: PROFILE_COLOURS[card.pick] });
@@ -1186,6 +1237,12 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         return consume(e);
       }
       if (switching || closeOverlay()) return consume(e);
+      // (○ with the keyboard up: it's put away, what's found staying)
+      if (typing) {
+        consume(e);
+        stopTyping();
+        return playSound("back");
+      }
       if (card) {
         consume(e);
         setCard(card.pick === undefined ? null : {}); // (the colours closed without choosing: the saved one back)
@@ -1457,7 +1514,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       onOptionsActionDescription={card ? undefined : (current?.options?.label ?? (current?.game || current?.picture || columnMenu || shotMenu || cat.id === "video" ? "Options" : undefined))}
       onMenuButton={toMenu("options") ?? idle ?? h.options}
       onSecondaryButton={toMenu("secondary") ?? (launching ? consume : h.secondary)}
-      onSecondaryActionDescription={current?.dismiss && !panel ? "Dismiss" : level || panel ? undefined : cat.id === "game" ? "Group Content" : cat.id === "photo" ? "Change View" : cat.id === "video" ? "Group Content" : undefined}
+      onSecondaryActionDescription={current?.dismiss && !panel ? "Dismiss" : searching && !panel ? "Type" : level || panel ? undefined : cat.id === "game" ? "Group Content" : cat.id === "photo" ? "Change View" : cat.id === "video" ? "Group Content" : undefined}
       style={{ position: "absolute", inset: 0, overflow: "hidden", background: inGame ? undefined : "#000" }}
     >
       <div
@@ -1547,8 +1604,11 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
                 {grid ? (
                   <PictureGrid key={`f:${level!.folder.id}`} items={items} sel={sel} motion={motion} />
                 ) : (
+                  // (searched: the rows gone by don't show over the text box)
+                  <div style={{ position: "absolute", inset: 0, clipPath: searching ? `inset(${FIELD.top + FIELD.height + 8}px 0 0 0)` : undefined }}>
                   <Column
                     key={level ? `f:${level.folder.id}` : `c:${cat.id}`}
+                    empty={searching ? (words.text.trim() ? "No games found" : "") : undefined}
                     items={items}
                     sel={sel}
                     inFolder={inFolder}
@@ -1557,7 +1617,9 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
                     motion={motion}
                     held={carry && !carry.landing ? items[sel]?.id : undefined}
                   />
+                  </div>
                 )}
+                {searching && <SearchField text={words.text} at={words.at} typing={typing} faded={!!panel} empty={!items.length} typed={typed} />}
               </div>
               {carry && <HeldGame carry={carry} column={cat.label} />}
               {panel && swatch && <ColourPanel entries={panelItems} sel={panel.sel} swatch={swatch} />}
@@ -2096,7 +2158,9 @@ function Column({
   zoom = false,
   motion,
   held,
+  empty = "There are no items",
 }: {
+  empty?: string;
   items: Item[];
   sel: number;
   inFolder: boolean;
@@ -2127,7 +2191,7 @@ function Column({
         className="xmb-text"
         style={{ position: "absolute", left: x, top: SEL_TOP, transform: "translateX(-50%)", fontSize: 22, opacity: 0.8, whiteSpace: "nowrap" }}
       >
-        There are no items
+        {empty}
       </div>
     );
   }

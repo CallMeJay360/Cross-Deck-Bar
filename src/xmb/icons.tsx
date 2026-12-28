@@ -7,6 +7,7 @@ import mailPng from "../icons/mail.png";
 import musicPng from "../icons/music.png";
 import networkPng from "../icons/network.png";
 import photoPng from "../icons/photo.png";
+import searchPng from "../icons/search.png";
 import settingsPng from "../icons/settings.png";
 import steamPng from "../icons/steam.png";
 import usersPng from "../icons/users.png";
@@ -30,6 +31,7 @@ const CATEGORY_PNG: Partial<Record<IconName, string>> = {
   addUser: addUserPng,
   settings: settingsPng,
   photo: photoPng,
+  search: searchPng,
   music: musicPng,
   video: videoPng,
   game: gamePng,
@@ -63,6 +65,7 @@ export type IconName =
   | "music"
   | "video"
   | "game"
+  | "search"
   | "network"
   | "friends"
   | "message"
@@ -266,6 +269,12 @@ const GLYPHS: Record<Exclude<IconName, "setting">, JSX.Element> = {
     <g {...S}>
       <path d="M32 10v44M10 32h44M25 17l7-7 7 7M25 47l7 7 7-7M17 25l-7 7 7 7M47 25l7 7-7 7" />
     </g>
+  ),
+  search: (
+    <>
+      <circle cx="26" cy="26" r="16" {...S} />
+      <path d="M38 38l16 16" {...S} strokeWidth={7} />
+    </>
   ),
   folder: (
     <g {...S}>

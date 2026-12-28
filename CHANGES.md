@@ -4,6 +4,12 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## Additions
 
+### Search for Game
+- **Search for Game**, with a magnifying glass, at the top of the **Game** column. The column still opens on the item under it.
+- ✕ opens it with a text box and Steam's keyboard. Games from the whole library are listed as you type: each word typed has to start a word of the name ("creed" finds Assassin's Creed).
+- ○ puts the keyboard away so you can go through what was found; **□** brings it back (✕ too, while nothing's listed).
+- ✕ on a game found opens its options (Play or Install, and the rest).
+
 ### Multiple accounts
 - The **Users** column lists the Steam accounts saved on the device, each with its profile picture and name; yours is first and says "Signed in".
 - ✕ on another account asks "Are you sure you want to switch?"; **Yes** restarts Steam on that account (Steam asks for a sign-in or PIN if it needs one).

@@ -19,16 +19,16 @@ const TOP_RIGHT = 1; // Steam's notification positions
 
 // Where the PS3 had it (measured from a video of it): level with the status bar, in Big Picture's CSS px (924 wide).
 export const BANNER = { height: 58, min: 190, max: 281, top: 40, right: 43 };
-// The pop-up's window is taller than the banner, which is drawn in its middle: that much less from the top.
-const WINDOW_HEIGHT = 81;
-const INSET = { x: BANNER.right, y: BANNER.top - Math.floor((WINDOW_HEIGHT - BANNER.height) / 2) };
-// Steam puts its own gap above a pop-up at the top, besides ours: taken away (by Steam's names for them).
-const NO_GAP = ".k6iWTEEifb0-.wik-rfEIZmI- { top: 0 !important; }";
+const INSET = { x: BANNER.right, y: BANNER.top };
+// Steam puts its own gap above a pop-up at the top, besides ours: taken away. And its window made tall enough for a
+// banner grown to fit a long message. (Both by Steam's names for them.)
+const WINDOW = ".k6iWTEEifb0-.wik-rfEIZmI- { top: 0 !important; height: 110px !important; }";
 const STYLE_ID = "deckyxmb-popups";
 
 // Steam slides its pop-ups in from the side: the banner fades in instead (the slide's keyframes, by Steam's name for
 // them, redone while a banner's up). It fades out by Steam's own.
-const FADE_IN = "@keyframes jNIm4N4EoI0- { from { opacity: 0 } to { opacity: 1 } }";
+// (and the banner at the window's top, not its middle, so that it grows downwards)
+const FADE_IN = "@keyframes jNIm4N4EoI0- { from { opacity: 0 } to { opacity: 1 } } [role=alert] { align-items: flex-start !important; }";
 
 /** Banners on screen: the XMB's clock makes way for them. */
 let showing = 0;
@@ -58,13 +58,13 @@ export function Banner({ text, friend, trophy }: { text?: string; friend?: boole
     width: "max-content",
     minWidth: BANNER.min,
     maxWidth: BANNER.max,
-    height: BANNER.height,
+    minHeight: BANNER.height, // (taller for text that needs it)
     marginLeft: "auto",
     boxSizing: "border-box",
     display: "flex",
     alignItems: "center",
     gap: 14,
-    padding: "0 14px",
+    padding: "7px 14px",
     background: "rgba(60, 64, 68, 0.93)", // (all but solid, as the PS3's)
     textShadow: "1px 1px 2px rgba(0, 0, 0, 0.8)",
     borderRadius: 4,
@@ -84,7 +84,7 @@ export function Banner({ text, friend, trophy }: { text?: string; friend?: boole
           onError={(e) => (e.currentTarget.style.display = "none")}
         />
       )}
-      <div style={{ overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", whiteSpace: "pre-line" }}>
+      <div style={{ overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 7, WebkitBoxOrient: "vertical", whiteSpace: "pre-line" }}>
         {trophy ? (
           <>
             {"You have earned a trophy.\n"}
@@ -106,7 +106,13 @@ const TIME = /^\d{1,2}[:.]\d{2}(\s?[AP]\.?M\.?)?$/i;
 /** What the banner says, from the pieces of Steam's pop-up (a name, what it did...), as the PS3 put it. */
 export function wordsFor(type: number, pieces: string[]): string {
   const parts = pieces.map((p) => p.trim()).filter((p) => p && !TIME.test(p));
-  if (MESSAGES.has(type) && parts.length > 1) return `A message has been received.\nSender: ${parts[0]}\nSubject: ${parts.slice(1).join(" ")}`;
+  if (MESSAGES.has(type) && parts.length > 1) {
+    let subject = parts.slice(1).join(" ");
+    // ("Alex invited you to play Portal 2": the sender's named above, so the game is what's to be seen)
+    const game = /\binvited you to play (.+?)\.?$/i.exec(subject)?.[1];
+    if (game) subject = `Game invite - ${game}`;
+    return `A message has been received.\nSender: ${parts[0]}\nSubject: ${subject}`;
+  }
   const line = parts.reduce((all, p) => {
     if (!all) return p;
     p = p.replace(/^Friend (?=is )/, ""); // ("Alex", "Friend is now online": "Alex is now online")
@@ -178,7 +184,7 @@ function gap(win: any, take: boolean) {
   if (!doc || had) return;
   const style = doc.createElement("style");
   style.id = STYLE_ID;
-  style.textContent = NO_GAP;
+  style.textContent = WINDOW;
   doc.head.appendChild(style);
 }
 

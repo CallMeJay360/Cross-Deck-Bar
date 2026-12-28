@@ -6,7 +6,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ### PS3-style notifications
 - Steam's pop-ups appear as the PS3's banner at the top right, fading in and out where the status bar is, on the home screen and in games.
-- Friend notifications have the two-faces icon. A message reads "A message has been received.", then the sender, then the start of the message.
+- Friend notifications have the two-faces icon. A message reads "A message has been received.", then the sender, then the message; the banner grows downwards for a long one. A game invite names the game.
 - An earned achievement is a trophy: its picture, "You have earned a trophy.", and a bronze, silver or gold cup beside its name, by how rare it is (as on the trophy page).
 - Other notifications are text only. Your Steam notification settings still apply.
 - Silent, except trophies, which chime. **Notification Sound** turns Steam's sounds back on.

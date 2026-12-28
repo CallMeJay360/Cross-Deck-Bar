@@ -27,6 +27,7 @@ const SAMPLES: [string, boolean, ("gold" | "silver" | "bronze")?][] = [
   ["Alex is now online.", true],
   ["Alex is now playing Portal 2.", true],
   ["A message has been received.\nSender: Alex\nSubject: want to play?", true],
+  ["A message has been received.\nSender: Alex\nSubject: Are you free tonight? We are jumping into a few matches around 8 and could really use you on the team.", true],
   ["First Steps", false, "bronze"],
   ["Halfway There", false, "silver"],
   ["Untouchable", false, "gold"],

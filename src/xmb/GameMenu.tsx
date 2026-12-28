@@ -39,7 +39,7 @@ function Battery({ level, charging }: { level: number; charging: boolean }) {
 }
 
 /** What the XMB hands its controller to while the menu's over it. */
-export type MenuInput = Record<"dir" | "ok" | "back", (e: any) => void> & { options?: (e: any) => void; down?: (e: any) => void };
+export type MenuInput = Record<"dir" | "ok" | "back", (e: any) => void> & { options?: (e: any) => void; down?: (e: any) => void; secondary?: (e: any) => void };
 
 /**
  * `appid`: over that game; without it, over the home screen's XMB, which keeps the controller and passes what's pressed on

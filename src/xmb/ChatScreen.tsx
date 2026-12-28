@@ -2,23 +2,27 @@
 // glass, Reply under it. In the pane, the friend over a line and everything said under it, stacked as Steam's chat has it,
 // the latest at the foot. The words are typed on Steam's own keyboard, where Enter sends.
 // Up from Reply lights the pane, and ✕ goes into it: a message at a time, ✕ on a video playing it and on a picture showing
-// it full screen (△ saves or copies it) and on an invite that's still good, offering to join.
-// Come to by Share to Chat, the screenshot or video is shown under the messages and Reply is Send: ○ leaves without sending.
+// it full screen, △ on any message copying it (a picture saves too), and ✕ on an invite that's still good, offering to join.
+// Come to by Share to Chat, the screenshot or video is shown under the messages and Reply is Send: ○ leaves without sending. Up from Send selects what's waiting: □ takes it off.
 import { GamepadButton } from "@decky/ui";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Attachment, ChatLine, conversation, leftChat, liveInvite, loadHistory, loadOlder, markRead, sendChat } from "../chat";
+import { Attachment, ChatLine, conversation, leftChat, liveInvite, loadHistory, loadOlder, markRead, sendChat, uploadToChat } from "../chat";
+import { Clip, copyMedia, copyText, readClipboard } from "../clipboard";
+import { saveChatImage } from "../chatImages";
 import { formatDate, formatTime } from "../datetime";
 import { openKeyboard, typeInto } from "../keyboard";
 import type { Shot } from "../screenshots";
-import { copyToClipboard, saveImage } from "../shotActions";
+import { copyToClipboard } from "../shotActions";
 import { playSound } from "../sound";
-import { consume, FallbackImg, onScreen } from "./common";
+import { consume, FallbackImg, Glyph, onScreen } from "./common";
 import type { MenuInput } from "./GameMenu";
 import { Page, WAIT_RULE_TOP } from "./pages";
 
 const BOX = { left: 250, width: 780, top: 164, height: 434 };
 const TYPING = { top: 158, height: 266 }; // while the keyboard's up, clear of it
 const REPLY = { left: 575, top: 608, width: 130, height: 36 };
+const PASTE = { left: 720, top: 608, width: 170, height: 36 };
+const PASTED = { text: "Text", picture: "Image", video: "Video" };
 const LOOK_MS = 500;
 const LONGEST = 2000;
 const TOGETHER_S = 300; // one's messages this close together go under one name
@@ -33,6 +37,31 @@ const CSS = `
 function when(unix: number): string {
   const d = new Date(unix * 1000);
   return d.toDateString() === new Date().toDateString() ? formatTime(d) : `${formatDate(d, false)} ${formatTime(d)}`;
+}
+
+/** A message as words, to copy: an emoticon as it's typed. */
+function wordsOf(line: ChatLine): string {
+  return line.parts
+    .map((p) => ("text" in p ? p.text : "img" in p && p.kind === "emoticon" ? `:${decodeURIComponent(p.img.split("/").pop()!)}:` : ""))
+    .join("")
+    .trim();
+}
+
+/** What was copied, as a file to send: a picture or video fetched from where it is, then put up as Steam's Upload does. */
+function pasted(account: number, clip: Exclude<Clip, { kind: "text" }>): Attachment {
+  return {
+    kind: clip.kind,
+    preview: clip.kind === "picture" ? clip.url : undefined,
+    name: clip.kind === "picture" ? "Pasted image" : "Pasted video",
+    send: async (_anchor, _win, progress) => {
+      const reply = await fetch(clip.url);
+      if (!reply.ok) throw new Error("It couldn't be read");
+      const blob = await reply.blob();
+      const ext = blob.type.split("/")[1]?.replace("jpeg", "jpg") || (clip.kind === "video" ? "mp4" : "jpg");
+      const file = new File([blob], `pasted.${ext}`, { type: blob.type });
+      await uploadToChat(account, (u) => u.SetImageFileToUpload(file, clip.appid ? { info: { unAssociatedAppID: clip.appid } } : undefined), progress);
+    },
+  };
 }
 
 /** A picture from a chat, as Steam's own save and copy take one (as one of your uploaded screenshots). */
@@ -104,7 +133,8 @@ export function ChatScreen({ account, attached, input, close }: { account: numbe
   useEffect(() => markRead(account), [account, last]);
 
   // Where the controller is: on Reply, on the pane, or in it on one message.
-  const [focus, setFocus] = useState<"reply" | "box" | "log">("reply");
+  const [focus, setFocus] = useState<"reply" | "paste" | "file" | "box" | "log">("reply");
+  const [clip, setClip] = useState<Clip | null>(null); // what Paste would paste
   const [picked, setPicked] = useState<string>();
   const rows = useRef(new Map<string, HTMLDivElement>());
   const [viewing, setViewing] = useState<{ src: string; video?: true } | null>(null); // a picture or video, full screen
@@ -117,6 +147,12 @@ export function ChatScreen({ account, attached, input, close }: { account: numbe
     return () => clearTimeout(t);
   }, [said]);
   const win = () => root.current!.ownerDocument.defaultView!;
+  const lookAtClipboard = () => void readClipboard(win()).then(setClip);
+  useEffect(() => {
+    lookAtClipboard();
+    const t = setInterval(() => onScreen(root.current) && lookAtClipboard(), 1500);
+    return () => clearInterval(t);
+  }, []);
 
   const pictureIn = (line?: ChatLine) => line?.parts.map((p) => ("img" in p && p.kind === "picture" ? p.full ?? p.img : "")).find(Boolean);
   const openLine = (line: ChatLine) => {
@@ -130,7 +166,7 @@ export function ChatScreen({ account, attached, input, close }: { account: numbe
       playSound("open");
       return setViewing({ src: picture });
     }
-    if (line.mine || !line.parts.some((p) => "text" in p && p.invite)) return;
+    if (line.mine || !line.parts.some((p) => "text" in p && p.invite)) return lineMenu(line);
     const invite = liveInvite(account, line.at);
     if (!invite) {
       playSound("error");
@@ -143,20 +179,42 @@ export function ChatScreen({ account, attached, input, close }: { account: numbe
     };
     setMenu({ choices: [{ label: "Join Game", run: join }, { label: "Decline", run: invite.decline }], sel: 0 });
   };
-  const pictureMenu = (url: string) => {
-    const failed = (e: unknown) => {
-      console.warn("[DeckyXMB] chat picture", e);
-      playSound("error");
-      setSaid("That didn't work.");
-    };
+  const copied = () => {
+    setSaid("Copied.");
+    lookAtClipboard();
+  };
+  const copyFailed = (e: unknown) => {
+    console.warn("[DeckyXMB] chat copy or save", e);
+    playSound("error");
+    setSaid("That didn't work.");
+  };
+  const open = (choices: Choice[]) => {
+    if (!choices.length) return;
     playSound("options");
-    setMenu({
-      choices: [
-        { label: "Save Image", run: () => void saveImage(asShot(url), win()).then((saved) => saved && setSaid("Image saved."), failed) },
-        { label: "Copy to Clipboard", run: () => void copyToClipboard(asShot(url)).then(() => setSaid("Copied."), failed) },
-      ],
-      sel: 0,
-    });
+    setMenu({ choices, sel: 0 });
+  };
+  const pictureMenu = (url: string) =>
+    open([
+      { label: "Save Image", run: () => void saveChatImage(url).then(() => setSaid("Saved to Steam Chat Images."), copyFailed) },
+      // (Steam's copy of the file is for Desktop Mode: Paste here goes by what's remembered, so it needn't work)
+      {
+        label: "Copy to Clipboard",
+        run: () =>
+          void copyToClipboard(asShot(url))
+            .catch(() => {})
+            .then(() => copyMedia({ kind: "picture", url, appid: 0 }, win()))
+            .then(copied, copyFailed),
+      },
+    ]);
+  const videoMenu = (url: string) => open([{ label: "Copy to Clipboard", run: () => void copyMedia({ kind: "video", url, appid: 0 }, win()).then(copied, copyFailed) }]);
+  const lineMenu = (line?: ChatLine) => {
+    if (!line) return;
+    const video = line.parts.map((p) => ("video" in p ? p.video : "")).find(Boolean);
+    if (video) return videoMenu(video);
+    const picture = pictureIn(line);
+    if (picture) return pictureMenu(picture);
+    const text = wordsOf(line);
+    if (text) open([{ label: "Copy Message", run: () => void copyText(text, win()).then(copied, copyFailed) }]);
   };
 
   // How far up from the latest it's scrolled: kept from the foot, so older ones arriving don't move what's being read.
@@ -262,6 +320,25 @@ export function ChatScreen({ account, attached, input, close }: { account: numbe
     setTyping(!!hide.current);
   };
 
+  // Text goes in the field with the keyboard up, for Send; a picture or video waits, shown, for Send.
+  const paste = () => {
+    if (!clip) return;
+    setFocus("reply");
+    if (clip.kind !== "text") {
+      playSound("open");
+      return setFile(pasted(account, clip));
+    }
+    const { text, at } = now.current;
+    const chars = [...text];
+    const added = [...clip.text.replace(/\s+/g, " ")].slice(0, LONGEST - chars.length);
+    put({ text: [...chars.slice(0, at), ...added, ...chars.slice(at)].join(""), at: at + added.length });
+    reply();
+  };
+  const canPaste = !!clip && !file && !typing;
+  useEffect(() => {
+    if (!file && focus === "file") setFocus("reply");
+  }, [file, focus]);
+
   // (a keyboard that's plugged in types into it too)
   useEffect(() => {
     const win = root.current?.ownerDocument.defaultView;
@@ -286,16 +363,24 @@ export function ChatScreen({ account, attached, input, close }: { account: numbe
         player.current.currentTime += b === GamepadButton.DIR_RIGHT ? 5 : -5;
         return;
       }
-      if (!by || (viewing && !menu)) return;
+      if (viewing && !menu) return;
+      if (menu && !by) return;
       if (menu) {
         const sel = Math.max(0, Math.min(menu.choices.length - 1, menu.sel + by));
         if (sel === menu.sel) return;
         setMenu({ ...menu, sel });
         return playSound("move");
       }
-      if (focus === "log") return step(by);
-      if (by < 0 && focus === "reply" && chat.lines.length) go("box");
-      else if (by > 0 && focus === "box") go("reply");
+      if (focus === "log") return void (by && step(by));
+      if (focus === "reply" && b === GamepadButton.DIR_RIGHT && canPaste) return go("paste");
+      if (focus === "paste" && b === GamepadButton.DIR_LEFT) return go("reply");
+      // (what's waiting to be sent sits between the pane's messages and Send)
+      if (by < 0 && (focus === "reply" || focus === "paste")) {
+        if (file) go("file");
+        else if (chat.lines.length) go("box");
+      } else if (by < 0 && focus === "file" && chat.lines.length) go("box");
+      else if (by > 0 && focus === "file") go("reply");
+      else if (by > 0 && focus === "box") go(file ? "file" : "reply");
     },
     ok: (e) => {
       consume(e);
@@ -309,7 +394,9 @@ export function ChatScreen({ account, attached, input, close }: { account: numbe
         if (v) v.paused ? void v.play() : v.pause();
         return;
       }
+      if (focus === "paste") return canPaste ? paste() : reply();
       if (focus === "reply") return reply();
+      if (focus === "file") return;
       if (focus === "box") {
         if (!chat.lines.length) return;
         setPicked(last);
@@ -318,14 +405,21 @@ export function ChatScreen({ account, attached, input, close }: { account: numbe
       const line = chat.lines.find((l) => l.key === picked);
       if (line) openLine(line);
     },
+    secondary: (e) => {
+      consume(e);
+      if (menu || viewing || focus !== "file" || sending !== null) return;
+      playSound("back");
+      setFile(undefined);
+      setFocus("reply");
+    },
     options: (e) => {
       consume(e);
       if (menu) {
         playSound("back");
         return setMenu(null);
       }
-      const picture = viewing ? (viewing.video ? undefined : viewing.src) : focus === "log" ? pictureIn(chat.lines.find((l) => l.key === picked)) : undefined;
-      if (picture) pictureMenu(picture);
+      if (viewing) return viewing.video ? videoMenu(viewing.src) : pictureMenu(viewing.src);
+      if (focus === "log") lineMenu(chat.lines.find((l) => l.key === picked));
     },
     back: (e) => {
       consume(e);
@@ -334,6 +428,7 @@ export function ChatScreen({ account, attached, input, close }: { account: numbe
       else if (viewing) setViewing(null);
       else if (hide.current) stopTyping();
       else if (focus === "log") setFocus("box");
+      else if (file && file !== attached && sending === null) setFile(undefined); // (a pasted one is just taken off)
       else close();
     },
   };
@@ -348,7 +443,7 @@ export function ChatScreen({ account, attached, input, close }: { account: numbe
       <style>{CSS}</style>
       <Page
         title={{ text: "Message", icon: "friends" }}
-        hints={typing ? [] : [["face-dn", focus === "reply" ? (file ? "Send" : "Reply") : focus === "box" ? "Read" : "Select", 480], ["face-rt", "Back", 770]]}
+        hints={typing ? [] : focus === "file" ? [["face-rt", "Back", 770]] : [["face-dn", focus === "reply" ? (file ? "Send" : "Reply") : focus === "paste" ? "Paste" : focus === "box" ? "Read" : "Select", 480], ["face-rt", "Back", 770]]}
         rules={typing ? [WAIT_RULE_TOP, 2000] : undefined}
       >
         <div
@@ -388,7 +483,7 @@ export function ChatScreen({ account, attached, input, close }: { account: numbe
             {at > 0 && arrow(false)}
           </div>
           {file && (
-            <div style={{ display: "flex", alignItems: "center", gap: 14, flexShrink: 0, marginTop: 6, padding: 8, border: "1px dashed rgba(255,255,255,.7)", borderRadius: 5 }}>
+            <div className={focus === "file" ? "xmb-chat-lit" : undefined} style={{ display: "flex", alignItems: "center", gap: 14, flexShrink: 0, marginTop: 6, padding: 8, border: "1px dashed rgba(255,255,255,.7)", borderRadius: 5 }}>
               <div style={{ position: "relative", width: 192, height: 120, background: "rgba(0,0,0,.45)", flexShrink: 0 }}>
                 {file.preview && <img src={file.preview} style={{ width: "100%", height: "100%", objectFit: "contain" }} />}
                 {file.kind === "video" && <div style={{ position: "absolute", left: 82, top: 46, borderTop: "14px solid transparent", borderBottom: "14px solid transparent", borderLeft: "24px solid rgba(255,255,255,.9)" }} />}
@@ -397,6 +492,12 @@ export function ChatScreen({ account, attached, input, close }: { account: numbe
                 <div style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{file.name}</div>
                 <div style={{ opacity: 0.75, fontSize: 15, marginTop: 4 }}>{sending === null ? "Not sent yet" : `Sending... ${Math.round(sending * 100)}%`}</div>
               </div>
+              {focus === "file" && sending === null && (
+                <div style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: "auto", marginRight: 10, fontSize: 18, flexShrink: 0 }}>
+                  <Glyph b="face-lf" size={24} />
+                  Delete
+                </div>
+              )}
             </div>
           )}
           {failed && !typing && <div style={{ fontSize: 15, color: "#ffd0c0" }}>The message couldn't be sent.</div>}
@@ -422,6 +523,15 @@ export function ChatScreen({ account, attached, input, close }: { account: numbe
             {file ? "Send" : "Reply"}
           </div>
         )}
+        {canPaste && (
+          <div
+            className={focus === "paste" ? "xmb-text xmb-chat-lit" : "xmb-text"}
+            onClick={paste}
+            style={{ position: "absolute", ...PASTE, boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 19, borderRadius: 4, background: "rgba(255,255,255,.22)", border: "1px solid rgba(255,255,255,.75)" }}
+          >
+            Paste: {PASTED[clip!.kind]}
+          </div>
+        )}
       </Page>
       {viewing && (
         <div className="xmb-wait" style={{ position: "absolute", top: 0, bottom: 0, left: "calc(-1 * var(--xmb-edge, 0px))", right: "calc(-1 * var(--xmb-edge, 0px))", background: "#000" }}>
@@ -432,7 +542,7 @@ export function ChatScreen({ account, attached, input, close }: { account: numbe
           )}
           {!menu && (
             <div className="xmb-text" style={{ position: "absolute", left: 24, bottom: 16, fontSize: 15, opacity: 0.85 }}>
-              {viewing.video ? "✕ Play / Pause" : "△ Options"}&nbsp;&nbsp;&nbsp;○ Back
+              {viewing.video ? "✕ Play / Pause   △ Options" : "△ Options"}&nbsp;&nbsp;&nbsp;○ Back
             </div>
           )}
         </div>

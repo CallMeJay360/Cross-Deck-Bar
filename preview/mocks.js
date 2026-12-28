@@ -181,7 +181,13 @@
         ),
       // Settings are kept in memory; other backend methods can be faked with window.__xmbBackend.
       call: async (m, ...args) =>
-        m === "get_settings"
+        m === "list_chat_images"
+          ? Object.keys((window.__saved ||= {})).map((name) => ({ name, saved: window.__saved[name].at }))
+          : m === "get_chat_image"
+          ? window.__saved?.[args[0]]?.url
+          : m === "save_chat_image"
+          ? (((window.__saved ||= {})[args[0]] = { at: Math.floor(Date.now() / 1000), url: "data:image/jpeg;base64," + args[1] }), true)
+          : m === "get_settings"
           ? (store.s ?? JSON.parse(sessionStorage.getItem("xmbSettings") ?? "null")) // (kept over a reload: the trophy page is one)
           : m === "set_startup_sound"
             ? {}
@@ -477,7 +483,15 @@
   });
   const pending = [invite(1)];
   ui.m_setIncomingInviteAccountIDs = incoming;
-  ui.GetPlayer = (id) => people[id];
+  // (Add Friend: any code is a stranger, but those ending in 0, which are nobody's)
+  ui.self.accountid = 123456789;
+  ui.GetPlayer = (id) => people[id] ?? (id % 10 ? stranger() : { persona: {} });
+  ui.SendFriendInvite = async () => ({ eResult: 1 });
+  function stranger() {
+    const s = friend("SamplePlayer", 210, "online");
+    s.persona.m_strPlayerName = "SamplePlayer";
+    return s;
+  }
   ui.SendFriendInviteBySteamID = () => (incoming.clear(), toast("Friend request accepted"));
   ui.RemoveFriendBySteamID = () => incoming.clear();
   window.g_FriendsUIApp = {

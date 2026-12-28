@@ -226,6 +226,20 @@ def _read_b64(path: str):
         return None
 
 
+# Pictures saved from a chat go in a folder of their own in Pictures, made with the first one; the XMB lists it.
+CHAT_IMAGE_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp"}
+
+
+def _chat_images_dir() -> str:
+    return os.path.join(decky.DECKY_USER_HOME, "Pictures", "Steam Chat Images")
+
+
+def _chat_image_path(name: str):
+    """Where a chat picture of this name is kept; None if it isn't a picture's name."""
+    name = os.path.basename(str(name))
+    return os.path.join(_chat_images_dir(), name) if os.path.splitext(name)[1].lower() in CHAT_IMAGE_TYPES else None
+
+
 # The startup splash's own sound, if one is chosen: copied here, so it stays even if the chosen file is moved.
 STARTUP_SOUND_TYPES = {".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", ".flac": "audio/flac"}
 STARTUP_SOUND_MAX = 5 * 1024 * 1024
@@ -474,6 +488,33 @@ def _trim_video(path: str, start: float, end: float, folders: list):
 
 
 class Plugin:
+    async def save_chat_image(self, name: str, data: str) -> bool:
+        path = _chat_image_path(name)
+        if not path:
+            return False
+        try:
+            os.makedirs(_chat_images_dir(), exist_ok=True)
+            with open(path, "wb") as f:
+                f.write(base64.b64decode(data))
+            return True
+        except Exception as e:
+            decky.logger.error(f"failed to save a chat picture: {e}")
+            return False
+
+    async def list_chat_images(self):
+        try:
+            with os.scandir(_chat_images_dir()) as found:
+                return [{"name": e.name, "saved": int(e.stat().st_mtime)} for e in found if e.is_file() and _chat_image_path(e.name)]
+        except FileNotFoundError:
+            return []
+
+    async def get_chat_image(self, name: str):
+        path = _chat_image_path(name)
+        try:
+            return _data_uri(path, CHAT_IMAGE_TYPES[os.path.splitext(path)[1].lower()]) if path else None
+        except OSError:
+            return None
+
     async def get_settings(self):
         try:
             with open(_settings_path(), "r", encoding="utf-8") as f:

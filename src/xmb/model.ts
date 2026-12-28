@@ -1,5 +1,6 @@
 // The XMB's columns and items. Built fresh from Steam's stores each time the
 // home is shown, so new installs / collections appear without a restart.
+import { showAddFriend } from "../addFriend";
 import { addVideoFolder, allVideos, openClip, removeVideoFolder, Video } from "../videos";
 import { DATE_FORMATS, formatDateTime, TIME_FORMATS } from "../datetime";
 import { ChatEntry, clearInbox, dismissNotice, InboxEntry, loadChats, loadInbox, openChat } from "../inbox";
@@ -66,6 +67,7 @@ import {
   wifiAvailable,
   wifiEnabled,
 } from "../network";
+import { chatImages } from "../chatImages";
 import { allScreenshots, Shot } from "../screenshots";
 import { addAccount, loadAccounts, switchAccount } from "../accounts";
 import { MovedTo, getSettings, Settings, ThemeKey, updateSettings } from "../settings";
@@ -306,6 +308,7 @@ function friendsChatItem(): Item {
         },
       },
       { id: "steam", label: "Steam Friends", icon: "steam", run: sys.openFriends },
+      { id: "add", label: "Add Friend", icon: "addUser", run: showAddFriend },
     ],
   };
 }
@@ -936,6 +939,8 @@ function screenshotFolders(): Item[] {
     if (list) list.push(s);
     else byGame.set(s.appid, [s]);
   }
+  const saved = chatImagesFolder();
+  if (!byGame.size && saved.length) return saved;
   if (!byGame.size)
     return [
       {
@@ -945,7 +950,7 @@ function screenshotFolders(): Item[] {
         description: NO_SHOTS[getSettings().shotView],
       },
     ];
-  return [...byGame].map(([appid, list]) => {
+  const games: Item[] = [...byGame].map(([appid, list]) => {
     const g = gameByAppid(appid);
     return {
       id: `shots:${appid}`,
@@ -969,6 +974,22 @@ function screenshotFolders(): Item[] {
           })),
     };
   });
+  return [...games, ...saved];
+}
+
+/** The folder of pictures saved from chats, once there's one. */
+function chatImagesFolder(): Item[] {
+  const list = chatImages();
+  if (!list.length) return [];
+  return [
+    {
+      id: "shots:chat",
+      label: "Steam Chat Images",
+      sub: count(list.length, "image"),
+      art: [list[0].url],
+      children: () => chatImages().map((i) => ({ id: `chatimg:${i.name}`, label: formatDateTime(i.saved), art: [i.url], picture: i.url })),
+    },
+  ];
 }
 const STEAM_APPID = 7; // screenshots of Steam itself (Big Picture)
 

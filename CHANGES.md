@@ -15,6 +15,9 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 - A chat opens as the PS3's Message page: the friend at the top, messages stacked under their names, and **Reply**, which opens Steam's keyboard. Opening a chat marks it as read.
 - Emoticons, stickers, pictures and videos are shown; ✕ on a video plays it (✕ pauses, ◀ ▶ skip five seconds).
 - **Share to Chat** on a screenshot or video, with a friend picked, opens their chat with it ready: **Send** sends it (with its progress), ○ leaves without sending. Group chats go Steam's own way.
+- **Add Friend** in Friends & Chat: shows your friend code, takes theirs on Steam's keyboard, shows who it is, and sends the request only on Yes.
+- In a chat, △ on a message copies it (text, picture or video). **Paste** appears beside Reply: text goes into the field, a picture or video waits for Send (up from Send selects it, □ deletes it).
+- **Save Image** on a chat picture saves straight to Pictures/Steam Chat Images, listed in the Screenshots column. (A screenshot's Save Image asks for a folder; Steam's own save box never showed in Game Mode.)
 - Up from Reply lights the chat box; ✕ goes into it, a message at a time.
 - ✕ on a picture shows it full screen; △ has **Save Image** and **Copy to Clipboard**.
 - ✕ on a game invite, while the friend is still in that game: **Join Game** or **Decline**.

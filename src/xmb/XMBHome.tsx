@@ -1,7 +1,11 @@
 import { Focusable, GamepadButton } from "@decky/ui";
 import { ComponentProps, CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Friend, friendGameArt, loadFriends, loadMe, openProfile, Presence, useMyStatus } from "../friends";
+import { onShowAddFriend } from "../addFriend";
+import { copyMedia } from "../clipboard";
+import { refreshChatImages, useChatImages } from "../chatImages";
 import { Attachment, onShowChat } from "../chat";
+import { AddFriendScreen } from "./AddFriendScreen";
 import { inboxChanged, loadInbox, useInbox } from "../inbox";
 import { ChatScreen } from "./ChatScreen";
 import { PROFILE_COLOURS, refreshFriendProfile, refreshProfile, useFriendProfile, useProfile } from "../profile";
@@ -224,6 +228,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       last = key;
       if (always || !same) setCats(next);
       void refreshScreenshots(); // (if they've changed, the columns are rebuilt with them: below)
+      void refreshChatImages(); // (and pictures saved from chats)
       void refreshVideos(); // (and videos)
       void refreshSystemSettings(); // (so are the language, hostname and developer mode)
       void refreshBluetooth(); // (and the Bluetooth devices)
@@ -251,6 +256,8 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   // volumes follow the buttons), not the whole library with it.
   const rebuild = (id: string, make: () => Category) => setCats((cs) => cs.map((c) => (c.id === id ? make() : c)));
   useEffect(() => void (shotsVer && rebuild("photo", screenshotsCategory)), [shotsVer]);
+  const savedVer = useChatImages();
+  useEffect(() => void (savedVer && rebuild("photo", screenshotsCategory)), [savedVer]);
   const videosVer = useVideos();
   useEffect(() => void (videosVer && setCats(build(getSettings()))), [videosVer]);
   const systemVer = useSystemSettings();
@@ -333,6 +340,16 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         setViewing(false);
         attached.current = file;
         setChatting(account);
+        return true;
+      }),
+    [],
+  );
+  const [adding, setAdding] = useState(false); // Add Friend
+  useEffect(
+    () =>
+      onShowAddFriend(() => {
+        if (!onScreen(rootRef.current)) return false;
+        setAdding(true);
         return true;
       }),
     [],
@@ -739,10 +756,11 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
           ...(here && !shot.uploaded ? [share("steam", "Share on Steam", "Couldn't share it on Steam", () => shareOnSteam(shot))] : []),
           share("copy", "Copy to Clipboard", "Couldn't copy the screenshot", async () => {
             await copyToClipboard(shot);
+            await copyMedia({ kind: "picture", url: shot.url, appid: shot.appid }, win);
             showBanner("Copied to clipboard", "photo");
           }),
           share("save", "Save Image", "Couldn't save the image", async () => {
-            if (await saveImage(shot, win)) showBanner("Image saved", "photo");
+            if (await saveImage(shot)) showBanner("Image saved", "photo");
           }),
           ...(here ? [share("phone", "Send to Phone", "Couldn't send it to your phone", () => sendToPhone(shot))] : []),
           share("chat", "Share to Chat", "Couldn't send it to the chat", () => shareToChat(shot, win, rootRef.current!, failed("Couldn't send it to the chat"))),
@@ -1398,9 +1416,10 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const menuInput = useRef<MenuInput>();
   const updateInput = useRef<MenuInput>(); // (System Update likewise)
   const chatInput = useRef<MenuInput>(); // (and a friend's messages)
+  const addInput = useRef<MenuInput>(); // (and Add Friend)
   const cartInput = useRef<MenuInput>(); // (the shopping cart likewise, while it's open)
   const storeInput = useRef<MenuInput>(); // (and the Store, the cart over it)
-  const passTo = holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : chatting !== null ? chatInput : undefined;
+  const passTo = holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : chatting !== null ? chatInput : adding ? addInput : undefined;
   const toMenu = (k: keyof MenuInput) => (passTo ? (e: any) => (storeAway() ? consume : (passTo.current?.[k] ?? consume))(e) : undefined);
   const idle = launching || passTo ? consume : undefined;
 
@@ -1410,7 +1429,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const themeBusy = panel?.setting?.id === "th-theme" || !!installing || themeSwitching();
   const blurred = stack[0]?.folder.id === "achievements" || !!(card && current?.friend) || themeBusy || updating;
   // The clock's hands wind round again each time it comes back (from a page over it, a photo, a menu), as on the PS3.
-  const clockHidden = !!(panel || screen || card || asking || viewing || switching || cartOpen || storeOpen || (updating && !updateGoing) || chatting !== null);
+  const clockHidden = !!(panel || screen || card || asking || viewing || switching || cartOpen || storeOpen || (updating && !updateGoing) || chatting !== null || adding);
   // (and a notification's banner takes the status bar's place while it's up)
   const barHidden = clockHidden || bannerUp;
   const [clockShown, setClockShown] = useState(0);
@@ -1433,11 +1452,11 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         panel || !current?.game ? "Select" : s.gameConfirm === "launch" && current.game.installed ? (isRunning(current.game) ? "Resume" : "Play") : "Open"
       }
       onCancelButton={toMenu("back") ?? idle ?? h.back}
-      onCancelActionDescription={inFolder || confirm || panel || screen || card || chatting !== null ? "Back" : undefined}
+      onCancelActionDescription={inFolder || confirm || panel || screen || card || chatting !== null || adding ? "Back" : undefined}
       onOptionsButton={toMenu("options") ?? idle ?? h.options}
       onOptionsActionDescription={card ? undefined : (current?.options?.label ?? (current?.game || current?.picture || columnMenu || shotMenu || cat.id === "video" ? "Options" : undefined))}
       onMenuButton={toMenu("options") ?? idle ?? h.options}
-      onSecondaryButton={passTo || launching ? consume : h.secondary}
+      onSecondaryButton={toMenu("secondary") ?? (launching ? consume : h.secondary)}
       onSecondaryActionDescription={current?.dismiss && !panel ? "Dismiss" : level || panel ? undefined : cat.id === "game" ? "Group Content" : cat.id === "photo" ? "Change View" : cat.id === "video" ? "Group Content" : undefined}
       style={{ position: "absolute", inset: 0, overflow: "hidden", background: inGame ? undefined : "#000" }}
     >
@@ -1497,8 +1516,8 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
               style={{
                 position: "absolute",
                 inset: 0,
-                opacity: switching || screen || card || asking || updating || chatting !== null ? 0 : 1,
-                transition: switching || screen || card || asking || updating || chatting !== null ? "opacity 200ms ease-out" : "opacity 500ms ease-in",
+                opacity: switching || screen || card || asking || updating || chatting !== null || adding ? 0 : 1,
+                transition: switching || screen || card || asking || updating || chatting !== null || adding ? "opacity 200ms ease-out" : "opacity 500ms ease-in",
               }}
             >
               {/* (faint behind the column at full size, which runs over it, as on the PS3) */}
@@ -1558,6 +1577,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
             </div>
             {installing ? <InstallScreen p={installing} /> : sync ? <SyncScreen p={sync} /> : switching && <PleaseWait title="Theme" icon="theme" />}
             {updating && <UpdateScreen input={updateInput} close={() => setUpdating(false)} going={setUpdateGoing} />}
+            {adding && <AddFriendScreen input={addInput} close={() => setAdding(false)} />}
             {chatting !== null && (
               <ChatScreen
                 key={chatting}

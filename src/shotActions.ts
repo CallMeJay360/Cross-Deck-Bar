@@ -1,6 +1,7 @@
 // A screenshot's options (△): copy, save, send and delete, using Steam's own parts and dialogs as its Media page does.
 // Steam's parts aren't exported; each is found by what its code says (newer clients only: see webpack.ts).
 import { showContextMenu, showModal } from "@decky/ui";
+import { FileSelectionType, openFilePicker } from "@decky/api";
 import { createElement } from "react";
 import { canUpload, showChat, uploadToChat } from "./chat";
 import { forgetScreenshot, Shot } from "./screenshots";
@@ -58,22 +59,18 @@ export async function copyToClipboard(s: Shot) {
   if (!(await need<any>(copyShot)(asSteam(s)))) throw new Error("Steam couldn't copy it");
 }
 
-/** Asks where (Steam's file box) and saves it there. False if the box was closed without choosing. */
-export async function saveImage(s: Shot, win: any): Promise<boolean> {
+/** Asks which folder (Decky's picker: Steam's own save box never shows in Game Mode). False if closed without choosing. */
+export async function saveImage(s: Shot): Promise<boolean> {
   const from: string = s.cloud ? String(s.raw.filename ?? "") : await localPath(s);
   const file = from.split(/[\\/]/).pop() || "screenshot.jpg";
   const ext = file.includes(".") ? file.split(".").pop()! : "jpg";
   const name = s.cloud ? file.replace(/\.[^.]*$/, "") : `${s.raw.strGameID}_${s.raw.hHandle}`;
-  const system = win?.SteamClient?.System?.OpenFileDialog ? win.SteamClient.System : SteamClient.System;
-  const to = await system
-    .OpenFileDialog({
-      strTitle: "Save Image",
-      bSaveMode: true,
-      strInitialFile: `${name}.${ext}`,
-      rgFilters: [{ rFilePatterns: [`*.${ext}`], strFileTypeName: `*.${ext}`, bUseAsDefault: true }],
-    })
-    .catch(() => undefined);
-  if (!to) return false;
+  const folder = await openFilePicker(FileSelectionType.FOLDER, "/home/deck", false, true).then(
+    (picked) => (picked.realpath || picked.path).replace(/\/+$/, ""),
+    () => undefined,
+  );
+  if (!folder) return false;
+  const to = `${folder}/${name}.${ext}`;
   const ok = s.cloud ? await need<any>(downloadShot)(asSteam(s), to) : await SteamClient.System.CopyFile(from, to);
   if (ok === false) throw new Error("Steam couldn't write the file");
   return true;

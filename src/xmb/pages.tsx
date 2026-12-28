@@ -37,7 +37,7 @@ export function Page({ title, hints = [], open, rules = [WAIT_RULE_TOP, WAIT_RUL
           className="xmb-text"
           style={{ position: "absolute", left: 72, top: WAIT_RULE_TOP - 38, display: "flex", alignItems: "center", gap: 8, fontSize: 18 }}
         >
-          <Icon name={title.icon} size={30} badge={title.icon !== "update" && title.icon !== "friends"} plain={title.icon !== "friends"} />
+          <Icon name={title.icon} size={30} badge={!["update", "friends", "addUser"].includes(title.icon)} plain={!["friends", "addUser"].includes(title.icon)} />
           {title.text}
         </div>
       )}

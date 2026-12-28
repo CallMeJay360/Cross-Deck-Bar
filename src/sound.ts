@@ -1,11 +1,13 @@
 // The XMB's sound effects (the PS3's own, or an installed PS3 theme's where it has them): in the XMB, and
 // (patchSteamSounds) in place of Steam's own UI sounds in the rest of Big Picture too.
-import { getSettings } from "./settings";
+import { call } from "@decky/api";
+import { getSettings, updateSettings } from "./settings";
 import { activeTheme } from "./themes";
 import cancel from "./sounds/se_cancel.wav";
 import cursor from "./sounds/se_cursor.wav";
 import error from "./sounds/se_system_ng.wav";
 import trophy from "./sounds/se_trophy.wav";
+import startup from "./sounds/startup.mp3"; // (the PS3's own game start chime, Sony's)
 
 // The XMB's own sound effects, by the PS3 theme ids (se_...) a theme's replace them by. ("" plays nothing.)
 const XMB_SOUNDS: Record<string, string> = {
@@ -42,6 +44,34 @@ export function playSound(kind: keyof typeof SOUNDS) {
   if (!getSettings().sounds) return;
   const own = soundFor(SOUNDS[kind]);
   if (own) playThemed(own.key, own.url);
+}
+
+// The startup splash's sound: the PS3's chime, or a file of your own (System Settings > Startup Sound), which the
+// backend keeps a copy of. Fetched ahead (as a game starts), so it's there on time.
+let ownStartup: Promise<string> | undefined;
+
+export function loadStartupSound(): Promise<string> {
+  if (!getSettings().startupSound) return Promise.resolve(startup);
+  // (the type isn't needed: it's told by the file's contents when decoded)
+  ownStartup ??= call<[], string | null>("get_startup_sound")
+    .then((data) => (data ? `data:audio/mpeg;base64,${data}` : startup))
+    .catch(() => startup);
+  return ownStartup;
+}
+
+/** A file chosen for the startup sound ("" for the PS3's chime). Returns what's wrong with it, if anything. */
+export async function setStartupSound(path: string): Promise<string | undefined> {
+  if (path) {
+    const r = await call<[string], { error?: string }>("set_startup_sound", path).catch((e) => ({ error: String(e) }));
+    if (r?.error) return r.error;
+  }
+  ownStartup = undefined;
+  updateSettings({ startupSound: path.slice(path.lastIndexOf("/") + 1) });
+}
+
+export function playStartupChime() {
+  if (!getSettings().sounds) return;
+  void loadStartupSound().then((url) => playThemed(activeTheme()?.key ?? "", url));
 }
 
 // The sound effect each of Big Picture's own UI sounds becomes. (Notifications, volume and typing keep Steam's.)

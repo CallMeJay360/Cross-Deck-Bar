@@ -3,11 +3,13 @@
 // kept off the screen meanwhile: its game page isn't gone to, and (in Game Mode) its app running page, where it shows
 // the game, waits. Once the game is ready to be seen, the background goes black but for the wave's sparkles, which
 // drift on, spread towards you and fade, the music fading with them; then the game is shown.
+// (With a startup text set, it's the startup splash instead of the sparkles.)
 import { appRunning, closeInGame, otherGames } from "./ingame";
 import { Game, launchGame } from "./library";
 import { musicHold, musicRelease } from "./music";
 import { closeSteamNotices, dropSteamNotices, Notice, noticesFor, noticesRead, noticeWaiting } from "./notices";
-import { muteSteamSounds } from "./sound";
+import { getSettings } from "./settings";
+import { loadStartupSound, muteSteamSounds, playStartupChime } from "./sound";
 import { steamText } from "./steamText";
 import { inGamescope, mainHistory } from "./system";
 
@@ -19,6 +21,12 @@ export const LAUNCH_MENU_MS = 550; // (over this)
 export const LAUNCH_START_MS = LAUNCH_MENU_DELAY_MS + LAUNCH_MENU_MS; // the game started (the menu gone)
 export const LAUNCH_BLACK_MS = 900; // the background going black, once the game's ready
 export const LAUNCH_SPARKS_MS = 2200; // the sparkles left, then fading out (from when it starts going black); then the game
+// With the startup splash (System Settings > Startup Text), timed from a recording of a PS3 starting a game: plain black
+// instead of the sparkles, the text fading in, held a moment, then gone as it grows towards you.
+export const SPLASH_MS = 2600; // from the game being ready to it being shown
+const SPLASH_CHIME_MS = 480; // (the chime's file starting: its first strike, just after, comes with the text)
+/** The splash's text ("": none). */
+export const startupText = (): string => getSettings().startupText.trim();
 const RESET_MS = 400; // the XMB put back as it was, once the game's on show
 const RUNNING_HOLD_MS = 25000; // the game shown this long after it's running, if it's never seen to be ready
 const GIVE_UP_MS = 60000; // (and the XMB back, if it's never running, this long after Steam's done with starting it)
@@ -51,6 +59,8 @@ const ASKS = new Set([
   "ShowCDKey",
   "ShowGameArgs",
 ]);
+// (Some it then answers by itself, a launch option already settled say: it's only asking if it stays there this long.)
+const ASK_MS = 300;
 const NOTICES = "ShowInterstitials"; // it has something to tell you about the game first, if it's new (notices.ts)
 
 /** Whether a game is running (Steam's running apps). */
@@ -209,6 +219,7 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen): () => void {
   }
   musicHold();
   muteSteamSounds(true);
+  if (startupText()) void loadStartupSound();
   const handles: { unregister?: () => void }[] = [];
   const timers: ReturnType<typeof setTimeout>[] = [];
   let held: (() => void) | null = null; // the app running page, waiting
@@ -218,6 +229,11 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen): () => void {
   let noticeDue = false; // Steam's been asked for its notices: one in its queue, or its going to the game's page, is it showing one
   let giveUp: ReturnType<typeof setTimeout>;
   let starting = false; // Steam's at its steps before the game
+  let asking: { request: string; timer: ReturnType<typeof setTimeout> } | undefined; // a question Steam may be putting up
+  const notAsking = () => {
+    clearTimeout(asking?.timer);
+    asking = undefined;
+  };
   // Games left running beside it: theirs aren't its window, and with one Steam doesn't go to the new one by itself.
   const others = otherGames(g.appid).map((o) => o.appid);
   const up = () => others.length > 0 && isRunning(g) && Number(g.overview?.local_per_client_data?.display_status) === RUNNING;
@@ -234,10 +250,16 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen): () => void {
     steps.stop();
     screen.dark();
     musicRelease(LAUNCH_SPARKS_MS);
-    timers.push(setTimeout(() => finish(true), LAUNCH_SPARKS_MS));
+    const splash = !!startupText();
+    if (splash) timers.push(setTimeout(playStartupChime, SPLASH_CHIME_MS));
+    timers.push(setTimeout(() => finish(true), splash ? SPLASH_MS : LAUNCH_SPARKS_MS));
   };
   const unpatch = holdPages(history, (path, go) => {
     if (path.startsWith(APP_PAGE)) {
+      if (asking) {
+        finish(false); // (it's putting its question up there)
+        return false;
+      }
       if (noticeDue) void showNotices();
       return true;
     }
@@ -282,6 +304,7 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen): () => void {
     if (finished) return;
     finished = true;
     clearTimeout(giveUp);
+    notAsking();
     steps.stop();
     clearInterval(watch);
     timers.forEach(clearTimeout);
@@ -348,6 +371,7 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen): () => void {
     SteamClient.Apps.RegisterForGameActionTaskChange((id: number, game: string, _action: string, task: string, details: string) => {
       if (id !== action && String(game) !== String(g.gameid)) return;
       if (starting && !finished) waitForGame(SILENT_MS);
+      if (asking && task !== asking.request) notAsking(); // (gone on: it answered that itself)
       steps.step(id, task, details ?? "");
     }),
   );
@@ -363,7 +387,10 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen): () => void {
       if (id !== action && game && String(game) !== String(g.gameid)) return; // (another game's)
       noticeDue = request === NOTICES;
       if (noticeDue) action = id;
-      if (ASKS.has(request)) finish(false);
+      if (ASKS.has(request) && !finished) {
+        notAsking();
+        asking = { request, timer: setTimeout(() => finish(false), ASK_MS) };
+      }
     }),
   );
   on(() => SteamClient.Apps.RegisterForGameActionShowError(() => finish(false)));

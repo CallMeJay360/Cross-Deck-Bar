@@ -9,6 +9,14 @@ declare module "*.png" {
   export default url;
 }
 // And the font of the Store and the shopping cart (src/fonts).
+declare module "*.mp3" {
+  const url: string;
+  export default url;
+}
+declare module "*.ttf" {
+  const url: string;
+  export default url;
+}
 declare module "*.woff2" {
   const url: string;
   export default url;

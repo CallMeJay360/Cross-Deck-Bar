@@ -1,5 +1,5 @@
 import { Focusable, GamepadButton } from "@decky/ui";
-import { CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ComponentProps, CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Friend, friendGameArt, loadFriends, loadMe, openProfile, Presence, unreadMessages, useMyStatus } from "../friends";
 import { PROFILE_COLOURS, refreshFriendProfile, refreshProfile, useFriendProfile, useProfile } from "../profile";
 import {
@@ -34,7 +34,8 @@ import { openNativeGameMenu } from "../nativeMenu";
 import { getSettings, Settings, ThemeKey, updateSettings, useSettings } from "../settings";
 import { playSound } from "../sound";
 import { steamText } from "../steamText";
-import { isRunning, LAUNCH_ART_MS, LAUNCH_MENU_DELAY_MS, LAUNCH_MENU_MS, LAUNCH_START_MS, launchBehindXMB, LaunchNotice, LaunchStep, setLaunchAnimator, startGame } from "../launch";
+import { isRunning, LAUNCH_ART_MS, LAUNCH_MENU_DELAY_MS, LAUNCH_MENU_MS, LAUNCH_START_MS, launchBehindXMB, LaunchNotice, LaunchStep, setLaunchAnimator, SPLASH_MS, startGame } from "../launch";
+import splashFont from "../fonts/webslinger-bold.ttf";
 import {
   BASE_CSS,
   consume,
@@ -1555,6 +1556,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
             )}
           </Stage>
         )}
+        {dark && s.startupText.trim() && <StartupSplash text={s.startupText.trim()} box={box} />}
         {confirm && !asking && <Confirm text={confirm.item.confirm!} yes={confirm.yes} />}
         {info && <InfoDialog title={info.title} lines={info.lines} />}
         {playing && <VideoPlayer video={player} src={playing.url} label={playing.label} cut={playing.cut} />}
@@ -2770,6 +2772,34 @@ const ABORT_HOLD_MS = 1000; // ○ held this long gives up a launch
 const ABORT_HINT_MS = 2000; // that it has to be held is shown once ○'s pressed, and this long after it's let go
 
 /** A game starting: just the clock, where the status bar's is, its hands going round, and what Steam's doing if it takes a while; ○ held gives it up. */
+/** The PS3's startup splash: the screen goes plain black, the text fades in, holds, and goes as it grows towards you. */
+function StartupSplash({ text, box }: { text: string; box: ComponentProps<typeof Stage>["box"] }) {
+  const over = { position: "absolute", inset: 0 } as const;
+  return (
+    <div style={{ ...over, pointerEvents: "none" }}>
+      <div style={{ ...over, background: "#000", animation: `xmbSplashBlack ${SPLASH_MS}ms linear both` }} />
+      <div style={{ ...over, transformOrigin: "50% 50%", animation: `xmbSplash ${SPLASH_MS}ms linear both` }}>
+        <Stage box={box}>
+          <div
+            style={{
+              ...over,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontFamily: '"XMB Splash"',
+              fontSize: text.length > 18 ? 34 : 46, // (a long name still fits)
+              whiteSpace: "nowrap",
+              color: "#fff",
+            }}
+          >
+            {text}
+          </div>
+        </Stage>
+      </div>
+    </div>
+  );
+}
+
 function LaunchStatus({ now, step, aborting, gone }: { now: Date; step: LaunchStep | null; aborting: boolean; gone: boolean }) {
   const [hint, setHint] = useState(false);
   useEffect(() => {
@@ -3822,6 +3852,15 @@ const CSS = `${BASE_CSS}
 .xmb-busy { animation: xmbBusy 1s steps(8) infinite; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
 @keyframes xmbBusy { to { transform: rotate(360deg); } }
 @keyframes xmbBg { from { opacity: 0; } to { opacity: .9; } }
+/* The startup splash's text (a game starting). */
+@font-face { font-family: "XMB Splash"; src: url(${splashFont}) format("truetype"); }
+@keyframes xmbSplashBlack { 0% { opacity: 0; } 9.6%, 21.2% { opacity: .5; } 36.5%, 100% { opacity: 1; } }
+@keyframes xmbSplash {
+  0%, 21.2% { opacity: 0; transform: scale(1); }
+  48.8% { opacity: 1; }
+  60.4% { opacity: 1; transform: scale(1); }
+  66.2%, 100% { opacity: 0; transform: scale(1.25); }
+}
 /* Starting a game: the menu zooms towards you and fades, once the art has gone (launch.ts). */
 .xmb-launch { transform-origin: 50% 45%; animation: xmbLaunch ${LAUNCH_MENU_MS}ms ease-in ${LAUNCH_MENU_DELAY_MS}ms forwards; }
 @keyframes xmbLaunch { to { opacity: 0; transform: scale(1.3); } }

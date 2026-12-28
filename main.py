@@ -226,6 +226,30 @@ def _read_b64(path: str):
         return None
 
 
+# The startup splash's own sound, if one is chosen: copied here, so it stays even if the chosen file is moved.
+STARTUP_SOUND_TYPES = {".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", ".flac": "audio/flac"}
+STARTUP_SOUND_MAX = 5 * 1024 * 1024
+
+
+def _startup_sound_path() -> str:
+    return os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "startup_sound")
+
+
+def _set_startup_sound(path: str) -> dict:
+    ext = os.path.splitext(path)[1].lower()
+    if ext not in STARTUP_SOUND_TYPES:
+        return {"error": "Choose an MP3, WAV, OGG or FLAC file."}
+    try:
+        if os.path.getsize(path) > STARTUP_SOUND_MAX:
+            return {"error": "That file is over 5 MB. Choose a short sound."}
+        os.makedirs(decky.DECKY_PLUGIN_SETTINGS_DIR, exist_ok=True)
+        shutil.copyfile(path, _startup_sound_path())
+        return {}
+    except Exception as e:
+        decky.logger.error(f"startup sound not copied: {e}")
+        return {"error": "The file couldn't be read."}
+
+
 # The Plugin methods' work, run in a thread (file reads and base64 of up to a track's tens of MB):
 # Decky's backend serves every plugin from one event loop, which these would otherwise hold up.
 
@@ -475,6 +499,12 @@ class Plugin:
         except Exception as e:
             decky.logger.error(f"failed to write settings: {e}")
             return False
+
+    async def set_startup_sound(self, path: str) -> dict:
+        return await asyncio.to_thread(_set_startup_sound, str(path))
+
+    async def get_startup_sound(self):
+        return await asyncio.to_thread(_read_b64, _startup_sound_path())
 
     # PS3 themes (.p3t)
 

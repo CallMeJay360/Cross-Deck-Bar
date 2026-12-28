@@ -13,6 +13,8 @@ export interface Settings {
   backgrounds: boolean; // fade in the selected game's art
   gameArt: "capsule" | "logo"; // a game drawn as its capsule art, or as its logo (Theme Settings > Game Icons)
   clock: boolean;
+  startupText: string; // shown with a chime as a game starts (System Settings > Startup Text); "" = no splash
+  startupSound: string; // the splash's sound, if not the built-in chime: the chosen file's name (the backend keeps a copy)
   inGame: boolean; // the Steam button in a game opens the XMB over it, as the PS button did
   sounds: boolean;
   gameConfirm: "launch" | "menu" | "page"; // what ✕ does on a game (△ opens its options); renamed from gameAction, so the new default applies
@@ -54,6 +56,8 @@ export const DEFAULTS: Settings = {
   backgrounds: true,
   gameArt: "capsule",
   clock: true,
+  startupText: "Steam Deck",
+  startupSound: "",
   inGame: true,
   sounds: true,
   gameConfirm: "launch",

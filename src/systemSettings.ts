@@ -1,9 +1,12 @@
 // Settings > System Settings: the language, hostname and developer mode, set as Steam's own System settings page sets them;
 // Settings > Sound Settings: the audio devices, their volumes and UI sounds, as its Audio page sets them;
 // and Settings > Display Settings: brightness, night mode, HDR and the like, as its Display page sets them.
+import { FileSelectionType, openFilePicker, toaster } from "@decky/api";
 import { ConfirmModal, showModal, TextField } from "@decky/ui";
 import { createElement, useState } from "react";
 import { connectionInUse } from "./network";
+import { getSettings, updateSettings } from "./settings";
+import { playStartupChime, setStartupSound } from "./sound";
 import { signal } from "./signal";
 import { codeOf, findExport, lookup } from "./webpack";
 
@@ -98,6 +101,49 @@ export function changeHostname() {
     );
   };
   showModal(createElement(Dialog));
+}
+
+/** The startup splash's text, typed in (nothing: no splash). */
+export function changeStartupText() {
+  const Dialog = (props: { closeModal?: () => void }) => {
+    const [text, setText] = useState(getSettings().startupText);
+    return createElement(
+      ConfirmModal,
+      {
+        strTitle: "Startup Text",
+        strDescription: "Shown with a chime as a game starts. Leave it empty to turn the splash off.",
+        strOKButtonText: "OK",
+        closeModal: props.closeModal,
+        onOK: () => {
+          updateSettings({ startupText: text.trim().slice(0, 30) });
+          notifySoon(); // (the menu shows it)
+        },
+      },
+      createElement(TextField, { value: text, focusOnMount: true, onChange: (e: any) => setText(e.target.value) }),
+    );
+  };
+  showModal(createElement(Dialog));
+}
+
+/** A sound of your own for the startup splash, chosen with Decky's file browser. */
+export async function chooseStartupSound() {
+  let file: string;
+  try {
+    const picked = await openFilePicker(FileSelectionType.FILE, "/home/deck", true, true, undefined, ["mp3", "wav", "ogg", "flac"], false, false);
+    file = picked.realpath || picked.path;
+  } catch {
+    return; // closed without choosing
+  }
+  const error = await setStartupSound(file);
+  if (error) toaster.toast({ title: "Startup Sound", body: error });
+  else playStartupChime(); // (heard straight away)
+  notifySoon();
+}
+
+export async function useBuiltInStartupSound() {
+  await setStartupSound("");
+  playStartupChime();
+  notifySoon();
 }
 
 // Developer mode and UI sounds are among Steam's client settings: read from its settings store, set through its own

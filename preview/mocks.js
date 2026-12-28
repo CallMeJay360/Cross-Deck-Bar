@@ -110,9 +110,34 @@
     SliderField: Panel,
     staticClasses: {},
     footerClasses: { BasicFooter: "mock-footer" },
-    ConfirmModal: Panel,
-    TextField: Panel,
-    showModal: () => (toast("Change the name of this device (dialog)"), { Close() {} }),
+    // A dialog with a text box, OK and Cancel (enough to type a name or the startup text in).
+    ConfirmModal: (p) =>
+      window.React.createElement(
+        "div",
+        { style: { background: "#222", color: "#fff", padding: 20, borderRadius: 6, width: 360, font: "14px sans-serif" } },
+        window.React.createElement("b", null, p.strTitle),
+        window.React.createElement("p", null, p.strDescription),
+        p.children,
+        window.React.createElement("button", { disabled: p.bOKDisabled, onClick: () => (p.onOK?.(), p.closeModal?.()) }, p.strOKButtonText || "OK"),
+        " ",
+        window.React.createElement("button", { onClick: () => p.closeModal?.() }, "Cancel"),
+      ),
+    TextField: (p) =>
+      window.React.createElement("input", {
+        value: p.value,
+        autoFocus: true,
+        onChange: p.onChange,
+        onKeyDown: (e) => e.stopPropagation(), // (typing isn't the controller)
+        style: { display: "block", width: "100%", marginBottom: 12 },
+      }),
+    showModal: (el) => {
+      const box = document.body.appendChild(document.createElement("div"));
+      box.style.cssText = "position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:100";
+      const root = window.ReactDOM.createRoot(box);
+      const Close = () => setTimeout(() => (root.unmount(), box.remove()));
+      root.render(window.React.cloneElement(el, { closeModal: Close }));
+      return { Close };
+    },
   };
 
   const store = {};
@@ -125,7 +150,26 @@
         },
       },
       // No file browser in the preview: window.__xmbPick (a path) stands in for choosing a file.
-      openFilePicker: async () => (window.__xmbPick ? { path: window.__xmbPick, realpath: window.__xmbPick } : Promise.reject("User canceled")),
+      // (but a sound is chosen with the browser's own, so your own startup sound can be tried here)
+      openFilePicker: async (_type, _start, _files, _hidden, _filter, extensions) =>
+        !window.__xmbPick && extensions?.includes("mp3")
+          ? new Promise((resolve, reject) => {
+              const input = Object.assign(document.createElement("input"), { type: "file", accept: extensions.map((e) => "." + e).join() });
+              input.oncancel = () => reject("User canceled");
+              input.onchange = () => {
+                const file = input.files[0];
+                const reader = new FileReader();
+                reader.onload = () => {
+                  sessionStorage.setItem("xmbStartupSound", reader.result.split(",")[1]);
+                  resolve({ path: "/home/deck/" + file.name, realpath: "/home/deck/" + file.name });
+                };
+                reader.readAsDataURL(file);
+              };
+              input.click();
+            })
+          : window.__xmbPick
+            ? { path: window.__xmbPick, realpath: window.__xmbPick }
+            : Promise.reject("User canceled"),
       // Of the pages read by way of Decky, just the patch notes (window.__xmbNews: others).
       fetchNoCors: async () =>
         new Response(
@@ -139,7 +183,11 @@
       call: async (m, ...args) =>
         m === "get_settings"
           ? (store.s ?? JSON.parse(sessionStorage.getItem("xmbSettings") ?? "null")) // (kept over a reload: the trophy page is one)
-          : m === "set_settings"
+          : m === "set_startup_sound"
+            ? {}
+            : m === "get_startup_sound"
+              ? sessionStorage.getItem("xmbStartupSound")
+              : m === "set_settings"
             ? ((store.s = args[0]), sessionStorage.setItem("xmbSettings", JSON.stringify(args[0])), true)
             : ((window.__xmbBackend?.[m] ?? mockBackend[m])?.(...args) ?? null),
     }),
@@ -410,6 +458,11 @@
   // (a message waiting, for the status bar's icon)
   window.g_FriendsUIApp = { ChatStore: { FriendChatStore: { GetUnreadFriendMessageCount: () => 1 } } };
 
+  // Starting a game: here it's "ready" a moment later, so the launch and its startup splash are seen through.
+  const history = { location: { pathname: "/library/home" }, push() {}, replace() {}, goBack() {} };
+  window.SteamUIStore = { WindowStore: { GamepadUIMainWindowInstance: { m_history: history } } };
+  window.__gameReady = () => setTimeout(() => history.push("/apprunning"), 1200);
+
   // ?ingame=<appid>: that game running, for the XMB over it (its page and buttons are Steam's: preview.tsx opens it).
   const inGame = Number(new URLSearchParams(location.search).get("ingame"));
   if (inGame) {
@@ -447,7 +500,7 @@
       },
     ),
     Apps: {
-      RunGame: (id) => toast("RunGame(" + id + ")"),
+      RunGame: (id) => (toast("RunGame(" + id + ")"), window.__gameReady()),
       GetMyAchievementsForApp: async (appid) => {
         await new Promise((r) => setTimeout(r, 250));
         if (appid >= 0x80000000) return { result: 1, data: { rgAchievements: [] } }; // (Steam has none for non-Steam games)

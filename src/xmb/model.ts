@@ -79,6 +79,9 @@ import {
   audioHas,
   audioVolume,
   changeHostname,
+  changeStartupText,
+  chooseStartupSound,
+  useBuiltInStartupSound,
   developerMode,
   setAudioDevice,
   setAudioVolume,
@@ -123,6 +126,7 @@ import {
   systemLanguage,
   systemLanguages,
 } from "../systemSettings";
+import { playStartupChime } from "../sound";
 import { updateStatus, UpdateState, updatesSupported } from "../updates";
 import { applyTheme, browseTheme, deleteTheme, installedThemes, themePreview } from "../themes";
 import { closeInGame, openControllerSettings, otherGames, quitGame } from "../ingame";
@@ -394,6 +398,30 @@ const systemFolder: Item = {
       value: systemHostname(),
       icon: "setting",
       run: changeHostname,
+    },
+    {
+      id: "sys-startup",
+      label: "Startup Text",
+      description: "Sets the text shown with a chime as a game starts. Leave it empty to turn the splash off.",
+      value: getSettings().startupText || "Off",
+      icon: "setting",
+      run: changeStartupText,
+    },
+    {
+      id: "sys-startup-sound",
+      label: "Startup Sound",
+      description: "Your own sound for the startup text.",
+      value: getSettings().startupSound || "Built-in",
+      icon: "setting",
+      run: () => void chooseStartupSound(),
+      options: {
+        label: "Options",
+        actions: () => [
+          { id: "play", label: "Play", icon: "setting" as IconName, run: playStartupChime },
+          { id: "choose", label: "Choose File", icon: "setting" as IconName, run: () => void chooseStartupSound() },
+          { id: "built-in", label: "Use Built-in", icon: "setting" as IconName, run: () => void useBuiltInStartupSound() },
+        ],
+      },
     },
     steamSetting(
       "sys-language",

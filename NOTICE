@@ -127,3 +127,10 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+The startup splash's chime (src/sounds/startup.mp3) is the PlayStation 3's game start sound, the property of Sony
+Interactive Entertainment, all rights reserved. It isn't covered by this project's licence. This project isn't
+affiliated with or endorsed by Sony.
+
+The startup splash's font (src/fonts/webslinger-bold.ttf) is Webslinger Bold: listed as public domain on FontSpace,
+though the font file itself says All Rights Reserved.

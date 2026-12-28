@@ -4,6 +4,13 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## Additions
 
+### PS3 startup splash
+- As a game starts, the screen goes black, your text fades in with the PS3's chime, then grows towards you and is gone, timed from a real PS3.
+- **Settings > System Settings > Startup Text**: "Steam Deck" to begin with. Leave it empty to turn the splash off (the black screen with sparkles comes back).
+- **Startup Sound**, under it: use your own MP3, WAV, OGG or FLAC file (up to 5 MB). △ for **Play**, **Choose File** and **Use Built-in**.
+- The chime is the PlayStation 3's game start sound. It belongs to Sony Interactive Entertainment, all rights reserved; this free fan project isn't affiliated with or endorsed by Sony.
+- The text is in Webslinger Bold (listed as public domain on FontSpace, though the font file itself says All Rights Reserved).
+
 ### Video column
 - Lists your saved Steam recordings and the video files in your Videos folder, newest first, with thumbnails.
 - **Settings > Video Settings**: add more folders to scan (and remove them again with △).

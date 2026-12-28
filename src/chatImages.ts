@@ -50,3 +50,8 @@ export async function saveChatImage(url: string): Promise<void> {
   if (!(await call<[string, string], boolean>("save_chat_image", `chat_${id}.${KINDS[blob.type] ?? "jpg"}`, data))) throw new Error("It couldn't be written");
   await refreshChatImages();
 }
+
+export async function deleteChatImage(name: string): Promise<void> {
+  if (!(await call<[string], boolean>("delete_chat_image", name))) throw new Error("It couldn't be deleted");
+  await refreshChatImages();
+}

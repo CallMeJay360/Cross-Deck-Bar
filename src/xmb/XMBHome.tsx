@@ -436,7 +436,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const folderVer: Record<string, unknown> = {
     settings: `${themesVer}|${systemVer}|${s.customTheme}|${s.videoFolders.join()}`,
     music: soundtracksVer,
-    photo: shotsVer,
+    photo: `${shotsVer}|${savedVer}`,
     friends: inboxVer,
     video: `${videosVer}|${s.videoGroup}`,
     network: `${downloadsVer}|${trophiesVer}|${s.trophySort}|${s.trophyGroups}|${s.trophyShowHidden}|${s.trophyHidden.join()}`, // (and a game's trophies sorted or grouped again, or games hidden)

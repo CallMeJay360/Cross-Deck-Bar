@@ -551,6 +551,17 @@ class Plugin:
             decky.logger.error(f"failed to save a chat picture: {e}")
             return False
 
+    async def delete_chat_image(self, name: str) -> bool:
+        path = _chat_image_path(name)
+        if not path:
+            return False
+        try:
+            os.remove(path)
+            return True
+        except OSError as e:
+            decky.logger.error(f"failed to delete a chat picture: {e}")
+            return False
+
     async def list_chat_images(self):
         try:
             with os.scandir(_chat_images_dir()) as found:

@@ -185,6 +185,8 @@
           ? Object.keys((window.__saved ||= {})).map((name) => ({ name, saved: window.__saved[name].at }))
           : m === "get_chat_image"
           ? window.__saved?.[args[0]]?.url
+          : m === "delete_chat_image"
+          ? delete (window.__saved ||= {})[args[0]]
           : m === "save_chat_image"
           ? (((window.__saved ||= {})[args[0]] = { at: Math.floor(Date.now() / 1000), url: "data:image/jpeg;base64," + args[1] }), true)
           : m === "get_settings"

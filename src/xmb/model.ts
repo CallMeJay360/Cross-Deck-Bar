@@ -67,7 +67,7 @@ import {
   wifiAvailable,
   wifiEnabled,
 } from "../network";
-import { chatImages } from "../chatImages";
+import { chatImages, deleteChatImage } from "../chatImages";
 import { allScreenshots, Shot } from "../screenshots";
 import { addAccount, loadAccounts, switchAccount } from "../accounts";
 import { MovedTo, getSettings, Settings, ThemeKey, updateSettings } from "../settings";
@@ -1006,7 +1006,30 @@ function chatImagesFolder(): Item[] {
       label: "Steam Chat Images",
       sub: count(list.length, "image"),
       art: [list[0].url],
-      children: () => chatImages().map((i) => ({ id: `chatimg:${i.name}`, label: formatDateTime(i.saved), art: [i.url], picture: i.url })),
+      children: () => {
+        const items: Item[] = chatImages().map((i) => ({
+          id: `chatimg:${i.name}`,
+          label: formatDateTime(i.saved),
+          art: [i.url],
+          picture: i.url,
+          options: {
+            label: "Options",
+            actions: () => [
+              {
+                id: "delete",
+                label: "Delete",
+                icon: "setting",
+                confirm: "Do you want to delete this image?",
+                confirmScreen: true,
+                confirmNo: true,
+                run: () => void deleteChatImage(i.name).catch((e) => console.warn("[DeckyXMB] chat picture not deleted", e)),
+              },
+            ],
+          },
+        }));
+        // (the last one deleted while it's open)
+        return items.length ? items : [{ id: "chatimg-none", label: "No images", icon: "info" }];
+      },
     },
   ];
 }

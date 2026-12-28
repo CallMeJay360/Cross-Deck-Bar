@@ -8,6 +8,7 @@ import { musicStop } from "./music";
 import { patchNotifications } from "./notifications";
 import { SafeBoundary } from "./safety";
 import { initSettings, updateSettings, useSettings } from "./settings";
+import { shuffleAtStart, watchThemeShuffle } from "./shuffle";
 import { startControllerGlyphs } from "./glyphs";
 import { patchSteamSounds } from "./sound";
 import { initThemes } from "./themes";
@@ -156,8 +157,8 @@ function TrophyRoute() {
 }
 
 export default definePlugin(() => {
-  initSettings();
-  initThemes();
+  void initThemes(initSettings(), shuffleAtStart);
+  const unwatchShuffle = watchThemeShuffle();
   const stopGlyphs = startControllerGlyphs();
   const unpatchSounds = patchSteamSounds();
   const unpatchNotifications = patchNotifications();
@@ -184,6 +185,7 @@ export default definePlugin(() => {
     icon: <Icon name="game" size={20} plain />,
     onDismount() {
       unwatchSteamButton();
+      unwatchShuffle();
       routerHook.removePatch(IN_GAME_ROUTE, inGamePatch);
       musicStop();
       dropOrder();

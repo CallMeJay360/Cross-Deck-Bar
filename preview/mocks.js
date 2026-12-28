@@ -588,7 +588,18 @@
     GetAlbumCoverURLForApp: (a) => (a.appid === 9000001 ? "https://cdn.cloudflare.steamstatic.com/steam/apps/1145360/library_600x900.jpg" : ""),
   };
   window.App = { m_CurrentUser: { strPersonaName: "Cal" } };
+  // Theme Shuffle: __closeGame() as a game closing, __wake() as the system waking (and a reload is Steam starting).
+  const lifetimes = new Set();
+  window.__closeGame = () => lifetimes.forEach((cb) => cb({ unAppID: 620, bRunning: false }));
+  const wakes = new Set();
+  window.__wake = () => wakes.forEach((cb) => cb());
+  const sleepService = {
+    NotifyResumeFromSuspendHandler: { name: "SleepManager.NotifyResumeFromSuspend#1" },
+    RegisterForNotifyResumeFromSuspend: (cb) => (wakes.add(cb), { unregister: () => wakes.delete(cb) }),
+  };
+
   window.SteamClient = {
+    GameSessions: { RegisterForAppLifetimeNotifications: (cb) => (lifetimes.add(cb), { unregister: () => lifetimes.delete(cb) }) },
     User: { RestartAsUser: (name) => toast("RestartAsUser(" + name + ")"), RestartToLoginScreen: () => toast("RestartToLoginScreen()") },
     Downloads: new Proxy({}, { get: (_, k) => window.__downloads?.[k] ?? (() => {}) }),
     Installs: new Proxy(
@@ -1012,10 +1023,10 @@
         return () => !--searches && toast("Bluetooth search stopped");
       },
     };
-    const modules = { bt: () => "BluetoothManager.GetState#1", btstore: () => "RequestDiscovery", netdlg: () => "band_filter" };
+    const modules = { bt: () => "BluetoothManager.GetState#1", btstore: () => "RequestDiscovery", netdlg: () => "band_filter", sleep: () => "SleepManager.NotifyResumeFromSuspend#1" };
     // (Steam's network Connect dialog, as it's shown: a function of its props and window.)
     const netDialog = new Function("return function M(e={},t){window.__netDialog(e,window,t)}")();
-    const req = (id) => (id === "bt" ? { RF: service } : id === "btstore" ? { Y4: store } : id === "netdlg" ? { V: netDialog } : undefined);
+    const req = (id) => (id === "bt" ? { RF: service } : id === "btstore" ? { Y4: store } : id === "netdlg" ? { V: netDialog } : id === "sleep" ? { $P: sleepService } : undefined);
     req.m = modules;
     window.webpackChunksteamui = { push: ([, , run]) => run(req) };
   }

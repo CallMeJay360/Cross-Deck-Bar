@@ -4,6 +4,11 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## Additions
 
+### Theme Shuffle
+- **Settings > Theme Settings > Theme Shuffle** (under Theme): Off or On, off to begin with.
+- On, another theme is picked whenever a game is closed, the system wakes from sleep, it's powered on or restarted, or you come back from desktop mode. Never the one already showing.
+- It picks from **Original** (the wave) and every installed PS3 theme, still and animated alike, with that theme's icons and sounds. It changes without the "Please wait..." screen. With no themes installed there's nothing to change to.
+
 ### Battery
 - A battery sits past the clock in the status bar: Steam's own icon, in white, filled to the charge left, with a bolt while charging and a tick once full.
 - **Settings > System Settings > Battery Percentage** shows the charge beside it. Off to begin with.

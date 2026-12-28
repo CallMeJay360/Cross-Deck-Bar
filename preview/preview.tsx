@@ -6,6 +6,7 @@ import { initSettings, updateSettings, useSettings } from "../src/settings";
 import { Banner, BANNER } from "../src/notifications";
 import { watchSteamButton } from "../src/ingame";
 import { initThemes } from "../src/themes";
+import { shuffleAtStart, watchThemeShuffle } from "../src/shuffle";
 import { requestTrophyList, setTrophyPageFromCollection, takeTrophyListRequest, trophyPageFromCollection } from "../src/library";
 import { startControllerGlyphs } from "../src/glyphs";
 import { TrophyPage } from "../src/xmb/TrophyPage";
@@ -67,10 +68,12 @@ function SampleBanners() {
 
 const ReactDOM = (window as any).ReactDOM;
 const DFL = (window as any).DFL;
-initThemes();
+const ready = initSettings();
+void initThemes(ready, shuffleAtStart); // (as the plugin does: a reload here is Steam starting)
+watchThemeShuffle();
 watchSteamButton(); // (as the plugin does)
 startControllerGlyphs(); // (as the plugin does: here, on the preview page itself)
-initSettings().then(() => {
+ready.then(() => {
   const q = new URLSearchParams(location.search);
   if (q.get("theme")) updateSettings({ theme: q.get("theme") as any });
   // In the preview, "navigating" to the trophy page reloads with ?trophies=.

@@ -54,8 +54,10 @@ const notify = changes.notify;
 
 const asArray = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 
-export async function initThemes() {
-  await refreshInstalled();
+/** `ready`: the settings loaded; `first`: run then, before the chosen theme is loaded (Theme Shuffle's pick). */
+export async function initThemes(ready?: Promise<void>, first?: () => unknown) {
+  await Promise.all([refreshInstalled(), ready]);
+  await first?.();
   subscribeSettings(syncActive);
   syncActive();
 }

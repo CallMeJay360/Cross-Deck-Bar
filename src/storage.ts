@@ -5,7 +5,7 @@ import { signal } from "./signal";
 
 declare const SteamClient: any;
 
-export type Drive = "SSD" | "EXT"; // the built-in drive; an SD card or an external one
+export type Drive = "SSD" | "EXTERNAL"; // the built-in drive; an SD card or an external one
 
 const changed = signal();
 const external = new Set<number>(); // app ids on an SD card or external drive
@@ -59,5 +59,5 @@ export function useDrive(g: Game | undefined): Drive | null {
     if (isShortcut(g) && !shortcuts.has(g.appid)) readShortcut(g.appid);
   }, [g?.appid, g?.local]);
   if (!g?.local) return null;
-  return (isShortcut(g) ? shortcuts.get(g.appid) : external.has(g.appid)) ? "EXT" : "SSD";
+  return (isShortcut(g) ? shortcuts.get(g.appid) : external.has(g.appid)) ? "EXTERNAL" : "SSD";
 }

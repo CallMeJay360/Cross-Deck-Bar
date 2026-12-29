@@ -17,7 +17,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 - A game that's only on the other PC no longer offers **Delete**.
 
 ### PS3-style game labels
-- Under the selected game's title, in place of when you last played: **SSD** (built-in drive) or **EXT** (SD card or external drive), a cloud if a PC in reach has it installed, and **STEAM** or **NON-STEAM**.
+- Under the selected game's title, in place of when you last played: **SSD** (built-in drive) or **EXTERNAL** (SD card or external drive), a cloud if a PC in reach has it installed, and **STEAM** or **NON-STEAM**.
 
 ## 1.0.4
 

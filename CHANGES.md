@@ -2,6 +2,12 @@
 
 On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCallum. By CallMeJay, made with help from Claude.
 
+## Unreleased
+
+### Desktop Mode
+- Fixed: coming back to Game Mode from Desktop Mode showed Steam's home, and it took two presses of ○ to get to the XMB. It now goes to the XMB by itself.
+- Fixed: Cross-Deck-Bar no longer does anything in Desktop Mode. Its notification banners were showing at the top right of the desktop's Steam.
+
 ## 1.0.5
 
 ### Updating and reloading

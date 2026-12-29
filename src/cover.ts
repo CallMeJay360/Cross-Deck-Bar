@@ -13,6 +13,9 @@ const LOOK_MS = 100;
 
 const page = (): Document | undefined => (globalThis as any).SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance?.BrowserWindow?.document;
 
+/** Whether the XMB's home screen is drawn. */
+export const xmbDrawn = (): boolean => !!page()?.querySelector(XMB);
+
 /** Put the picture up, if the XMB's what is on screen (and Seamless Refresh is on). */
 export function holdCover() {
   try {
@@ -45,7 +48,7 @@ export function dropCoverWhenDrawn() {
   const look = setInterval(() => {
     const doc = page();
     const cover = doc?.getElementById(ID);
-    if (cover && !(mainHistory()?.location?.pathname === HOME && doc!.querySelector(XMB))) return;
+    if (cover && !(mainHistory()?.location?.pathname === HOME && xmbDrawn())) return;
     clearInterval(look);
     if (!cover) return;
     setTimeout(() => {

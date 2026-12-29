@@ -14,9 +14,10 @@ import { arrivedAsUpdate, checkSelfUpdate, installSelfUpdate, OFFLINE, selfUpdat
 import { getSettings, initSettings, subscribeSettings, updateSettings, useSettings } from "./settings";
 import { shuffleAtStart, watchThemeShuffle } from "./shuffle";
 import { startControllerGlyphs } from "./glyphs";
+import { whileInBigPicture } from "./uiMode";
 import { patchSteamSounds } from "./sound";
 import { mainHistory, reloadHome } from "./system";
-import { dropCoverWhenDrawn, holdCover } from "./cover";
+import { dropCoverWhenDrawn, holdCover, xmbDrawn } from "./cover";
 import { initThemes } from "./themes";
 import { Icon } from "./xmb/icons";
 import { Glyph } from "./xmb/common";
@@ -215,19 +216,25 @@ function TrophyRoute() {
 }
 
 const REDRAW_AFTER_MS = 1500; // (the new copy's settings read and its patches in)
+const LATE_REDRAW_AFTER_MS = 700; // (nothing of an earlier copy's to take over from: sooner)
 const BACK_HOME_MS = 700; // (reloadHome's there and back)
 
 /**
- * A home screen already on show is still the earlier copy's, after an update or reload: gone to the Library and back, it's
- * drawn anew. Left alone anywhere else (it's drawn anew on the way there), or with a game running. Returns what calls it off.
+ * A home screen already on show isn't this copy's: an earlier copy's, after an update or reload, or Steam's own, where
+ * Steam drew it before Decky had the plugin in (back from desktop mode). Gone to the Library and back, it's drawn anew.
+ * Left alone anywhere else (it's drawn anew on the way there), or with a game running. Returns what calls it off.
  */
-function redrawHome(): () => void {
+function redrawHome(replaced: boolean): () => void {
   let lifting: ReturnType<typeof setTimeout> | undefined;
-  const timer = setTimeout(() => {
-    if (mainHistory()?.location?.pathname === HOME_ROUTE) reloadHome();
-    // (the picture the old copy held comes down once the new XMB is under it: after the trip to the Library and back)
-    lifting = setTimeout(dropCoverWhenDrawn, BACK_HOME_MS);
-  }, REDRAW_AFTER_MS);
+  const timer = setTimeout(
+    () => {
+      const stale = replaced || (getSettings().enabled && !xmbDrawn());
+      if (stale && mainHistory()?.location?.pathname === HOME_ROUTE) reloadHome();
+      // (the picture the old copy held comes down once the new XMB is under it: after the trip to the Library and back)
+      lifting = setTimeout(dropCoverWhenDrawn, BACK_HOME_MS);
+    },
+    replaced ? REDRAW_AFTER_MS : LATE_REDRAW_AFTER_MS,
+  );
   return () => {
     clearTimeout(timer);
     clearTimeout(lifting);
@@ -248,18 +255,8 @@ function sayRefreshed(): () => void {
   return () => clearTimeout(timer);
 }
 
-export default definePlugin(() => {
-  // Decky can start the plugin twice over (as one's installed), never dismounting the first: that copy would carry on,
-  // deaf to the switches. So whatever's still running is stopped first (noted on Steam's window, which outlasts it).
-  const running = globalThis as any;
-  // An earlier copy has run since Steam started (__xmbStarted: the mark 1.0.0 left too; read before shuffleAtStart sets it).
-  const replaced = !!(running.__crossDeckBarStop || running.__xmbStarted);
-  try {
-    running.__crossDeckBarStop?.();
-  } catch (e) {
-    console.warn("[DeckyXMB] an earlier copy not stopped", e);
-  }
-  void initThemes(initSettings(), shuffleAtStart);
+/** Puts the XMB and the rest in Steam's Big Picture screens; returns what takes them out. */
+function startXmb(replaced: boolean): () => void {
   const unwatchShuffle = watchThemeShuffle();
   // (turned off: whatever the XMB was playing stops with it)
   const unwatchOff = subscribeSettings(() => {
@@ -285,15 +282,11 @@ export default definePlugin(() => {
   const unwatchInstall = watchInstallPrompt(xmbForAsking);
   const unwatchPairing = watchPairing(xmbForAsking);
   arrivedAsUpdate(); // (tells an XMB update page still waiting that it's in)
-  const cancelRedraw = replaced ? redrawHome() : undefined;
+  const cancelRedraw = redrawHome(replaced);
   const cancelSaying = replaced ? sayRefreshed() : undefined;
   const unwatchUpdates = watchSelfUpdate();
-  let stopped = false;
-  const stop = () => {
-    if (stopped) return;
-    stopped = true;
-    holdCover(); // (first, while the XMB's still there to copy)
-    cancelRedraw?.();
+  return () => {
+    cancelRedraw();
     cancelSaying?.();
     unwatchUpdates();
     unwatchInstall();
@@ -303,12 +296,41 @@ export default definePlugin(() => {
     unwatchShuffle();
     routerHook.removePatch(IN_GAME_ROUTE, inGamePatch);
     musicStop();
+    stopSoundtrack();
     dropOrder();
     stopGlyphs();
     unpatchSounds();
     unpatchNotifications();
     routerHook.removeRoute(TROPHY_ROUTE);
     routerHook.removePatch(HOME_ROUTE, homePatch);
+  };
+}
+
+export default definePlugin(() => {
+  // Decky can start the plugin twice over (as one's installed), never dismounting the first: that copy would carry on,
+  // deaf to the switches. So whatever's still running is stopped first (noted on Steam's window, which outlasts it).
+  const running = globalThis as any;
+  // An earlier copy has run since Steam started (__xmbStarted: the mark 1.0.0 left too; read before shuffleAtStart sets it).
+  const replaced = !!(running.__crossDeckBarStop || running.__xmbStarted);
+  try {
+    running.__crossDeckBarStop?.();
+  } catch (e) {
+    console.warn("[DeckyXMB] an earlier copy not stopped", e);
+  }
+  void initThemes(initSettings(), shuffleAtStart);
+  // Everything that touches Steam's screens is put in only for Big Picture (Game Mode): desktop mode is left as it is.
+  let first = true;
+  const mode = whileInBigPicture(() => {
+    const stopXmb = startXmb(first && replaced);
+    first = false;
+    return stopXmb;
+  });
+  let stopped = false;
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    holdCover(); // (first, while the XMB's still there to copy)
+    mode.stop();
   };
   running.__crossDeckBarStop = stop;
   return {

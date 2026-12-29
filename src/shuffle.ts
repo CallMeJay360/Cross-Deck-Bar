@@ -1,6 +1,7 @@
 // Theme Shuffle (Theme Settings > Theme Shuffle): another theme, out of Original and the installed ones, each time a game
 // is closed, the system wakes, or Steam starts afresh (powered on, restarted, or back from desktop mode: Steam restarts
 // for each). It's changed quietly, without "Please wait...". (Names confirmed on device 2026-12.)
+import { BIG_PICTURE } from "./uiMode";
 import { getSettings, ThemeKey, updateSettings } from "./settings";
 import { COLOUR_OPTIONS, themeColor } from "./xmb/theme";
 import { installedThemes, installProgress, themeSwitching } from "./themes";
@@ -8,7 +9,6 @@ import { findExport, lookup } from "./webpack";
 
 declare const SteamClient: any;
 
-const GAMEPAD_UI = 4; // Steam's UI mode in Game Mode and Big Picture
 
 /** A theme other than the one on show, if there is one (and Theme Shuffle is on). */
 export function shuffleTheme() {
@@ -53,7 +53,7 @@ export async function shuffleAtStart() {
   if (w.__xmbStarted) return;
   w.__xmbStarted = true;
   const mode = await Promise.resolve(SteamClient?.UI?.GetUIMode?.()).catch(() => undefined);
-  if (mode === undefined || mode === GAMEPAD_UI) shuffle();
+  if (mode === undefined || mode === BIG_PICTURE) shuffle();
 }
 
 // Waking: Steam's sleep service says so (SteamClient has no event for it). Listened to beside Steam's own suspend store,

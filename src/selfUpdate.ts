@@ -120,6 +120,16 @@ export function arrivedAsUpdate(): boolean {
   return true;
 }
 
+/** Whether Steam says there's a network to ask over (not in Offline Mode, or with Wi-Fi off or not connected). */
+function deckOnline(): boolean {
+  try {
+    const g = globalThis as any;
+    return !g.App?.BIsOfflineMode?.() && g.SystemNetworkStore?.hasNetworkConnection !== false;
+  } catch {
+    return true; // (not known: asked, and GitHub's answer tells)
+  }
+}
+
 /**
  * Looks while the plugin's on: as Steam starts (power on, back from desktop mode, another account), as a game closes, on
  * waking, and every few hours; says so once when there's a newer version. Returns what stops it.
@@ -128,8 +138,9 @@ export function watchSelfUpdate(): () => void {
   let stopped = false;
   const look = async (tries = 0) => {
     if (!getSettings().enabled) return;
-    if (!(await checkSelfUpdate(true))) {
-      // (offline, say: tried again shortly, then left till the next time)
+    // (nothing's sent while offline)
+    if (!deckOnline() || !(await checkSelfUpdate(true))) {
+      // (still connecting, say: seen to again shortly, then left till the next time)
       if (!stopped && tries < RETRY_MS.length) lookIn(RETRY_MS[tries], tries + 1);
       return;
     }

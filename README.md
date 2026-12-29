@@ -100,7 +100,7 @@ PS3 themes, packages and `.rap` files are not included. Use your own.
 
 The plugin has no analytics, no ads and no server of its own. Your settings, themes and saved pictures stay on your device. Friends, chat, accounts and purchases go through the Steam client you're already signed in to.
 
-To look for its own updates, the plugin asks [GitHub](https://github.com/CallMeJay360/Cross-Deck-Bar/releases) for this project's latest release: shortly after Steam starts (including a restart, an account switch or coming back from desktop mode), after a game closes, after waking from sleep, every few hours, and when you check yourself. Nothing about you or your Deck is put in the request, though GitHub sees your IP address, as any website does. An update is downloaded from GitHub only when you choose to install it. With **Enable** off, it only checks when you ask.
+To look for its own updates, the plugin asks [GitHub](https://github.com/CallMeJay360/Cross-Deck-Bar/releases) for this project's latest release: shortly after Steam starts (including a restart, an account switch or coming back from desktop mode), after a game closes, after waking from sleep, every few hours, and when you check yourself. Nothing about you or your Deck is put in the request, though GitHub sees your IP address, as any website does. An update is downloaded from GitHub only when you choose to install it. It doesn't check by itself while the Deck is offline, or with **Enable** off.
 
 Two optional trophy features look things up elsewhere: DLC trophy groups send a game's Steam app ID to [Steam Hunters](https://steamhunters.com), and RetroAchievements uses your own account through Emuchievements.
 

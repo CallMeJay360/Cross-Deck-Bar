@@ -38,7 +38,7 @@ import { isBuying } from "../checkout";
 import { backToStore, closedStore, keepStorePlace, storeAway, storePlace } from "../store";
 import { inGamescope } from "../system";
 import { openControllerSettings, closeInGame, goHomeThen, quitGame, setHomeReady, takeHomePress, useHomeMenu } from "../ingame";
-import { downloadingApps, followProgress, installGame, progressNote, listUninstalled, progressOf, resumeDownload, useDownloads, useProgress, useUninstalls, watchDownloads } from "../downloads";
+import { downloadingApps, followProgress, progressNote, listUninstalled, progressOf, resumeDownload, useDownloads, useProgress, useUninstalls, watchDownloads } from "../downloads";
 import { openNativeGameMenu } from "../nativeMenu";
 import { getSettings, Settings, ThemeKey, updateSettings, useSettings } from "../settings";
 import { playSound } from "../sound";
@@ -76,6 +76,7 @@ import { forgetStorePage } from "./storePage";
 import { StoreScreen } from "./StoreScreen";
 import { Icon, IconName } from "./icons";
 import { GameDeleteScreen, GameInstallScreen, GameTile, manageButton, INSTALL_BAR, INSTALL_ICON, INSTALL_TEXT_X, ProgressBar } from "./installing";
+import { InstallSetup } from "./InstallSetup";
 import { ConfirmScreen, Page, WAIT_RULE_BOTTOM, WAIT_RULE_TOP } from "./pages";
 import messagePng from "../icons/message.png";
 import { useBannerShowing } from "../notifications";
@@ -342,6 +343,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     install?: true;
   } | null>(null);
   const [info, setInfo] = useState<{ title: string; lines: [string, string][] } | null>(null); // Information
+  const [setup, setSetup] = useState<Game | null>(null); // a game about to be installed: its warning, and where to
   const [updating, setUpdating] = useState(false); // System Update, in place of the XMB
   const [pluginUpdating, setPluginUpdating] = useState(() => !!justUpdated()); // (Cross-Deck-Bar Update: back, if it's just been installed)
   const [updateGoing, setUpdateGoing] = useState(false); // (one's being downloaded in it)
@@ -727,9 +729,10 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     }
   };
 
-  // Install: Steam's own (it asks only what it must), and its progress shown as the PS3 showed a download's. (○: back to the XMB.)
-  const install = (g: Game) => {
-    installGame(g.appid);
+  // Install: what Steam's pop-up would ask, asked here (InstallSetup); then its progress, as the PS3 showed a download's.
+  const install = (g: Game) => setSetup(g);
+  const showInstalling = (g: Game) => {
+    setSetup(null);
     setScreen({ title: g.name, icon: "downloads", lines: [], download: g.appid, art: g.icon, install: true });
   };
   // A game that has to be updated first (or has a download paused, or going): started, and its progress shown the same way.
@@ -1496,9 +1499,10 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const pluginInput = useRef<MenuInput>(); // (and Cross-Deck-Bar Update)
   const chatInput = useRef<MenuInput>(); // (and a friend's messages)
   const addInput = useRef<MenuInput>(); // (and Add Friend)
+  const setupInput = useRef<MenuInput>(); // (and a game about to be installed)
   const cartInput = useRef<MenuInput>(); // (the shopping cart likewise, while it's open)
   const storeInput = useRef<MenuInput>(); // (and the Store, the cart over it)
-  const passTo = holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : pluginUpdating ? pluginInput : chatting !== null ? chatInput : adding ? addInput : undefined;
+  const passTo = holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : pluginUpdating ? pluginInput : chatting !== null ? chatInput : adding ? addInput : setup ? setupInput : undefined;
   const toMenu = (k: keyof MenuInput) => (passTo ? (e: any) => (storeAway() ? consume : (passTo.current?.[k] ?? consume))(e) : undefined);
   const idle = launching || passTo ? consume : undefined;
 
@@ -1508,7 +1512,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const themeBusy = panel?.setting?.id === "th-theme" || !!installing || themeSwitching();
   const blurred = stack[0]?.folder.id === "achievements" || !!(card && current?.friend) || themeBusy || updating || pluginUpdating;
   // The clock's hands wind round again each time it comes back (from a page over it, a photo, a menu), as on the PS3.
-  const clockHidden = !!(panel || screen || card || asking || viewing || switching || cartOpen || storeOpen || (updating && !updateGoing) || pluginUpdating || chatting !== null || adding);
+  const clockHidden = !!(panel || screen || card || asking || viewing || switching || cartOpen || storeOpen || (updating && !updateGoing) || pluginUpdating || chatting !== null || adding || setup);
   // (and a notification's banner takes the status bar's place while it's up)
   const barHidden = clockHidden || bannerUp;
   const [clockShown, setClockShown] = useState(0);
@@ -1531,7 +1535,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         panel || !current?.game ? "Select" : s.gameConfirm === "launch" && current.game.installed ? (isRunning(current.game) ? "Resume" : "Play") : "Open"
       }
       onCancelButton={toMenu("back") ?? idle ?? h.back}
-      onCancelActionDescription={inFolder || confirm || panel || screen || card || chatting !== null || adding ? "Back" : undefined}
+      onCancelActionDescription={inFolder || confirm || panel || screen || card || chatting !== null || adding || setup ? "Back" : undefined}
       onOptionsButton={toMenu("options") ?? idle ?? h.options}
       onOptionsActionDescription={card ? undefined : (current?.options?.label ?? (current?.game || current?.picture || columnMenu || shotMenu || cat.id === "video" ? "Options" : undefined))}
       onMenuButton={toMenu("options") ?? idle ?? h.options}
@@ -1560,7 +1564,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         ) : (
           <ThemedWave
             now={now}
-            hidden={!launching && !screen?.install && !screen?.remove && !confirm?.game && !!bgGame?.game && bgLoaded === bgGame.id}
+            hidden={!launching && !setup && !screen?.install && !screen?.remove && !confirm?.game && !!bgGame?.game && bgLoaded === bgGame.id}
             covered={cartOpen || storeOpen}
             blur={blurred && !launching}
             theme={previewTheme}
@@ -1569,7 +1573,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
           />
         )}
         {/* (not behind a game installing, nor Delete's question: those are over the wave, as the PS3's) */}
-        {bgGame?.game && !screen?.install && !screen?.remove && (
+        {bgGame?.game && !setup && !screen?.install && !screen?.remove && (
           <div
             key={bgGame.id}
             className="xmb-bg"
@@ -1595,8 +1599,8 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
               style={{
                 position: "absolute",
                 inset: 0,
-                opacity: switching || screen || card || asking || updating || pluginUpdating || chatting !== null || adding ? 0 : 1,
-                transition: switching || screen || card || asking || updating || pluginUpdating || chatting !== null || adding ? "opacity 200ms ease-out" : "opacity 500ms ease-in",
+                opacity: switching || screen || card || asking || updating || pluginUpdating || chatting !== null || adding || setup ? 0 : 1,
+                transition: switching || screen || card || asking || updating || pluginUpdating || chatting !== null || adding || setup ? "opacity 200ms ease-out" : "opacity 500ms ease-in",
               }}
             >
               {/* (faint behind the column at full size, which runs over it, as on the PS3) */}
@@ -1663,6 +1667,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
             {updating && <UpdateScreen input={updateInput} close={() => setUpdating(false)} going={setUpdateGoing} />}
             {pluginUpdating && <PluginUpdateScreen input={pluginInput} close={() => setPluginUpdating(false)} />}
             {adding && <AddFriendScreen input={addInput} close={() => setAdding(false)} />}
+            {setup && <InstallSetup key={setup.appid} input={setupInput} appid={setup.appid} title={setup.name} art={setup.icon} go={() => showInstalling(setup)} close={() => setSetup(null)} />}
             {chatting !== null && (
               <ChatScreen
                 key={chatting}

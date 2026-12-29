@@ -4,6 +4,11 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## Not released yet
 
+### Installing from the XMB
+- **Install** on a game's options no longer brings up Steam's pop-up. If Steam has a compatibility warning for the game, the XMB shows it first, in Steam's own words (✕ to install, ○ to cancel).
+- Then **Install to**: the game, its size and your drives, with Steam's default one starred and already chosen, and **Manage Storage** under them, which opens Steam's storage settings.
+- A licence agreement, if a game has one, is still shown by Steam. Installing from the Store works as before.
+
 ### Demos and free trials
 - Fixed: a demo or free trial (the Final Fantasy XIV one, say) showed while it downloaded, then vanished from the Game column once installed. They're now in the Game column, All Games and Search for Game, and **Go to Demo** on a store page works.
 - A **Demos** folder under All Games has every demo and trial in your library, installed or not. Grouped **By Album**, Demos is a folder beside Steam Games and Non-Steam Games instead (following Installed Only, as they do).

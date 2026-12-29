@@ -25,7 +25,7 @@ declare const appStore: any;
 /** Bytes as the PS3 put them, though never in KB: "512 MB", "3.4 GB", "35 GB". */
 const GB = 2 ** 30;
 // (a small one in MB to a decimal or two, not "0 MB": a 47 KB update is 0.05 MB)
-const bytes = (b: number) => {
+export const bytes = (b: number) => {
   const mb = b / 2 ** 20;
   return b >= GB ? `${+(b / GB).toFixed(b >= 10 * GB ? 0 : 1)} GB` : `${+mb.toFixed(mb >= 10 ? 0 : mb >= 1 ? 1 : 2)} MB`;
 };

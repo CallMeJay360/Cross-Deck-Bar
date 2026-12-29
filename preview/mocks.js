@@ -624,7 +624,11 @@
   // Each game's details: here only the room it takes (Delete's question says how much).
   window.appDetailsStore ??= { RequestAppDetails: async (id) => ({ lDiskUsageBytes: (2 + (id % 40)) * 2 ** 30 }) };
   window.appStore = {
-    GetAppOverviewByAppID: (id) => [...games, ...demos].find((g) => g.appid === id),
+    GetAppOverviewByAppID: (id) => {
+      const g = [...games, ...demos].find((g) => g.appid === id);
+      const c = window.__compat?.(id) ?? 3;
+      return g && Object.assign(g, { steam_deck_compat_category: c, steam_os_compat_category: c === 3 ? 2 : c === 1 ? 1 : 0 });
+    },
     // Album covers: a game's portrait art stands in for the first soundtrack's; the second has none.
     GetAlbumCoverURLForApp: (a) => (a.appid === 9000001 ? "https://cdn.cloudflare.steamstatic.com/steam/apps/1145360/library_600x900.jpg" : ""),
   };
@@ -729,8 +733,8 @@
     },
     InstallFolder: {
       GetInstallFolders: async () => [
-        { strDriveName: "nvme0n1p8", strFolderPath: "/home/deck/.local/share/Steam", bIsMounted: true, bIsFixed: true, nCapacity: 476e9, nFreeSpace: 121e9 },
-        { strDriveName: "mmcblk0p1", strFolderPath: "/run/media/mmcblk0p1", bIsMounted: true, bIsFixed: false, nCapacity: 512e9, nFreeSpace: 88e9 },
+        { nFolderIndex: 0, bIsDefaultFolder: true, strDriveName: "nvme0n1p8", strFolderPath: "/home/deck/.local/share/Steam", bIsMounted: true, bIsFixed: true, nCapacity: 476e9, nFreeSpace: 121e9 },
+        { nFolderIndex: 1, strDriveName: "mmcblk0p1", strFolderPath: "/run/media/mmcblk0p1", bIsMounted: true, bIsFixed: false, nCapacity: 512e9, nFreeSpace: 88e9 },
       ],
     },
     System: {
@@ -1064,10 +1068,22 @@
         return () => !--searches && toast("Bluetooth search stopped");
       },
     };
-    const modules = { bt: () => "BluetoothManager.GetState#1", btstore: () => "RequestDiscovery", netdlg: () => "band_filter", sleep: () => "SleepManager.NotifyResumeFromSuspend#1" };
+    // Steam's install manager, as far as the XMB's holding of it goes: what the wizard asks, and going ahead.
+    // (The two tests answer as on a Deck: a warning for some games, and where to install always.)
+    const installer = {
+      m_unAppIDExpectedInstall: 0,
+      BShowDeckCompatForInstall: (id) => (window.__compat(id) ?? 3) !== 3,
+      BShowDiskSettingsForInstall: () => true,
+      StartRequestedInstall: async () => window.__installs.ContinueInstall(),
+      ResetInstallState() {
+        this.m_unAppIDExpectedInstall = 0;
+      },
+    };
+    window.__installer = installer;
+    const modules = { install: () => "BShowDiskSettingsForInstall", bt: () => "BluetoothManager.GetState#1", btstore: () => "RequestDiscovery", netdlg: () => "band_filter", sleep: () => "SleepManager.NotifyResumeFromSuspend#1" };
     // (Steam's network Connect dialog, as it's shown: a function of its props and window.)
     const netDialog = new Function("return function M(e={},t){window.__netDialog(e,window,t)}")();
-    const req = (id) => (id === "bt" ? { RF: service } : id === "btstore" ? { Y4: store } : id === "netdlg" ? { V: netDialog } : id === "sleep" ? { $P: sleepService } : undefined);
+    const req = (id) => (id === "install" ? { I: installer } : id === "bt" ? { RF: service } : id === "btstore" ? { Y4: store } : id === "netdlg" ? { V: netDialog } : id === "sleep" ? { $P: sleepService } : undefined);
     req.m = modules;
     window.webpackChunksteamui = { push: ([, , run]) => run(req) };
   }
@@ -1096,9 +1112,26 @@
     removed = new Set(),
     installing = new Set();
   // (Install on a game: it becomes the one going, from nothing, at 15 MB/s)
+  let wizard;
+  // (Baldur's Gate is verified, Cyberpunk unsupported, Dota 2 not yet rated)
+  window.__compat = (id) => ({ 1091500: 1, 570: 0, 1190000: 2 })[id];
   window.__installs = {
     OpenInstallWizard: ([a]) => {
       toast("OpenInstallWizard(" + a + ")");
+      wizard = { rgApps: [{ nAppID: a }], iInstallFolder: 0, nDiskSpaceRequired: 6.5 * 2 ** 30, bCanChangeInstallFolder: true };
+      setTimeout(() => {
+        const m = window.__installer;
+        // (os=1 in the address: a SteamOS handheld's warnings, rather than a Deck's)
+        const display = new URLSearchParams(location.search).has("os") ? 2 : 1;
+        const warned = m.BShowDeckCompatForInstall(a, display);
+        if (!m.BShowDiskSettingsForInstall(wizard) && !warned) m.StartRequestedInstall();
+      }, 400);
+    },
+    SetInstallFolder: async (i) => (toast("SetInstallFolder(" + i + ")"), (wizard.iInstallFolder = i), wizard),
+    CancelInstall: () => toast("CancelInstall()"),
+    ContinueInstall: () => {
+      const a = wizard.rgApps[0].nAppID;
+      toast("ContinueInstall()");
       setTimeout(() => {
         installing.add(a);
         Object.assign(overview, {

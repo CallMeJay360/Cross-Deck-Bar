@@ -31,6 +31,7 @@ export interface Game {
   installed: boolean; // here, or on another PC it can be streamed from
   local: boolean; // installed on this device
   streamed: boolean; // installed on another PC only (Remote Play)
+  streamable: boolean; // installed on another PC, whether or not it's here too
   icon: string[]; // landscape art candidates (PS3 ICON0 is landscape too)
   logo: string[]; // its logo's candidates, then its landscape art's (if it has no logo)
   background: string[]; // hero art candidates (PS3 PIC1)
@@ -87,6 +88,7 @@ function toGame(a: any): Game {
     installed,
     local: installed && !streamed,
     streamed,
+    streamable: streamed || !!a.per_client_data?.some((c: any) => c.installed && c.clientid !== a.local_per_client_data?.clientid),
     icon,
     logo: [...logo, ...icon],
     background,
@@ -836,6 +838,11 @@ export function describeGame(g: Game): string {
   if (needs === "resume") return g.installed ? "Update paused" : "Download paused";
   if (needs === "downloading") return `${g.installed ? "Updating" : "Downloading"}  ·  ${Math.round(Number(g.overview?.local_per_client_data?.status_percentage) || 0)}%`;
   if (!g.installed) return "Not installed";
+  return ""; // (nothing to say: its badges are shown, GameBadges)
+}
+
+/** When a game was last played, and for how long in all. */
+export function playedText(g: Game): string {
   const parts: string[] = [];
   if (g.lastPlayed) {
     const days = Math.floor((Date.now() / 1000 - g.lastPlayed) / 86400);

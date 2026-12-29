@@ -88,6 +88,7 @@ import { useSelfUpdate } from "../selfUpdate";
 import { PluginUpdateScreen } from "./PluginUpdateScreen";
 import { GAME_GROUPS, GAME_SORTS, SHOT_VIEWS, VIDEO_GROUPS, buildCategories, Category, friendsCategory, inGameCategories, inGameId, Item, letterFrom, GAME_COLUMNS, GameColumn, columnOf, screenshotsCategory, settingsCategory, SubOption, systemUpdateItem, pluginUpdateItem } from "./model";
 import { RunMark } from "./RunMark";
+import { GameBadges } from "./GameBadges";
 import { useRunningGames } from "../running";
 import { glowColor, rgb, sheetColor, themeColor } from "./theme";
 import { ThemedWave } from "./Wave";
@@ -2580,6 +2581,11 @@ function Row({
             }}
           />
         </div>
+        {(on || item.download) && !sub && item.game && (
+          <div style={{ marginTop: 6 }}>
+            <GameBadges game={item.game} />
+          </div>
+        )}
         {(on || item.download) && sub && (
           // (the selected one's scrolls if it runs off the screen: how much room there is depends on the screen's shape)
           <div style={{ marginTop: 4, opacity: 0.8 }}>

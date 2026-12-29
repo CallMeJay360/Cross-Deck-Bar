@@ -16,6 +16,9 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 - **By Album** has a **Remote Play Games** folder: games installed on another PC that can be streamed from it, Steam and non-Steam. They're no longer mixed into Steam Games and Non-Steam Games. It's there while the PC is in reach.
 - A game that's only on the other PC no longer offers **Delete**.
 
+### PS3-style game labels
+- Under the selected game's title, in place of when you last played: **SSD** (built-in drive) or **EXT** (SD card or external drive), a cloud if a PC in reach has it installed, and **STEAM** or **NON-STEAM**.
+
 ## 1.0.4
 
 ### Playing on another computer

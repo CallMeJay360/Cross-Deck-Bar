@@ -250,6 +250,9 @@
   // Two on the PC only, to be streamed from it: Steam still calls them installed.
   for (const g of games.filter((g) => [620, 292030].includes(g.appid)))
     Object.assign(g, { installed: true, local_per_client_data: undefined, most_available_per_client_data: { installed: true, client_name: "DESKTOP" } });
+  // Hades is on the PC as well as here; Stardew Valley is on the SD card.
+  games[0].per_client_data = [{ clientid: "0", installed: true }, { clientid: "1", installed: true }];
+  games[0].local_per_client_data = { clientid: "0", installed: true };
   const pick = (...ids) => games.filter((g) => ids.includes(g.appid));
   // Demos (a free trial is one too): not among Steam's games here, so they're found in everything.
   const demos = [
@@ -764,7 +767,7 @@
     InstallFolder: {
       GetInstallFolders: async () => [
         { nFolderIndex: 0, bIsDefaultFolder: true, strDriveName: "nvme0n1p8", strFolderPath: "/home/deck/.local/share/Steam", bIsMounted: true, bIsFixed: true, nCapacity: 476e9, nFreeSpace: 121e9 },
-        { nFolderIndex: 1, strDriveName: "mmcblk0p1", strFolderPath: "/run/media/mmcblk0p1", bIsMounted: true, bIsFixed: false, nCapacity: 512e9, nFreeSpace: 88e9 },
+        { nFolderIndex: 1, strDriveName: "mmcblk0p1", strFolderPath: "/run/media/mmcblk0p1", bIsMounted: true, bIsFixed: false, nCapacity: 512e9, nFreeSpace: 88e9, vecApps: [{ nAppID: 413150 }] },
       ],
     },
     System: {

@@ -2,6 +2,11 @@
 
 On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCallum. By CallMeJay, made with help from Claude.
 
+## Unreleased
+
+- Starting a game while your account is already playing on another computer now asks in the XMB, in Steam's own words, instead of Steam's error box: ✕ goes on (which disconnects the other computer), ○ goes back.
+- Joining a friend (or taking up an invite) in a game that isn't installed now opens the XMB's own install screen instead of Steam's pop-up. Join again once it's installed.
+
 ## 1.0.3
 
 - The **Demos** folder is now off to begin with. Switch it on beside Favorites, Locally Installed Games and Collections. Demos and free trials still show in the Game column, and grouping **By Album** still has its Demos folder.

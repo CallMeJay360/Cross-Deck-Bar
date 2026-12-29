@@ -43,7 +43,7 @@ import { openNativeGameMenu } from "../nativeMenu";
 import { getSettings, Settings, ThemeKey, updateSettings, useSettings } from "../settings";
 import { playSound } from "../sound";
 import { steamText } from "../steamText";
-import { isRunning, LAUNCH_ART_MS, LAUNCH_MENU_DELAY_MS, LAUNCH_MENU_MS, LAUNCH_START_MS, launchBehindXMB, LaunchNotice, joinGame, LaunchStep, runLaunch, setLaunchAnimator, SPLASH_MS, startGame } from "../launch";
+import { isRunning, LAUNCH_ART_MS, LAUNCH_MENU_DELAY_MS, LAUNCH_MENU_MS, LAUNCH_START_MS, launchBehindXMB, LaunchNotice, joinGame, LaunchQuestion, LaunchStep, runLaunch, setJoinInstaller, setLaunchAnimator, SPLASH_MS, startGame } from "../launch";
 import splashFont from "../fonts/webslinger-bold.ttf";
 import {
   BASE_CSS,
@@ -77,7 +77,7 @@ import { StoreScreen } from "./StoreScreen";
 import { Icon, IconName } from "./icons";
 import { GameDeleteScreen, GameInstallScreen, GameTile, manageButton, INSTALL_BAR, INSTALL_ICON, INSTALL_TEXT_X, ProgressBar } from "./installing";
 import { InstallSetup } from "./InstallSetup";
-import { ConfirmScreen, Page, WAIT_RULE_BOTTOM, WAIT_RULE_TOP } from "./pages";
+import { ConfirmScreen, Page, QuestionScreen, WAIT_RULE_BOTTOM, WAIT_RULE_TOP } from "./pages";
 import messagePng from "../icons/message.png";
 import { useBannerShowing } from "../notifications";
 import onlinePng from "../icons/online.png";
@@ -752,6 +752,27 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const nativeMenu = (g: Game, e?: any) =>
     openNativeGameMenu(g.appid, g.overview, e?.currentTarget ?? rootRef.current ?? undefined, rootRef.current?.ownerDocument?.defaultView);
 
+  // A friend's game to be joined that isn't installed: offered here, as Install does, in place of Steam's pop-up.
+  const offerJoinInstall = useRef<(g: Game) => boolean>(() => false);
+  offerJoinInstall.current = (g) => {
+    if (!onScreen(rootRef.current) || launching) return false;
+    setPanel(null);
+    setCard(null);
+    setViewing(false);
+    setAdding(false);
+    if (chatting !== null) {
+      setChatting(null);
+      inboxChanged();
+    }
+    if (progressOf(g.appid)) showInstalling(g);
+    else {
+      setScreen(null);
+      install(g);
+    }
+    return true;
+  };
+  useEffect(() => setJoinInstaller((g) => offerJoinInstall.current(g)), []);
+
   // Sort By and Group Content: the Game column's (and its groups'). □ goes to the next group, a label saying which.
   const sortable = cat.id === "game" && (!level || level.folder.id.startsWith("grp:"));
   const gameSel = sortable ? 3 : 1; // (a game's options open on the first below those listed apart: Play)
@@ -1412,6 +1433,15 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   // What Steam has to say about the game first (its text is small, say): ✕ goes on, ○ doesn't, □ isn't told for others.
   const [notice, setNotice] = useState<{ of: LaunchNotice; never: boolean } | null>(null);
   const [step, setStep] = useState<LaunchStep | null>(null); // (and what it's doing, if it takes a while)
+  const [question, setQuestion] = useState<LaunchQuestion | null>(null); // (or what it's asking: ✕ goes on, ○ doesn't)
+  const answerQuestion = (b: number) => {
+    if (!question || (b !== GamepadButton.OK && b !== GamepadButton.CANCEL)) return;
+    const yes = b === GamepadButton.OK;
+    playSound(yes ? "open" : "back");
+    setQuestion(null);
+    if (yes) question.accept();
+    else question.refuse();
+  };
   const answerNotice = (b: number) => {
     if (!notice) return;
     if (b === GamepadButton.SECONDARY) {
@@ -1429,6 +1459,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     consume(e);
     if (!down && e?.detail?.button === GamepadButton.CANCEL) setAborting(false); // (let go, whatever's come up meanwhile)
     if (notice) return void (down && !e?.detail?.is_repeat && answerNotice(e?.detail?.button));
+    if (question) return void (down && !e?.detail?.is_repeat && answerQuestion(e?.detail?.button));
     if (e?.detail?.button === GamepadButton.CANCEL) setAborting(down);
     if (down && e?.detail?.button === GamepadButton.OK && step?.skip) {
       playSound("open");
@@ -1470,9 +1501,15 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
           setLaunching(null);
           setDark(undefined);
           setNotice(null);
+          setQuestion(null);
           setStep(null);
         },
         status: setStep,
+        question: (q) => {
+          playSound("dialog");
+          setAborting(false);
+          setQuestion(q);
+        },
         notice: (of) => {
           playSound("dialog");
           setAborting(false); // (○ still held from the loading screen isn't an answer to it)
@@ -1712,6 +1749,8 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
           <Stage box={box}>
             {notice ? (
               <NoticeScreen title={launching.name} notice={notice.of} never={notice.never} />
+            ) : question ? (
+              <QuestionScreen text={question.text} />
             ) : (
               <LaunchStatus now={now} step={step} aborting={aborting} gone={!!dark} />
             )}

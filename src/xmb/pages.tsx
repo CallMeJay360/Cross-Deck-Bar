@@ -59,6 +59,25 @@ const ASK_TEXT_TOP = 360;
 const ASK_CHOICE_TOP = 415;
 const ASK_CHOICE_GAP = 105; // between Yes's and No's centres
 
+/** Something Steam asks, in its own words, and nothing else: ✕ goes on, ○ doesn't. */
+export function QuestionScreen({ text }: { text: string }) {
+  return (
+    <Page
+      hints={[
+        ["face-dn", "Enter", 480],
+        ["face-rt", "Back", 770],
+      ]}
+    >
+      <div
+        className="xmb-text"
+        style={{ position: "absolute", left: 190, right: 190, top: ASK_TEXT_TOP, textAlign: "center", fontSize: 19, lineHeight: "28px", whiteSpace: "pre-line" }}
+      >
+        {text}
+      </div>
+    </Page>
+  );
+}
+
 // About a game (Delete), measured from the PS3: it on the left (picture, name, size), the question and Yes and No on the
 // right, all placed from the middle between the rules.
 const ASK_MID = (WAIT_RULE_TOP + WAIT_RULE_BOTTOM) / 2;

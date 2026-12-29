@@ -8,6 +8,7 @@ import { appRunning, closeInGame, otherGames } from "./ingame";
 import { Game, gameByAppid, launchGame } from "./library";
 import { musicHold, musicRelease, musicStop } from "./music";
 import { closeSteamNotices, dropSteamNotices, Notice, noticesFor, noticesRead, noticeWaiting } from "./notices";
+import { endOtherSession, holdOtherSession, OTHER_SESSION, otherSessionText } from "./otherSession";
 import { getSettings } from "./settings";
 import { loadStartupSound, muteSteamSounds, playStartupChime } from "./sound";
 import { stopSoundtrack } from "./soundtracks";
@@ -177,14 +178,28 @@ export function startGame(g: Game) {
 
 /**
  * Takes up an invite to play: Steam starts the game itself (`accept`), so the XMB's animation and startup splash are put
- * round that. With the game already running, or not installed (Steam asks to install it), it's left to Steam.
+ * round that. A game that isn't installed is offered for install by the XMB (and joined again once it is). With the game
+ * already running, or the XMB not on screen, it's left to Steam.
  */
 export function joinGame(appid: number, accept: () => void) {
   const g = gameByAppid(appid);
+  if (g && !g.installed && installers.some((offer) => offer(g))) return;
   const animate = animators[animators.length - 1];
   if (!g?.installed || isRunning(g) || !animate) return accept();
   aborts.get(g.appid)?.();
   animate(g, accept);
+}
+
+// (likewise one for each XMB: false if it isn't the one on screen)
+const installers: ((g: Game) => boolean)[] = [];
+
+/** The XMB's install screen, for a game to be joined that isn't installed. Returns what takes it off. */
+export function setJoinInstaller(offer: (g: Game) => boolean) {
+  installers.push(offer);
+  return () => {
+    const at = installers.lastIndexOf(offer);
+    if (at >= 0) installers.splice(at, 1);
+  };
 }
 
 /** Starts it: the usual way, or by what was handed over (an invite being taken up). */
@@ -215,6 +230,7 @@ export interface LaunchScreen {
   dark(splash: boolean): void; // (splash: with the startup splash)
   done(): void;
   notice(n: LaunchNotice): void;
+  question(q: LaunchQuestion): void;
   status(s: LaunchStep | null): void;
 }
 
@@ -223,6 +239,13 @@ export interface LaunchStep {
   text: string;
   note?: string;
   skip?: () => void; // it can be skipped
+}
+
+/** Steam asking whether to go on, in its own words. */
+export interface LaunchQuestion {
+  text: string;
+  accept(): void;
+  refuse(): void;
 }
 
 /** What Steam has to say about a game before it starts: it waits to be told to go on, or not to. */
@@ -255,6 +278,7 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen, start?: () => voi
   let noticeDue = false; // Steam's been asked for its notices: one in its queue, or its going to the game's page, is it showing one
   let giveUp: ReturnType<typeof setTimeout>;
   let starting = false; // Steam's at its steps before the game
+  let otherHeld = false; // Steam's question about another computer's session, kept from its box: the XMB's to answer
   let asking: { request: string; timer: ReturnType<typeof setTimeout> } | undefined; // a question Steam may be putting up
   const notAsking = () => {
     clearTimeout(asking?.timer);
@@ -345,6 +369,15 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen, start?: () => voi
     unpatch();
     muteSteamSounds(false);
     if (!showing) musicRelease();
+    // (given up with its question unanswered: nothing else would ever answer it)
+    if (otherHeld && action !== undefined) {
+      otherHeld = false;
+      try {
+        SteamClient.Apps.CancelGameAction(action);
+      } catch {
+        /* past that */
+      }
+    }
     const go = held;
     held = null;
     go?.();
@@ -385,6 +418,7 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen, start?: () => voi
       action = id;
       starting = true;
       waitForGame(SILENT_MS);
+      holdOtherSession(id, () => (otherHeld = !finished));
     }),
   );
   on(() =>
@@ -410,8 +444,25 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen, start?: () => voi
   );
   // Steam has something to ask or tell (a launch option, a cloud conflict, an error): it has to be seen.
   on(() =>
-    SteamClient.Apps.RegisterForGameActionUserRequest((id: number, game: string, _action: string, request: string) => {
+    SteamClient.Apps.RegisterForGameActionUserRequest((id: number, game: string, _action: string, request: string, details?: string) => {
       if (id !== action && game && String(game) !== String(g.gameid)) return; // (another game's)
+      if (request === OTHER_SESSION && otherHeld && id === action && !finished) {
+        notAsking();
+        screen.question({
+          text: otherSessionText(g.name, details ?? ""),
+          accept: () => {
+            if (finished || !otherHeld) return;
+            otherHeld = false;
+            try {
+              endOtherSession(id, g.appid);
+            } catch {
+              finish(false);
+            }
+          },
+          refuse: () => abort(),
+        });
+        return;
+      }
       noticeDue = request === NOTICES;
       if (noticeDue) action = id;
       if (ASKS.has(request) && !finished) {
@@ -424,6 +475,7 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen, start?: () => voi
   const abort = () => {
     if (showing || finished) return;
     held = null; // (not to the game's page)
+    otherHeld = false; // (cancelled below)
     finish(false);
     abortLaunch(g, action);
   };

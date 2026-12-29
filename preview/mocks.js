@@ -643,6 +643,11 @@
     RegisterForNotifyResumeFromSuspend: (cb) => (wakes.add(cb), { unregister: () => wakes.delete(cb) }),
   };
 
+  // Steam's list of launches under way, with its object for the one the preview makes (?elsewhere).
+  const actionWatchers = { start: new Set(), ask: new Set() };
+  const launching = { OnGameActionUserRequest: () => toast("Steam's own box") };
+  window.__gameActions = { m_mapGameActions: new Map([[1, launching]]), ShowGameLaunchingDialog() {} };
+
   window.SteamClient = {
     GameSessions: { RegisterForAppLifetimeNotifications: (cb) => (lifetimes.add(cb), { unregister: () => lifetimes.delete(cb) }) },
     User: { RestartAsUser: (name) => toast("RestartAsUser(" + name + ")"), RestartToLoginScreen: () => toast("RestartToLoginScreen()") },
@@ -657,7 +662,22 @@
       },
     ),
     Apps: {
-      RunGame: (id) => (toast("RunGame(" + id + ")"), window.__gameReady()),
+      // ?elsewhere: the account's already playing on another computer, so Steam asks before going on.
+      RunGame: (id) => {
+        toast("RunGame(" + id + ")");
+        launching.OnGameActionUserRequest = () => toast("Steam's own box"); // (each launch has its own)
+        if (!new URLSearchParams(location.search).has("elsewhere")) return window.__gameReady();
+        actionWatchers.start.forEach((cb) => cb(1, String(id), "LaunchApp"));
+        setTimeout(() => {
+          const asked = [String(id), "LaunchApp", "KickingOtherSession", "Wallpaper Engine"];
+          launching.OnGameActionUserRequest(...asked);
+          actionWatchers.ask.forEach((cb) => cb(1, ...asked));
+        }, 300);
+      },
+      RegisterForGameActionStart: (cb) => (actionWatchers.start.add(cb), { unregister: () => actionWatchers.start.delete(cb) }),
+      RegisterForGameActionUserRequest: (cb) => (actionWatchers.ask.add(cb), { unregister: () => actionWatchers.ask.delete(cb) }),
+      ContinueGameAction: (a, what) => (toast("ContinueGameAction(" + what + ")"), window.__gameReady()),
+      CancelGameAction: () => toast("CancelGameAction()"),
       LoadEula: async () => [{ id: "eula_0", url: "http://preview.invalid/eula/0", version: 1 }],
       MarkEulaAccepted: (a, id, v) => toast("MarkEulaAccepted(" + a + ")"),
       GetMyAchievementsForApp: async (appid) => {
@@ -1086,10 +1106,10 @@
       },
     };
     window.__installer = installer;
-    const modules = { install: () => "BShowDiskSettingsForInstall", bt: () => "BluetoothManager.GetState#1", btstore: () => "RequestDiscovery", netdlg: () => "band_filter", sleep: () => "SleepManager.NotifyResumeFromSuspend#1" };
+    const modules = { actions: () => "m_mapGameActions", install: () => "BShowDiskSettingsForInstall", bt: () => "BluetoothManager.GetState#1", btstore: () => "RequestDiscovery", netdlg: () => "band_filter", sleep: () => "SleepManager.NotifyResumeFromSuspend#1" };
     // (Steam's network Connect dialog, as it's shown: a function of its props and window.)
     const netDialog = new Function("return function M(e={},t){window.__netDialog(e,window,t)}")();
-    const req = (id) => (id === "install" ? { I: installer } : id === "bt" ? { RF: service } : id === "btstore" ? { Y4: store } : id === "netdlg" ? { V: netDialog } : id === "sleep" ? { $P: sleepService } : undefined);
+    const req = (id) => (id === "actions" ? { I: window.__gameActions } : id === "install" ? { I: installer } : id === "bt" ? { RF: service } : id === "btstore" ? { Y4: store } : id === "netdlg" ? { V: netDialog } : id === "sleep" ? { $P: sleepService } : undefined);
     req.m = modules;
     window.webpackChunksteamui = { push: ([, , run]) => run(req) };
   }

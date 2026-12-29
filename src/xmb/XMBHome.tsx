@@ -81,7 +81,7 @@ import { ConfirmScreen, Page, WAIT_RULE_BOTTOM, WAIT_RULE_TOP } from "./pages";
 import messagePng from "../icons/message.png";
 import { useBannerShowing } from "../notifications";
 import onlinePng from "../icons/online.png";
-import { justUpdated, useSelfUpdate } from "../selfUpdate";
+import { useSelfUpdate } from "../selfUpdate";
 import { PluginUpdateScreen } from "./PluginUpdateScreen";
 import { GAME_GROUPS, GAME_SORTS, SHOT_VIEWS, VIDEO_GROUPS, buildCategories, Category, friendsCategory, inGameCategories, inGameId, Item, letterFrom, GAME_COLUMNS, GameColumn, columnOf, screenshotsCategory, settingsCategory, SubOption, systemUpdateItem, pluginUpdateItem } from "./model";
 import { RunMark } from "./RunMark";
@@ -345,7 +345,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const [info, setInfo] = useState<{ title: string; lines: [string, string][] } | null>(null); // Information
   const [setup, setSetup] = useState<Game | null>(null); // a game about to be installed: its warning, and where to
   const [updating, setUpdating] = useState(false); // System Update, in place of the XMB
-  const [pluginUpdating, setPluginUpdating] = useState(() => !!justUpdated()); // (Cross-Deck-Bar Update: back, if it's just been installed)
+  const [pluginUpdating, setPluginUpdating] = useState(false); // (Cross-Deck-Bar Update)
   const [updateGoing, setUpdateGoing] = useState(false); // (one's being downloaded in it)
   const [viewing, setViewing] = useState(false); // the selected screenshot, full screen
   const [chatting, setChatting] = useState<number | null>(null); // the friend whose messages are shown (their account)

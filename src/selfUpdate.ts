@@ -149,7 +149,7 @@ const under = (): Under | null => {
 };
 export const expectUpdate = (version: string) => void ((globalThis as any).__crossDeckBarUpdate = { version, at: Date.now(), done: false });
 export const forgetUpdate = () => void delete (globalThis as any).__crossDeckBarUpdate;
-/** The version that's just been installed from the XMB, not yet acknowledged (null: none). */
+/** The version that's just been installed from the XMB, its page not yet left (null: none). */
 export const justUpdated = (): string | null => (under()?.done ? under()!.version : null);
 /** Called as a copy of the plugin starts: whether it's the one an update from the XMB's page was waiting for. */
 export function arrivedAsUpdate(): boolean {

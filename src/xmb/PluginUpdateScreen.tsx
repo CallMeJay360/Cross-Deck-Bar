@@ -1,6 +1,6 @@
 // Cross-Deck-Bar Update, laid out as System Update's page: it looks for a newer release, shows what's in it (✕ to update,
 // ○ to leave it), downloads it with a bar, has Decky install it (✕ here is the yes: Decky's own box isn't shown), and then
-// restarts the home screen on ✕.
+// says it's done as the home screen restarts, which leaves you on the XMB.
 import { GamepadButton } from "@decky/ui";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { checkSelfUpdate, expectUpdate, forgetUpdate, installSelfUpdate, justUpdated, OFFLINE, selfUpdate, updateAvailable, useSelfUpdate } from "../selfUpdate";
@@ -15,6 +15,7 @@ const TEXT = { left: 218, top: 262, width: 880, height: 260 }; // ten lines
 const LINE = 26;
 const BAR = { left: 308.5, width: 663, top: 398 };
 const INSTALL_MS = 90000; // Decky has this long to start the new copy
+const DONE_MS = 2500; // "Update complete", if the new copy's redraw hasn't taken the screen away by then
 
 /** A release's notes (GitHub's Markdown) as plain lines. */
 const plain = (notes: string) =>
@@ -30,8 +31,7 @@ const plain = (notes: string) =>
 export function PluginUpdateScreen({ input, close }: { input: { current: MenuInput | undefined }; close: () => void }) {
   useSelfUpdate();
   const u = selfUpdate();
-  const [installed] = useState(justUpdated);
-  const [going, setGoing] = useState<"" | "download" | "install" | "done">(installed ? "done" : "");
+  const [going, setGoing] = useState<"" | "download" | "install" | "done">("");
   const [percent, setPercent] = useState(0);
   const [failed, setFailed] = useState("");
   const [boxed, setBoxed] = useState(false); // (Decky's box is up after all: it couldn't be answered here)
@@ -39,7 +39,7 @@ export function PluginUpdateScreen({ input, close }: { input: { current: MenuInp
   const here = useRef(true);
   useEffect(() => {
     here.current = true;
-    if (!installed) void checkSelfUpdate().then(() => here.current && setLooked(true));
+    void checkSelfUpdate().then(() => here.current && setLooked(true));
     return () => void (here.current = false);
   }, []);
   // (the new copy says when it's started; this may still be the old one, which is left on screen)
@@ -58,6 +58,17 @@ export function PluginUpdateScreen({ input, close }: { input: { current: MenuInp
       if (late) clearTimeout(late);
     };
   }, [going, boxed]);
+
+  // Nothing to press once it's in: back to the XMB of its own accord.
+  useEffect(() => {
+    if (going !== "done") return;
+    const t = setTimeout(() => {
+      forgetUpdate();
+      close();
+      reloadHome();
+    }, DONE_MS);
+    return () => clearTimeout(t);
+  }, [going]);
 
   const step = going || (failed ? "failed" : !looked ? "checking" : u.error ? "failed" : updateAvailable() ? "notes" : "none");
 
@@ -84,13 +95,6 @@ export function PluginUpdateScreen({ input, close }: { input: { current: MenuInp
       setFailed(e instanceof Error ? e.message : String(e));
     }
   };
-  const restart = () => {
-    playSound("open");
-    forgetUpdate();
-    void checkSelfUpdate(true); // (asked of the new copy's backend, which knows its own version)
-    close();
-    reloadHome();
-  };
 
   input.current = {
     dir: (e) => {
@@ -106,7 +110,6 @@ export function PluginUpdateScreen({ input, close }: { input: { current: MenuInp
     ok: (e) => {
       consume(e);
       if (step === "notes") void start();
-      else if (step === "done") restart();
       else if (step === "none") {
         playSound("back");
         close();
@@ -119,8 +122,7 @@ export function PluginUpdateScreen({ input, close }: { input: { current: MenuInp
     },
     back: (e) => {
       consume(e);
-      if (step === "done") return restart();
-      if (step === "download" || (step === "install" && !boxed)) return; // (agreed to: seen through)
+      if (step === "done" || step === "download" || (step === "install" && !boxed)) return; // (agreed to: seen through)
       playSound("back");
       if (step === "install") forgetUpdate(); // (turned down in Decky's box, say)
       close();
@@ -134,7 +136,7 @@ export function PluginUpdateScreen({ input, close }: { input: { current: MenuInp
       </div>
     </div>
   );
-  const ok = step === "notes" ? "Update" : step === "none" ? "OK" : step === "failed" ? "Try Again" : step === "done" ? "Restart" : "";
+  const ok = step === "notes" ? "Update" : step === "none" ? "OK" : step === "failed" ? "Try Again" : "";
   const back = step === "download" || step === "done" || (step === "install" && !boxed) ? "" : step === "none" || step === "install" ? "Back" : "Cancel";
   const thumb = Math.max(16, (TEXT.height * TEXT.height) / (TEXT.height + scroll.most));
   return (
@@ -164,7 +166,7 @@ export function PluginUpdateScreen({ input, close }: { input: { current: MenuInp
             <ProgressBar at={BAR} pct={100} gap={14} />
           </>
         )}
-        {step === "done" && message(`Update complete. Cross-Deck-Bar ${installed ?? u.latest} is installed.\nThe home screen will restart.`)}
+        {step === "done" && message(`Update complete. Cross-Deck-Bar ${justUpdated() ?? u.latest} is installed.\nThe home screen will restart.`)}
         {step === "notes" && (
           <>
             <div className="xmb-text" style={{ position: "absolute", left: 0, right: 0, top: 197, textAlign: "center", fontSize: 18 }}>

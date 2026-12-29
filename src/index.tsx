@@ -258,8 +258,8 @@ export default definePlugin(() => {
     return props;
   });
   const unwatchSteamButton = watchSteamButton();
-  // (updated from the XMB's page: that says it's done, and restarts the home screen when ✕ is pressed)
-  const cancelRedraw = !arrivedAsUpdate() && replaced ? redrawHome() : undefined;
+  arrivedAsUpdate(); // (tells an XMB update page still waiting that it's in)
+  const cancelRedraw = replaced ? redrawHome() : undefined;
   const unwatchUpdates = watchSelfUpdate();
   let stopped = false;
   const stop = () => {

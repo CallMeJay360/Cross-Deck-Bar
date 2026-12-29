@@ -2,6 +2,10 @@
 
 On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCallum. By CallMeJay, made with help from Claude.
 
+## Unreleased
+
+- After updating from **Settings > Cross-Deck-Bar Update**, the home screen restarts straight back to the XMB, with no **Restart** to press.
+
 ## 1.0.2
 
 ### Installing from the XMB

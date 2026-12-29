@@ -1626,7 +1626,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         ) : (
           <ThemedWave
             now={now}
-            hidden={!launching && !setup && !choosing && !screen?.install && !screen?.remove && !confirm?.game && !!bgGame?.game && bgLoaded === bgGame.id}
+            hidden={!launching && !setup && !choosing && !pairing && !screen?.install && !screen?.remove && !confirm?.game && !!bgGame?.game && bgLoaded === bgGame.id}
             covered={cartOpen || storeOpen}
             blur={blurred && !launching}
             theme={previewTheme}
@@ -1635,7 +1635,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
           />
         )}
         {/* (not behind a game installing, nor Delete's question: those are over the wave, as the PS3's) */}
-        {bgGame?.game && !setup && !choosing && !screen?.install && !screen?.remove && (
+        {bgGame?.game && !setup && !choosing && !pairing && !screen?.install && !screen?.remove && (
           <div
             key={bgGame.id}
             className="xmb-bg"

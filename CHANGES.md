@@ -6,7 +6,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ### Updating and reloading
 - When the plugin is updated or reloaded with the XMB on screen, the XMB stays on screen until the new one is drawn, without Steam's home or Library showing in between. Turn it off with **Settings > System Settings > Seamless Refresh**.
-- After an update or reload a banner says **XMB refreshed**, so you know it's in even with a game on screen.
+- After an update or reload a banner says **XMB refreshed**, so you know it refreshed even when the game is on screen.
 - An update sent to the device while the XMB or a game is on screen is now confirmed on an XMB page (✕ to update, ○ to cancel), over the game if one is running, instead of in Decky's box and side menu.
 - Fixed: after updating or reloading the plugin with a game running, the Steam button over the game played its sound but showed nothing until the game was restarted.
 

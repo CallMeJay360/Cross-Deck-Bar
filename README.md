@@ -78,7 +78,9 @@ The full details are in [CHANGES.md](CHANGES.md).
 
 ### Updating
 
-**Settings > Cross-Deck-Bar Update** (under System Update), or **Check for Update** at the bottom of the plugin's Quick Access (…) panel. It shows the release notes, downloads the new version and has Decky install it. From Settings, pressing ✕ on the release notes is your confirmation; from Quick Access, Decky asks you to confirm. You're also told once when a newer version is out. Version 1.0.0 has no updater, so install the first version that has it from the ZIP, as above.
+In the XMB, go to **Settings > Cross-Deck-Bar Update** (under System Update), or use **Check for Update** at the bottom of the plugin's Quick Access (…) panel. It shows the release notes, downloads the new version and has Decky install it. From Settings, pressing ✕ on the release notes is your confirmation; from Quick Access, Decky asks you to confirm. You're also told once when a newer version is out. Version 1.0.0 has no updater, so install the first version that has it from the ZIP, as above.
+
+> **When it checks for updates:** as Steam starts (power on, restart, account switch, and coming back from desktop mode), when you close a game, when you wake the Deck from sleep, and every few hours. You can also check yourself at any time.
 
 Turning off "Enable" or uninstalling the plugin brings Steam's normal home back.
 

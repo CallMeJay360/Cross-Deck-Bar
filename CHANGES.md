@@ -7,7 +7,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 ### Installing from the XMB
 - **Install** on a game's options no longer brings up Steam's pop-up. If Steam has a compatibility warning for the game, the XMB shows it first, in Steam's own words (✕ to install, ○ to cancel).
 - Then **Install to**: the game, its size and your drives, with Steam's default one starred and already chosen, and **Manage Storage** under them, which opens Steam's storage settings.
-- A licence agreement, if a game has one, is still shown by Steam. Installing from the Store works as before.
+- A game's licence agreement (EULA) is asked the same way: pick its language, ✕ on the text to read it full screen (○ back), then **Accept**, or ○ to cancel the install. Installing from the Store works as before.
 - Fixed: **Cancel** on a game that was still downloading for the first time left it half installed. It's now uninstalled. Cancelling an update leaves the game as it is.
 
 ### Demos and free trials

@@ -1,13 +1,14 @@
 // Before a game installs: what Steam warns of it (if anything), then which drive it goes on. In Steam's pop-up's place.
 import { GamepadButton, Navigation } from "@decky/ui";
 import { useEffect, useRef, useState } from "react";
-import { Asked, Hold, holdInstall } from "../install";
+import { Asked, Hold, holdInstall, Licence } from "../install";
 import { bytes, installGame } from "../downloads";
 import { playSound } from "../sound";
 import { steamText } from "../steamText";
 import { consume, FallbackImg } from "./common";
 import type { MenuInput } from "./GameMenu";
 import { GameTile, INSTALL_ICON } from "./installing";
+import { LicenceScreen } from "./LicenceScreen";
 import { Page } from "./pages";
 
 const LIST = { left: 600, width: 530, top: 262, row: 70 };
@@ -38,17 +39,23 @@ export function InstallSetup({ input, appid, title, art, go, close }: Props) {
   const [asked, setAsked] = useState<Asked | null>(null);
   const [warned, setWarned] = useState(false); // (its warning's been read: on to the drives)
   const [sel, setSel] = useState(0); // (a drive; past the last, Manage Storage)
+  const [licences, setLicences] = useState<Licence[] | null>(null); // to be agreed to
+  const [agreed, setAgreed] = useState(false);
+  const licenceInput = useRef<MenuInput>();
   const hold = useRef<Hold | null>(null);
   const done = useRef(false);
   useEffect(() => {
-    hold.current = holdInstall(
-      appid,
-      (a) => {
+    hold.current = holdInstall(appid, {
+      asked: (a) => {
         setSel(Math.max(0, a.drives.findIndex((d) => d.index === a.chosen)));
         setAsked(a);
       },
-      () => ((done.current = true), go()),
-    );
+      licences: (l) => {
+        setAgreed(false);
+        setLicences(l);
+      },
+      done: () => ((done.current = true), go()),
+    });
     if (!hold.current) {
       // (Steam's manager not found: its own pop-up, as before)
       done.current = true;
@@ -68,10 +75,14 @@ export function InstallSetup({ input, appid, title, art, go, close }: Props) {
     hold.current?.cancel();
     close();
   };
+  // (between a drive chosen, or a licence accepted, and what Steam does next)
+  const [going, setGoing] = useState(false);
+  const waiting = agreed || (going && !licences);
   input.current = {
     dir: (e) => {
+      if (licences && !agreed) return licenceInput.current?.dir(e);
       consume(e);
-      if (!asked || warning) return;
+      if (!asked || warning || waiting) return;
       const b = e.detail?.button;
       const next = sel + (b === GamepadButton.DIR_DOWN ? 1 : b === GamepadButton.DIR_UP ? -1 : 0);
       if (next !== sel && next >= 0 && next <= drives.length) {
@@ -80,8 +91,9 @@ export function InstallSetup({ input, appid, title, art, go, close }: Props) {
       }
     },
     ok: (e) => {
+      if (licences && !agreed) return licenceInput.current?.ok(e);
       consume(e);
-      if (!asked || e?.detail?.is_repeat) return;
+      if (!asked || waiting || e?.detail?.is_repeat) return;
       if (warning) {
         playSound("open");
         return setWarned(true);
@@ -93,11 +105,11 @@ export function InstallSetup({ input, appid, title, art, go, close }: Props) {
       }
       if (!drives[sel].fits) return playSound("error");
       playSound("open");
-      done.current = true;
+      setGoing(true);
       hold.current?.confirm(drives[sel].index);
-      go();
     },
     back: (e) => {
+      if (licences && !agreed) return licenceInput.current?.back(e);
       consume(e);
       playSound("back");
       cancel();
@@ -108,11 +120,24 @@ export function InstallSetup({ input, appid, title, art, go, close }: Props) {
   const shown = drives.slice(first, first + SHOWN);
   const size = asked?.size ? bytes(asked.size) : "";
   const line = { position: "absolute", left: INSTALL_ICON.left - 60, width: INSTALL_ICON.width + 120, textAlign: "center", fontSize: 16, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } as const;
+  if (licences && !agreed)
+    return (
+      <LicenceScreen
+        input={licenceInput}
+        licences={licences}
+        title={title}
+        accept={() => {
+          setAgreed(true);
+          hold.current?.accept();
+        }}
+        cancel={cancel}
+      />
+    );
   return (
     <Page
       title={{ text: "Downloads", icon: "downloads" }}
       hints={
-        asked
+        asked && !waiting
           ? [
               ["face-dn", managing ? "Enter" : "Install", 480],
               ["face-rt", "Cancel", 770],
@@ -120,12 +145,12 @@ export function InstallSetup({ input, appid, title, art, go, close }: Props) {
           : [["face-rt", "Cancel", 690]]
       }
     >
-      {!asked && (
+      {(!asked || waiting) && (
         <div className="xmb-text" style={{ position: "absolute", left: 0, width: 1280, top: 385, textAlign: "center", fontSize: 18 }}>
           Please wait...
         </div>
       )}
-      {warning && (
+      {warning && !waiting && (
         <div className="xmb-text" style={{ position: "absolute", left: 220, width: 840, top: 170, bottom: 80, display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", gap: 20, textAlign: "center", fontSize: 19, lineHeight: "28px", overflow: "hidden" }}>
           <div style={{ fontSize: 26 }}>{warning.title}</div>
           <Mark kind={warning.kind} />
@@ -137,7 +162,7 @@ export function InstallSetup({ input, appid, title, art, go, close }: Props) {
           ))}
         </div>
       )}
-      {asked && !warning && (
+      {asked && !warning && !waiting && (
         <>
           <div style={{ position: "absolute", ...INSTALL_ICON, display: "flex", alignItems: "center", justifyContent: "center" }}>
             <FallbackImg srcs={art} style={{ width: 214, height: 100, objectFit: "cover", borderRadius: 3, boxShadow: "0 2px 10px rgba(0,0,0,.4)" }} fallback={<GameTile name={title} />} />
@@ -188,9 +213,11 @@ export function InstallSetup({ input, appid, title, art, go, close }: Props) {
             className={managing ? "xmb-pulse" : undefined}
             style={{
               position: "absolute",
-              left: LIST.left + LIST.width / 2 - 114,
+              left: LIST.left + LIST.width / 2,
               top: 556,
-              width: 228,
+              transform: "translateX(-50%)",
+              padding: "0 14px",
+              whiteSpace: "nowrap",
               height: 32,
               lineHeight: "31px",
               textAlign: "center",

@@ -658,6 +658,8 @@
     ),
     Apps: {
       RunGame: (id) => (toast("RunGame(" + id + ")"), window.__gameReady()),
+      LoadEula: async () => [{ id: "eula_0", url: "http://preview.invalid/eula/0", version: 1 }],
+      MarkEulaAccepted: (a, id, v) => toast("MarkEulaAccepted(" + a + ")"),
       GetMyAchievementsForApp: async (appid) => {
         await new Promise((r) => setTimeout(r, 250));
         if (appid >= 0x80000000) return { result: 1, data: { rgAchievements: [] } }; // (Steam has none for non-Steam games)
@@ -1075,6 +1077,10 @@
       BShowDeckCompatForInstall: (id) => (window.__compat(id) ?? 3) !== 3,
       BShowDiskSettingsForInstall: () => true,
       StartRequestedInstall: async () => window.__installs.ContinueInstall(),
+      m_InstallManager: null,
+      GetInstallManager() {
+        return this.m_InstallManager;
+      },
       ResetInstallState() {
         this.m_unAppIDExpectedInstall = 0;
       },
@@ -1113,6 +1119,14 @@
     removed = new Set(),
     installing = new Set();
   // (Install on a game: it becomes the one going, from nothing, at 15 MB/s)
+  // Its licence: made-up words, in the two languages asked for.
+  const realFetch = window.fetch.bind(window);
+  window.fetch = (u, o) => {
+    if (!String(u).includes("/eula/")) return realFetch(u, o);
+    const lang = new URL(u).searchParams.get("eulaLang");
+    const content = "[b]END USER LICENCE AGREEMENT[/b]\n\n" + Array.from({ length: 40 }, (_, i) => i + 1 + ". " + (lang === "french" ? "Ceci est un exemple de clause du contrat de licence." : "This is a sample clause of the licence agreement, for the preview only.")).join("\n\n");
+    return Promise.resolve({ json: async () => ({ content, eulaLang: lang, rgLanguages: ["english", "french"] }) });
+  };
   let wizard;
   // (Baldur's Gate is verified, Cyberpunk unsupported, Dota 2 not yet rated)
   window.__compat = (id) => ({ 1091500: 1, 570: 0, 1190000: 2 })[id];
@@ -1135,6 +1149,10 @@
     ContinueInstall: () => {
       const a = wizard.rgApps[0].nAppID;
       toast("ContinueInstall()");
+      // (Cyberpunk has a licence to agree to first)
+      const licensed = a === 1091500 && !wizard.agreed;
+      setTimeout(() => (window.__installer.m_InstallManager = { eInstallState: licensed ? 8 : 14, currentAppID: a }), 600); // (slow to move on, as Steam can be)
+      if (licensed) return void (wizard.agreed = true);
       setTimeout(() => {
         installing.add(a);
         Object.assign(overview, {

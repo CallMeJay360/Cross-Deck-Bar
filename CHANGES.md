@@ -4,13 +4,17 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## Unreleased
 
+### Updating and reloading
 - When the plugin is updated or reloaded with the XMB on screen, the XMB stays on screen until the new one is drawn, without Steam's home or Library showing in between. Turn it off with **Settings > System Settings > Seamless Refresh**.
-- Over a game, ○ on a message opened from its banner goes straight back to the game.
 - After an update or reload a banner says **XMB refreshed**, so you know it's in even with a game on screen.
 - An update sent to the device while the XMB or a game is on screen is now confirmed on an XMB page (✕ to update, ○ to cancel), over the game if one is running, instead of in Decky's box and side menu.
 - Fixed: after updating or reloading the plugin with a game running, the Steam button over the game played its sound but showed nothing until the game was restarted.
+
+### Notifications
 - **PS3 Notification Timer** under **Settings > Notification Settings**: how long each kind of PS3 banner stays on screen (friend online, friend starts a game, messages, trophies, downloads and updates, voice chat, system warnings), in steps of 1 second. They start at Steam's own times and are kept through updates.
-- **Press the Steam button to view:** while a trophy or friend message banner is up, the button opens that game's trophy page on the trophy just earned, or the message in the XMB's chat. The trophy page no longer has Steam's top bar over it. The banner says so, showing the PlayStation button with the PlayStation or XMB controller symbols.
+- **Press the Steam button to view:** trophy and friend message banners now tell you which button to press (the PlayStation button if you use PlayStation or XMB controller symbols, STEAM if you use Steam symbols). Press it while the banner is up to open the trophy you just earned, or the message in the XMB's chat.
+- Over a game, ○ on a message opened from its banner goes straight back to the game.
+- Fixed: the trophy page no longer has Steam's top bar over it.
 
 ### Installed here, or streamed from your PC
 - **Group Content > Locally Installed** (also a step of □): only the games installed on this device.

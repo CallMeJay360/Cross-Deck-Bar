@@ -1,5 +1,6 @@
 // The XMB's columns and items. Built fresh from Steam's stores each time the
 // home is shown, so new installs / collections appear without a restart.
+import { BANNER_KINDS, bannerSeconds, bannerSecondsChoices, setBannerSeconds } from "../bannerTime";
 import { showAddFriend } from "../addFriend";
 import { addVideoFolder, allVideos, openClip, removeVideoFolder, Video } from "../videos";
 import { DATE_FORMATS, formatDateTime, TIME_FORMATS } from "../datetime";
@@ -878,6 +879,23 @@ const notificationFolder: Item = {
       () => getSettings().notificationSound,
       (on) => updateSettings({ notificationSound: on }),
     ),
+    {
+      id: "ntf-timer",
+      label: "PS3 Notification Timer",
+      description: "Sets how long each kind of PS3 banner stays on screen.",
+      icon: "setting",
+      children: () =>
+        BANNER_KINDS.map((kind) =>
+          steamSetting(
+            `ntf-time-${kind.id}`,
+            kind.label,
+            "How long this banner stays on screen.",
+            bannerSecondsChoices(kind),
+            () => bannerSeconds(kind),
+            (v) => setBannerSeconds(kind, v),
+          ),
+        ),
+    },
   ],
 };
 

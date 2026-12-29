@@ -223,6 +223,21 @@ export const TROPHY_ROUTE = "/deckyxmb/trophies/:appid";
 let pendingTrophyApp: Game | null = null;
 
 let fromCollection = false;
+let trophyWanted = "";
+/** The trophy page on one trophy (from its banner). */
+export function openTrophy(appid: number, trophy: string) {
+  const g = gameByAppid(appid);
+  if (!g) return openSteamAchievements(appid);
+  trophyWanted = trophy;
+  openAchievements(g);
+}
+/** The trophy the page was opened for (once). */
+export function takeWantedTrophy() {
+  const t = trophyWanted;
+  trophyWanted = "";
+  return t;
+}
+
 /** The trophy page; from Trophy Collection, △ on it lists its trophies in the XMB instead. */
 export function openAchievements(g: Game, collection = false) {
   pendingTrophyApp = g;

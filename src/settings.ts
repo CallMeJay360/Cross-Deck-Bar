@@ -20,6 +20,7 @@ export interface Settings {
   sounds: boolean;
   ps3Notifications: boolean; // Steam's pop-ups as the PS3's banner, at the top right (notifications.tsx)
   notificationSound: boolean; // those play Steam's sounds (trophies chime either way)
+  bannerTimes: Record<string, number>; // seconds each kind of banner stays up, where changed (bannerTime.ts)
   gameConfirm: "launch" | "menu" | "page"; // what ✕ does on a game (△ opens its options); renamed from gameAction, so the new default applies
   installedOnly: boolean; // Game column shows installed games only
   // Folders in the Game column besides All Games (△ there to choose): Favorites, installed games, Steam's other collections
@@ -70,6 +71,7 @@ export const DEFAULTS: Settings = {
   sounds: true,
   ps3Notifications: true,
   notificationSound: false,
+  bannerTimes: {},
   gameConfirm: "launch",
   installedOnly: true,
   gameFavorites: false,

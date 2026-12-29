@@ -3,6 +3,8 @@
 // asked to put it at the top right, and what it draws there is swapped for the banner, with its own words.
 import { afterPatch } from "@decky/ui";
 import { CSSProperties, ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { timeToast } from "./bannerTime";
+import { offerView, viewOf } from "./bannerView";
 import friendsPng from "./icons/friends.png";
 import { getSettings, subscribeSettings } from "./settings";
 import { signal } from "./signal";
@@ -22,7 +24,7 @@ export const BANNER = { height: 58, min: 190, max: 281, top: 40, right: 43 };
 const INSET = { x: BANNER.right, y: BANNER.top };
 // Steam puts its own gap above a pop-up at the top, besides ours: taken away. And its window made tall enough for a
 // banner grown to fit a long message. (Both by Steam's names for them.)
-const WINDOW = ".k6iWTEEifb0-.wik-rfEIZmI- { top: 0 !important; height: 110px !important; }";
+const WINDOW = ".k6iWTEEifb0-.wik-rfEIZmI- { top: 0 !important; height: 160px !important; }";
 const STYLE_ID = "deckyxmb-popups";
 
 // Steam slides its pop-ups in from the side: the banner fades in instead (the slide's keyframes, by Steam's name for
@@ -45,7 +47,18 @@ export interface Earned {
   image?: string;
 }
 
-export function Banner({ text, friend, trophy }: { text?: string; friend?: boolean; trophy?: Earned }) {
+// Steam's own picture of the PlayStation button, for the PlayStation and XMB controller symbols.
+const PS_BUTTON = "https://steamloopback.host/steaminputglyphs/ps4_button_logo.svg";
+
+/** The Steam button as Controller Symbols has the others: the PlayStation button, or (Steam's own symbols) its name. */
+function SteamButton() {
+  if (getSettings().controllerGlyphs === "steam") {
+    return <span style={{ padding: "0 5px", border: "1px solid currentColor", borderRadius: 7, fontSize: 9.5 }}>STEAM</span>;
+  }
+  return <img src={PS_BUTTON} alt="PS" style={{ width: 16, height: 16, verticalAlign: "-4px" }} />;
+}
+
+export function Banner({ text, friend, trophy, press }: { text?: string; friend?: boolean; trophy?: Earned; press?: boolean }) {
   useEffect(() => {
     showing++;
     changed.notify();
@@ -95,6 +108,11 @@ export function Banner({ text, friend, trophy }: { text?: string; friend?: boole
           </>
         ) : (
           text
+        )}
+        {press && (
+          <div style={{ marginTop: 3, fontSize: 11.5, opacity: 0.8 }}>
+            Press <SteamButton /> to view
+          </div>
         )}
       </div>
     </div>
@@ -148,6 +166,8 @@ export function trophyOf(type: number, data: any): Earned | undefined {
 /** Steam's pop-up drawn out of sight, and the banner saying what it says. */
 function FromSteam({ type, data, children }: { type: number; data: any; children: ReactNode }) {
   const trophy = trophyOf(type, data);
+  const [view] = useState(() => viewOf(type, data));
+  useEffect(() => (view ? offerView(view) : undefined), []);
   const steams = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
   useLayoutEffect(() => {
@@ -167,7 +187,7 @@ function FromSteam({ type, data, children }: { type: number; data: any; children
       <div ref={steams} style={{ display: "none" }}>
         {children}
       </div>
-      {trophy ? <Banner trophy={trophy} /> : text && <Banner text={text} friend={FRIENDS.has(type)} />}
+      {trophy ? <Banner trophy={trophy} press={!!view} /> : text && <Banner text={text} friend={FRIENDS.has(type)} press={!!view} />}
     </div>
   );
 }
@@ -265,7 +285,16 @@ export function patchNotifications(): () => void {
       undo.push(
         wrap(store, "DispatchNextToast", (original) => function (this: any, ...a: any[]) {
           place();
+          if (banners()) timeToast(this.m_rgNotificationToasts?.[0]); // (the one it's about to show)
           return original.apply(this, a);
+        }),
+      );
+      // (those over a game come by their own queue)
+      undo.push(
+        wrap(store, "PopNextToastNotification", (original) => function (this: any, ...a: any[]) {
+          const toast = original.apply(this, a);
+          if (banners() && a[0]) timeToast(toast);
+          return toast;
         }),
       );
       place();

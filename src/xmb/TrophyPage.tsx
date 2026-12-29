@@ -16,7 +16,7 @@ import {
   TrophyGroup,
   trophySections,
   TROPHY_SORTS,
-  trophyPageFromCollection,
+  takeWantedTrophy, trophyPageFromCollection,
   trophyGame,
 } from "../library";
 import { musicFocus, musicLeave } from "../music";
@@ -227,6 +227,14 @@ export function TrophyPage({ appid }: { appid: number }) {
     if (rows[sel]?.group) setSel(Math.min(sel + 1, rows.length - 1)); // (a heading is always followed by its trophies)
   }, [rows]);
   useEffect(() => void (anchor.current = { key: rows[sel]?.key ?? "", sel }));
+  // (opened from a trophy's banner: on that trophy, once it's listed)
+  const [wanted] = useState(() => ({ id: takeWantedTrophy() }));
+  useEffect(() => {
+    const i = wanted.id ? rows.findIndex((r) => r.key === wanted.id) : -1;
+    if (i < 0) return;
+    wanted.id = "";
+    setSel(i);
+  }, [rows]);
   // (passing over the groups' headings: on to the nearest trophy that way, else back the other)
   const move = (to: number) => {
     const dir = to < sel ? -1 : 1;

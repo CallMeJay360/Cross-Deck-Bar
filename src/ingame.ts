@@ -5,6 +5,10 @@
 // Steam's button is taken only then, on that page: anywhere else, or with a menu of Steam's open, it does what it always did.
 // (Names confirmed on device 2026-12.)
 import { call } from "@decky/api";
+import { takeView } from "./bannerView";
+import { showChat } from "./chat";
+import { openChat } from "./inbox";
+import { openTrophy } from "./library";
 import { getSettings, subscribeSettings } from "./settings";
 import { signal } from "./signal";
 import { playSound } from "./sound";
@@ -237,6 +241,37 @@ function wrap(target: any, name: string, make: (next: (...a: any[]) => any) => (
   };
 }
 
+const CHAT_TRIES = 20; // (the XMB just opened: asked again till it's there)
+const CHAT_AGAIN_MS = 150;
+
+/** The XMB's message screen as soon as there's an XMB to show it; Steam's chat if none comes. */
+function chatSoon(account: number, tries = CHAT_TRIES) {
+  if (showChat(account)) return;
+  if (tries <= 0) return openChat(account);
+  setTimeout(() => chatSoon(account, tries - 1), CHAT_AGAIN_MS);
+}
+
+/** The Steam button while a trophy's or a message's banner is up: opens what it's about. False if there's none. */
+function viewBanner(win: any): boolean {
+  const view = takeView();
+  if (!view) return false;
+  playSound("options");
+  closeHomeMenu();
+  const overAGame = !!gameOf(win) && win.m_history?.location?.pathname === IN_GAME_ROUTE;
+  if (view.kind === "chat") {
+    // (over a game: the XMB over it, the message on that)
+    if (overAGame) setOpen(win);
+    else if (showChat(view.account)) return true;
+    else mainHistory()?.push(HOME_ROUTE);
+    setTimeout(() => chatSoon(view.account), CHAT_AGAIN_MS);
+  } else {
+    const open = () => openTrophy(view.appid, view.trophy);
+    if (overAGame) goHomeThen(open); // (the game left running behind)
+    else open();
+  }
+  return true;
+}
+
 /** Takes the Steam button in a window of Steam's; `used()`: a press Steam tells of now is the end of it held down. */
 function hook(win: any, used: () => boolean, moused: () => boolean): () => void {
   let pressed = false; // (in the Steam button's own handling: Steam opens its main menu from there last)
@@ -262,6 +297,7 @@ function hook(win: any, used: () => boolean, moused: () => boolean): () => void 
         function (this: any, menu: number, ...rest: any[]) {
           const ours = openIn === win && win.MenuStore.GetOpenSideMenu() === 0;
           if (pressed && menu === MAIN_MENU && moused()) return; // (the button was for the mouse)
+          if (pressed && menu === MAIN_MENU && !used() && win.MenuStore.GetOpenSideMenu() === 0 && viewBanner(win)) return;
           if (pressed && ours && menuPad !== null && used()) return;
           if (pressed && menu === MAIN_MENU && homePad !== null && !openIn) {
             if (used()) return;

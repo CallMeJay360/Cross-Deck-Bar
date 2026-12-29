@@ -12,6 +12,7 @@ import { getSettings, initSettings, subscribeSettings, updateSettings, useSettin
 import { shuffleAtStart, watchThemeShuffle } from "./shuffle";
 import { startControllerGlyphs } from "./glyphs";
 import { patchSteamSounds } from "./sound";
+import { mainHistory } from "./system";
 import { initThemes } from "./themes";
 import { Icon } from "./xmb/icons";
 import { Glyph } from "./xmb/common";
@@ -168,10 +169,28 @@ function TrophyRoute() {
   );
 }
 
+const REDRAW_AFTER_MS = 1500; // (the new copy's settings read and its patches in)
+
+/**
+ * A home screen already on show is still the earlier copy's, after an update or reload: gone to the Library and back, it's
+ * drawn anew. Left alone anywhere else (it's drawn anew on the way there), or with a game running. Returns what calls it off.
+ */
+function redrawHome(): () => void {
+  const timer = setTimeout(() => {
+    const history = mainHistory();
+    if (history?.location?.pathname !== HOME_ROUTE || (globalThis as any).SteamUIStore?.RunningApps?.length) return;
+    history.replace("/library");
+    setTimeout(() => history.location.pathname === "/library" && history.replace(HOME_ROUTE), 500);
+  }, REDRAW_AFTER_MS);
+  return () => clearTimeout(timer);
+}
+
 export default definePlugin(() => {
   // Decky can start the plugin twice over (as one's installed), never dismounting the first: that copy would carry on,
   // deaf to the switches. So whatever's still running is stopped first (noted on Steam's window, which outlasts it).
   const running = globalThis as any;
+  // An earlier copy has run since Steam started (__xmbStarted: the mark 1.0.0 left too; read before shuffleAtStart sets it).
+  const replaced = !!(running.__crossDeckBarStop || running.__xmbStarted);
   try {
     running.__crossDeckBarStop?.();
   } catch (e) {
@@ -200,10 +219,12 @@ export default definePlugin(() => {
     return props;
   });
   const unwatchSteamButton = watchSteamButton();
+  const cancelRedraw = replaced ? redrawHome() : undefined;
   let stopped = false;
   const stop = () => {
     if (stopped) return;
     stopped = true;
+    cancelRedraw?.();
     unwatchSteamButton();
     unwatchOff();
     unwatchShuffle();

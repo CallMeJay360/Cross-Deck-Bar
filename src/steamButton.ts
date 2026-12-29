@@ -6,9 +6,11 @@ import { findExport, lookup } from "./webpack";
 
 declare const SteamClient: any;
 
-const HOLD_MS = 1000;
+const HOLD_MS = 3000;
 const RELEASE_MS = 400;
 const BUTTONS_FLOW = { flow_mode: 0 }; // (the buttons alone: not the sticks, pads and gyro)
+const AXES_FLOW = { flow_mode: 1 }; // (the sticks, pads and triggers: followed only while the button's down)
+const STICK_MOVED = 0.3; // of the way from the middle to the edge (less can be a stick's own drift)
 const HANDLED = 1; // (what a message's handler answers)
 
 const service = lookup<any>(() =>
@@ -75,22 +77,49 @@ const otherDown = (b: Record<string, unknown>) =>
   Object.keys(b).some((k) => b[k] === true && k !== "button_steam" && /^(button_|dpad_|[lr][45]$)|_(click|bumper|trigger)$/.test(k));
 
 /**
- * Calls `held` once the Steam button's been held alone for a second, with the controller's index, while `wanted()`:
- * the controllers are followed only then. `check` is to be called now and then, for that and as controllers come and go.
+ * Calls `held` once the Steam button's been held alone for three seconds, with the controller's index, while `wanted()`:
+ * the controllers are followed only then. A stick moved meanwhile (the mouse, with Steam's button) puts it off till the
+ * next press. `check` is to be called now and then, for that and as controllers come and go.
  */
-export function watchHold(wanted: () => boolean, held: (index: number) => void): { check(): void; heldNow(): boolean; stop(): void } {
+export function watchHold(
+  wanted: () => boolean,
+  held: (index: number) => void,
+): { check(): void; heldNow(): boolean; mousedNow(): boolean; stop(): void } {
   const followed = new Map<number, string>(); // by index: its serial number (another can take its place)
-  const holding = new Map<number, ReturnType<typeof setTimeout> | "held" | null>(); // the button down ("held": long enough; null: a shortcut)
+  // the button down ("held": long enough; "mouse": a stick moved first; null: a shortcut)
+  const holding = new Map<number, ReturnType<typeof setTimeout> | "held" | "mouse" | null>();
+  const sticks = new Set<number>(); // the controllers whose sticks are followed
   const registered: { unregister?: () => void }[] = [];
   let releasedAt = 0;
+  let mousedAt = 0;
 
+  const followSticks = (index: number) => {
+    if (sticks.has(index)) return;
+    sticks.add(index);
+    try {
+      void Promise.resolve(service()?.StartControllerStateFlow({ controller_index: index, ...AXES_FLOW })).catch(() => {});
+    } catch {
+      /* not followed */
+    }
+  };
+  const leaveSticks = (index: number) => {
+    if (!sticks.delete(index)) return;
+    try {
+      void Promise.resolve(service()?.EndControllerStateFlow({ controller_index: index, ...AXES_FLOW })).catch(() => {});
+    } catch {
+      /* gone */
+    }
+  };
+  // (the wait's over, one way or another)
   const stopTimer = (index: number) => {
     const h = holding.get(index);
-    if (h && h !== "held") clearTimeout(h);
+    if (typeof h !== "string" && h) clearTimeout(h);
+    leaveSticks(index);
   };
   const letGo = (index: number) => {
     stopTimer(index);
     if (holding.get(index) === "held") releasedAt = Date.now();
+    if (holding.get(index) === "mouse") mousedAt = Date.now();
     holding.delete(index);
   };
   const onButtons = (m: any) => {
@@ -99,18 +128,31 @@ export function watchHold(wanted: () => boolean, held: (index: number) => void):
     if (!followed.has(index)) return HANDLED;
     if (!b.button_steam) letGo(index);
     else if (otherDown(b)) {
-      if (holding.get(index) === "held") return HANDLED;
+      if (typeof holding.get(index) === "string") return HANDLED; // (a click of the mouse, say)
       stopTimer(index);
       holding.set(index, null);
     } else if (!holding.has(index)) {
+      if (wanted()) followSticks(index);
       holding.set(
         index,
         setTimeout(() => {
+          leaveSticks(index);
           if (!wanted()) return void holding.set(index, null);
           holding.set(index, "held");
           held(index);
         }, HOLD_MS),
       );
+    }
+    return HANDLED;
+  };
+  const onAxes = (m: any) => {
+    const a = m.Body().toObject();
+    const index = a.controller_index ?? 0;
+    if (!sticks.has(index)) return HANDLED;
+    const moved = [a.joystick_left, a.joystick_right].some((j) => Math.hypot(j?.x ?? 0, j?.y ?? 0) > STICK_MOVED);
+    if (moved) {
+      stopTimer(index);
+      holding.set(index, "mouse");
     }
     return HANDLED;
   };
@@ -126,6 +168,7 @@ export function watchHold(wanted: () => boolean, held: (index: number) => void):
     if (registered.length || !service()) return;
     try {
       registered.push(service().RegisterForNotifyButtonStateChanged(onButtons), service().RegisterForNotifyControllerPowerMenu(onPowerMenu));
+      registered.push(service().RegisterForNotifyAxesStateChanged?.(onAxes) ?? {});
     } catch (e) {
       console.warn("[DeckyXMB] Steam button held not followed", e);
     }
@@ -162,6 +205,8 @@ export function watchHold(wanted: () => boolean, held: (index: number) => void):
     },
     /** It's still down from being held, or was let go of a moment ago (Steam tells of a press as it's let go: not another one). */
     heldNow: () => [...holding.values()].includes("held") || Date.now() - releasedAt < RELEASE_MS,
+    /** Likewise for a press a stick was moved during: it was for the mouse, not for a menu. */
+    mousedNow: () => [...holding.values()].includes("mouse") || Date.now() - mousedAt < RELEASE_MS,
     stop() {
       [...followed.keys()].forEach(unfollow);
       registered.splice(0).forEach((r) => r?.unregister?.());

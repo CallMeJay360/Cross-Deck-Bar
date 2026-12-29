@@ -238,7 +238,7 @@ function wrap(target: any, name: string, make: (next: (...a: any[]) => any) => (
 }
 
 /** Takes the Steam button in a window of Steam's; `used()`: a press Steam tells of now is the end of it held down. */
-function hook(win: any, used: () => boolean): () => void {
+function hook(win: any, used: () => boolean, moused: () => boolean): () => void {
   let pressed = false; // (in the Steam button's own handling: Steam opens its main menu from there last)
   const undo = [
     wrap(
@@ -261,6 +261,7 @@ function hook(win: any, used: () => boolean): () => void {
       (next) =>
         function (this: any, menu: number, ...rest: any[]) {
           const ours = openIn === win && win.MenuStore.GetOpenSideMenu() === 0;
+          if (pressed && menu === MAIN_MENU && moused()) return; // (the button was for the mouse)
           if (pressed && ours && menuPad !== null && used()) return;
           if (pressed && menu === MAIN_MENU && homePad !== null && !openIn) {
             if (used()) return;
@@ -323,7 +324,7 @@ export function watchSteamButton(): () => void {
     for (const win of now) {
       if (hooked.has(win)) continue;
       try {
-        hooked.set(win, hook(win, used));
+        hooked.set(win, hook(win, used, hold.mousedNow));
       } catch (e) {
         hooked.set(win, () => {}); // (not tried over and over)
         console.warn("[DeckyXMB] Steam button not taken", e);

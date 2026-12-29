@@ -4,6 +4,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## Unreleased
 
+- The menu for holding the Steam button now takes three seconds instead of one, and moving a stick before then keeps it away, so the stick can be used as a mouse.
 - Starting a game while your account is already playing on another computer now asks in the XMB, in Steam's own words, instead of Steam's error box: ✕ goes on (which disconnects the other computer), ○ goes back.
 - Joining a friend (or taking up an invite) in a game that isn't installed now opens the XMB's own install screen instead of Steam's pop-up. Join again once it's installed.
 

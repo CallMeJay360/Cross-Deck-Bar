@@ -3,13 +3,17 @@
 import { call, toaster } from "@decky/api";
 import { signal } from "./signal";
 import { getSettings } from "./settings";
+import { sleepManager } from "./shuffle";
 import { isNewer } from "./updates";
 
+declare const SteamClient: any;
 declare const __PLUGIN_NAME__: string;
 declare const __PLUGIN_VERSION__: string; // (package.json's, set as it's built)
 
 const KEY = "DeckyXMB.selfUpdate";
 const FIRST_CHECK_MS = 20000; // (Wi-Fi's up by then)
+const WAKE_CHECK_MS = 15000; // (and back after a sleep)
+const GAME_CHECK_MS = 3000; // (the home screen's back)
 const EVERY_MS = 6 * 60 * 60 * 1000;
 const DECKY_UPDATE = 2; // Decky's PluginInstallType.UPDATE
 const KEPT_MS = 10 * 60 * 1000; // an update under way is forgotten after this
@@ -108,7 +112,10 @@ export function arrivedAsUpdate(): boolean {
   return true;
 }
 
-/** Looks now and then while the plugin's on, and says so once when there's a newer version. Returns what stops it. */
+/**
+ * Looks while the plugin's on: as Steam starts (power on, back from desktop mode, another account), as a game closes, on
+ * waking, and every few hours; says so once when there's a newer version. Returns what stops it.
+ */
 export function watchSelfUpdate(): () => void {
   const look = async () => {
     if (!getSettings().enabled) return;
@@ -118,10 +125,31 @@ export function watchSelfUpdate(): () => void {
     told.__crossDeckBarTold = state.latest;
     toaster.toast({ title: "Cross-Deck-Bar", body: `Version ${state.latest} is available. Update it in Settings.` });
   };
-  const first = setTimeout(look, FIRST_CHECK_MS);
+  let soon = setTimeout(look, FIRST_CHECK_MS);
+  const lookIn = (ms: number) => {
+    clearTimeout(soon);
+    soon = setTimeout(look, ms);
+  };
   const often = setInterval(look, EVERY_MS);
+  const subs: any[] = [];
+  // Neither is worth the plugin failing to load over, if Steam's internals have changed.
+  const watch = (what: string, register: () => any) => {
+    try {
+      subs.push(register());
+    } catch (e) {
+      console.warn(`[DeckyXMB] update check: ${what}`, e);
+    }
+  };
+  watch("games", () => SteamClient.GameSessions.RegisterForAppLifetimeNotifications((n: any) => n && !n.bRunning && lookIn(GAME_CHECK_MS)));
+  watch("wake", () =>
+    sleepManager()?.RegisterForNotifyResumeFromSuspend(() => {
+      lookIn(WAKE_CHECK_MS);
+      return 1; // (handled: Steam's EResult OK)
+    }),
+  );
   return () => {
-    clearTimeout(first);
+    clearTimeout(soon);
     clearInterval(often);
+    subs.forEach((s) => s?.unregister?.());
   };
 }

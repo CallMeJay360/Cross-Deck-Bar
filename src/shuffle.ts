@@ -31,7 +31,7 @@ export async function shuffleAtStart() {
 
 // Waking: Steam's sleep service says so (SteamClient has no event for it). Listened to beside Steam's own suspend store,
 // whose methods can't be replaced (they're read-only).
-const sleepManager = lookup<any>(() =>
+export const sleepManager = lookup<any>(() =>
   findExport("SleepManager.NotifyResumeFromSuspend#1", (v) => typeof v?.RegisterForNotifyResumeFromSuspend === "function" && !!v.NotifyResumeFromSuspendHandler),
 );
 

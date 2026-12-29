@@ -7,7 +7,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 ### Cross-Deck-Bar Update
 - **Settings > Cross-Deck-Bar Update**, under System Update: shows whether there's a newer release on GitHub and when it last looked. It shows the release notes (✕ to update, ○ to cancel), a download bar, and once Decky has installed it, **Update complete** and ✕ to restart the home screen.
 - The same check and update at the bottom of the plugin's Quick Access panel.
-- A notification when a newer version is out.
+- It looks by itself as Steam starts, after a game closes and on waking, and shows a notification when a newer version is out.
 - The download is checked against GitHub's checksum before Decky is given it, so a damaged one can't remove the plugin.
 
 ### Enable switch

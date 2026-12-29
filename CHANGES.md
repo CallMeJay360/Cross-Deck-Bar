@@ -2,6 +2,11 @@
 
 On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCallum. By CallMeJay, made with help from Claude.
 
+## Unreleased
+
+### Performance
+- Lighter on the device while the XMB is on screen: the glow on the selected item and the light on a running game now update 30 times a second instead of on every screen refresh. Measured on a Steam Deck with the XMB open over a game, Steam's share of the processor for drawing it roughly halved.
+
 ## 1.0.5
 
 ### Updating and reloading

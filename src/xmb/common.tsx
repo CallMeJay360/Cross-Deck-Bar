@@ -290,6 +290,25 @@ export const FONT = '"Rodin", "Motiva Sans", "Segoe UI", Arial, sans-serif';
 // The dark shadow under all text: tight below it and a wider soft one round it, so it reads over busy, bright themes.
 export const TEXT_SHADOW = "0 1px 3px rgba(0,0,0,.85), 0 0 10px rgba(0,0,0,.6)";
 
+/**
+ * The same ease-in-out, holding still between `n` points: for animations that never stop. Moving on every screen refresh,
+ * one kept Steam redrawing all the time (about half a CPU core on the Deck, over a game too); at 30 a second it's about
+ * half that and looks the same.
+ */
+const stepped = (n: number) => {
+  const curve = (s: number, a: number, b: number) => 3 * (1 - s) ** 2 * s * a + 3 * (1 - s) * s * s * b + s ** 3; // (a Bézier's x or y)
+  const ease = (x: number) => {
+    let lo = 0;
+    let hi = 1;
+    for (let i = 0; i < 20; i++) curve((lo + hi) / 2, 0.42, 0.58) < x ? (lo = (lo + hi) / 2) : (hi = (lo + hi) / 2);
+    return curve(lo, 0, 1);
+  };
+  const at = (i: number) => `${((i / n) * 100).toFixed(2)}%`;
+  return `linear(0, ${Array.from({ length: n }, (_, i) => `${ease((i + 0.5) / n).toFixed(3)} ${at(i)} ${at(i + 1)}`).join(", ")}, 1)`;
+};
+/** For half of a 1.6s pulse: 24 points, 30 a second. */
+export const PULSE_EASE = stepped(24);
+
 // The selected item's text flashes: a white glow round it swelling to bright and back, about every 1.6s.
 export const BASE_CSS = `
 .xmb-text { text-shadow: 0 0 6px rgba(255,255,255,.35), ${TEXT_SHADOW}; }
@@ -298,7 +317,7 @@ export const BASE_CSS = `
   0%,100% { text-shadow: 0 0 6px rgba(255,255,255,.5), ${TEXT_SHADOW}; }
   50% { text-shadow: 0 0 3px #fff, 0 0 8px #fff, 0 0 14px rgba(255,255,255,.75), ${TEXT_SHADOW}; }
 }
-.xmb-pulse { animation: xmbPulse 1.6s ease-in-out infinite; }
+.xmb-pulse { animation: xmbPulse 1.6s ${PULSE_EASE} infinite; }
 @keyframes xmbFade { from { opacity: 0; } }
 .xmb-enter { animation: xmbFade 220ms ease-out; }
 .xmb-wait { animation: xmbFade 250ms ease-out 150ms both; }

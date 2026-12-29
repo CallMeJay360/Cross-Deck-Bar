@@ -1,8 +1,9 @@
 // On a running game's banner, at its top left: a pulsing light, or a still pause sign while Pause Games has it frozen.
 import { isPaused, runningIds, usePaused } from "../running";
+import { PULSE_EASE } from "./common";
 
 const CSS = `
-.xmb-run { animation: xmbRun 1.6s ease-in-out infinite; }
+.xmb-run { animation: xmbRun 1.6s ${PULSE_EASE} infinite; }
 @keyframes xmbRun { 50% { transform: scale(1.4); opacity: .45; } }
 `;
 

@@ -308,6 +308,7 @@ const MARQUEE_PX_PER_S = 60; // how fast it scrolls
 const MARQUEE_MIN_S = 1.2; // (a short way, no quicker than this)
 const MARQUEE_START_S = 0.15; // before it first moves
 const MARQUEE_HOLD_S = 2; // held at either end
+const WRAP_HOLD_S = 1; // a description: held at its start, and at its end
 const GLOW_ROOM = 16; // room above and below the text for the selected one's glow (xmbPulse), which the clipping would cut square
 
 /**
@@ -315,21 +316,48 @@ const GLOW_ROOM = 16; // room above and below the text for the selected one's gl
  * scrolls back and holds, over and over. (Measured once the selection has settled: the text may grow as it's selected.)
  * The holds are a set time whatever the length, so the animation is built for each (on the GPU: a transform).
  * Selected text that fits isn't clipped at all, so its glow spreads round it freely.
+ * `wrap` (a description): it goes one way instead, the start going out of sight until the end shows, holds, jumps back
+ * to the start, holds and goes again.
  */
-export function Marquee({ text, on, className, style }: { text: string; on: boolean; className?: string; style?: CSSProperties }) {
+export function Marquee({ text, on, wrap, className, style }: { text: string; on: boolean; wrap?: boolean; className?: string; style?: CSSProperties }) {
   const ref = useRef<HTMLDivElement>(null);
   const span = useRef<HTMLSpanElement>(null);
   const [over, setOver] = useState<number | null>(null); // how far it overflows; null until measured
   useEffect(() => {
     if (!on) return setOver(null);
-    const t = setTimeout(() => {
+    let ro: ResizeObserver | undefined;
+    const measure = () => {
       const el = ref.current;
       setOver(el ? Math.max(0, el.scrollWidth - el.clientWidth) : 0);
+    };
+    const t = setTimeout(() => {
+      measure();
+      // (again if its room changes: docked to another shape of screen, say)
+      const RO = (ref.current?.ownerDocument.defaultView as any)?.ResizeObserver;
+      if (wrap && RO && ref.current) (ro = new RO(measure) as ResizeObserver).observe(ref.current);
     }, 250);
-    return () => clearTimeout(t);
+    return () => {
+      clearTimeout(t);
+      ro?.disconnect();
+    };
   }, [on, text, style?.maxWidth]);
   useEffect(() => {
     if (!over || !span.current?.animate) return;
+    if (wrap) {
+      const move = Math.max(MARQUEE_MIN_S, over / MARQUEE_PX_PER_S);
+      const total = 2 * WRAP_HOLD_S + move;
+      const end = `translateX(${-over}px)`;
+      const anim = span.current.animate(
+        [
+          { offset: 0, transform: "translateX(0)" },
+          { offset: WRAP_HOLD_S / total, transform: "translateX(0)" },
+          { offset: (WRAP_HOLD_S + move) / total, transform: end },
+          { offset: 1, transform: end },
+        ],
+        { duration: total * 1000, iterations: Infinity },
+      );
+      return () => anim.cancel();
+    }
     const move = Math.max(MARQUEE_MIN_S, over / MARQUEE_PX_PER_S);
     const total = MARQUEE_START_S + 2 * (move + MARQUEE_HOLD_S);
     const at = (s: number) => s / total; // (a time in the loop, as the fraction of it the keyframes take)
@@ -357,8 +385,8 @@ export function Marquee({ text, on, className, style }: { text: string; on: bool
         ...style,
         minWidth: 0,
         overflow: on && over === 0 ? "visible" : "hidden",
-        whiteSpace: "nowrap",
-        textOverflow: over ? "clip" : "ellipsis",
+        whiteSpace: wrap ? "pre" : "nowrap",
+        textOverflow: over || (wrap && on) ? "clip" : "ellipsis",
         padding: `${GLOW_ROOM}px 0`,
         margin: `-${GLOW_ROOM}px 0`,
       }}

@@ -4,6 +4,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## Unreleased
 
+- A highlighted description that runs off the screen now scrolls: it holds, moves left until its end shows, holds, and starts again. On screens wide enough to show it all, it stays still.
 - **Colour Shuffle** under **Theme Settings**, below Theme Shuffle. **On** picks another colour as you close a game, wake or power on, or come back from desktop mode; **On - 1 Minute** does that and also changes it every minute you're on the XMB. Off to begin with.
 - The **Black** colour's side menus are a dark silver.
 - A **Deep Purple** colour there too: purple along the top with a magenta glow at the right, black below a pinker wave, as the PS3's music visualiser shows it.

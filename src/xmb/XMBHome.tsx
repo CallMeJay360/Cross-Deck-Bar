@@ -2535,8 +2535,15 @@ function Row({
           />
         </div>
         {(on || item.download) && sub && (
-          <div className="xmb-text" style={{ fontSize: 15, opacity: 0.8, marginTop: 4, whiteSpace: "pre" }}>
-            {sub}
+          // (the selected one's scrolls if it runs off the screen: how much room there is depends on the screen's shape)
+          <div style={{ marginTop: 4, opacity: 0.8 }}>
+            {on ? (
+              <Marquee text={sub} on wrap className="xmb-text" style={{ fontSize: 15, maxWidth: `calc(${STAGE_W - textLeft - DESC_GAP}px + var(--xmb-edge, 0px))` }} />
+            ) : (
+              <div className="xmb-text" style={{ fontSize: 15, whiteSpace: "pre" }}>
+                {sub}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -2579,6 +2586,7 @@ function Row({
 // The PS3's Trophy Collection: how much of each game is earned, at the right; the selected one's bar under it, and a
 // platinum trophy beside it once it's all earned.
 const TROPHY_RIGHT = 1120;
+const DESC_GAP = 12; // a description stops this far short of the screen's edge
 const TROPHY_W = 110;
 
 function GameProgress({ appid, on, height }: { appid: number; on: boolean; height: number }) {

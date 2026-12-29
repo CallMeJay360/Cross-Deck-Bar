@@ -2,11 +2,11 @@
 // pages follow them (its controller service's state messages, sent as a button changes). Steam has a menu of its own for
 // it held (Power, with Turn Off Controller), which it says it's opening: put away when the XMB's comes instead.
 // (Names confirmed on device 2026-12.)
+import { getSettings } from "./settings";
 import { findExport, lookup } from "./webpack";
 
 declare const SteamClient: any;
 
-const HOLD_MS = 3000;
 const RELEASE_MS = 400;
 const BUTTONS_FLOW = { flow_mode: 0 }; // (the buttons alone: not the sticks, pads and gyro)
 const AXES_FLOW = { flow_mode: 1 }; // (the sticks, pads and triggers: followed only while the button's down)
@@ -77,7 +77,7 @@ const otherDown = (b: Record<string, unknown>) =>
   Object.keys(b).some((k) => b[k] === true && k !== "button_steam" && /^(button_|dpad_|[lr][45]$)|_(click|bumper|trigger)$/.test(k));
 
 /**
- * Calls `held` once the Steam button's been held alone for three seconds, with the controller's index, while `wanted()`:
+ * Calls `held` once the Steam button's been held alone for as long as Controller Settings has it, with the controller's index, while `wanted()`:
  * the controllers are followed only then. A stick moved meanwhile (the mouse, with Steam's button) puts it off till the
  * next press. `check` is to be called now and then, for that and as controllers come and go.
  */
@@ -140,7 +140,7 @@ export function watchHold(
           if (!wanted()) return void holding.set(index, null);
           holding.set(index, "held");
           held(index);
-        }, HOLD_MS),
+        }, (Number(getSettings().steamHold) || 1) * 1000),
       );
     }
     return HANDLED;

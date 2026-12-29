@@ -95,7 +95,7 @@ function QuickAccessPanel() {
             <PanelSectionRow>
               <ToggleField
                 label="XMB in games"
-                description="The Steam button opens the XMB over the game, and held for three seconds a menu to quit it. Off: Steam's own menus in games. The home screen's menu stays."
+                description="The Steam button opens the XMB over the game, and held down a menu to quit it. Off: Steam's own menus in games. The home screen's menu stays."
                 checked={s.inGame}
                 onChange={(v: boolean) => updateSettings({ inGame: v })}
               />

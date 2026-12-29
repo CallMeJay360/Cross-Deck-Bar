@@ -492,6 +492,14 @@ const controllerFolder: Item = {
         plain: true,
       },
     },
+    steamSetting(
+      "ctrl-hold",
+      "Steam Button Hold",
+      "How long Steam is held before its menu appears.",
+      [1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: n === 1 ? "1 second" : `${n} seconds` })),
+      () => getSettings().steamHold,
+      (v) => updateSettings({ steamHold: v }),
+    ),
     {
       id: "ctrl-all",
       label: "All Controller Settings",

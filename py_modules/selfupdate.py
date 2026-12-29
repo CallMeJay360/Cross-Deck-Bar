@@ -3,10 +3,12 @@ Cross-Deck-Bar's own updates, from its GitHub releases. The ZIP is downloaded an
 it: Decky removes the old version before it looks at a download's checksum, so a bad one would leave no plugin at all.
 """
 
+import errno
 import functools
 import hashlib
 import json
 import os
+import socket
 import ssl
 import urllib.error
 import urllib.request
@@ -16,6 +18,9 @@ LATEST = "https://api.github.com/repos/CallMeJay360/Cross-Deck-Bar/releases/late
 NAME = "Cross-Deck-Bar"
 HEADERS = {"User-Agent": NAME, "Accept": "application/vnd.github+json"}
 MOST_BYTES = 50 * 1024 * 1024
+
+OFFLINE = "you're offline"  # (selfUpdate.ts knows it by these words)
+NO_NETWORK = (errno.ENETUNREACH, errno.EHOSTUNREACH, errno.ENETDOWN)
 
 percent = 0  # of the download going on
 
@@ -44,7 +49,11 @@ def latest() -> dict:
         if e.code == 404:
             raise ValueError("no release has been published")
         raise ValueError(f"GitHub answered {e.code}" + (" (too many checks: try later)" if e.code in (403, 429) else ""))
-    except (urllib.error.URLError, TimeoutError, OSError):
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        # (no name looked up, or no way out: that's this device, not GitHub)
+        why = getattr(e, "reason", e)
+        if isinstance(why, socket.gaierror) or getattr(why, "errno", None) in NO_NETWORK:
+            raise ValueError(OFFLINE)
         raise ValueError("GitHub couldn't be reached")
     version = str(release.get("tag_name") or "").lstrip("v")
     if not version or not all(part.isdigit() for part in version.split(".")):

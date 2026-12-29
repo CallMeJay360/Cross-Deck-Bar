@@ -37,6 +37,7 @@ const kept = (): Partial<SelfUpdate> => {
 
 // (the version is this copy's own, not kept: after an update the kept one would be the old one)
 let state: SelfUpdate = { latest: "", notes: "", checked: null, ...kept(), current: __PLUGIN_VERSION__, checking: false, error: null };
+export const OFFLINE = "you're offline"; // (as selfupdate.py words it)
 const changes = signal();
 const set = (next: Partial<SelfUpdate>) => {
   state = { ...state, ...next };
@@ -50,23 +51,26 @@ export const updateAvailable = () => !!state.latest && isNewer(state.latest, sta
 const because = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 let checking: Promise<void> | null = null;
-/** Ask GitHub for the newest release (once at a time). */
-export function checkSelfUpdate(): Promise<void> {
+let asked = false; // (someone's waiting on the check: else a failure is let pass, as offline is nothing wrong)
+/** Ask GitHub for the newest release (once at a time). `quiet`: a check of its own accord, which says nothing if it can't. */
+export function checkSelfUpdate(quiet = false): Promise<void> {
+  asked ||= !quiet;
   checking ??= (async () => {
     set({ checking: true, error: null });
     try {
       const r = await call<[], { current: string; version?: string; notes?: string; error?: string }>("check_update");
-      if (!r?.version) set({ current: r?.current ?? state.current, error: r?.error ?? "it couldn't be checked for" });
+      if (!r?.version) set({ current: r?.current ?? state.current, error: asked ? (r?.error ?? "it couldn't be checked for") : null });
       else {
         set({ current: r.current, latest: r.version, notes: r.notes ?? "", checked: Math.floor(Date.now() / 1000) });
         const { latest, notes, checked } = state;
         localStorage.setItem(KEY, JSON.stringify({ latest, notes, checked }));
       }
     } catch (e) {
-      set({ error: because(e) });
+      set({ error: asked ? because(e) : null });
     } finally {
       set({ checking: false });
       checking = null;
+      asked = false;
     }
   })();
   return checking;
@@ -119,7 +123,7 @@ export function arrivedAsUpdate(): boolean {
 export function watchSelfUpdate(): () => void {
   const look = async () => {
     if (!getSettings().enabled) return;
-    await checkSelfUpdate();
+    await checkSelfUpdate(true);
     const told = globalThis as any;
     if (!updateAvailable() || told.__crossDeckBarTold === state.latest) return;
     told.__crossDeckBarTold = state.latest;

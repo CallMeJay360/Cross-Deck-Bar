@@ -140,7 +140,7 @@
     },
   };
 
-  // Cross-Deck-Bar Update: GitHub and the download made up (?update=available, ?update=error; else up to date).
+  // Cross-Deck-Bar Update: GitHub and the download made up (?update=available, ?update=error, ?update=offline; else up to date).
   let downloaded = 0;
   async function mockUpdate(m) {
     const how = new URLSearchParams(location.search).get("update");
@@ -148,6 +148,7 @@
     if (m === "update_progress") return downloaded;
     await new Promise((done) => setTimeout(done, 1200));
     if (how === "error") return { current, error: "GitHub couldn't be reached" };
+    if (how === "offline") return { current, error: "you're offline" };
     if (m === "check_update")
       return {
         current,

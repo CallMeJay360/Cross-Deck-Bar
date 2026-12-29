@@ -8,7 +8,7 @@ import { musicStop } from "./music";
 import { stopSoundtrack } from "./soundtracks";
 import { patchNotifications } from "./notifications";
 import { SafeBoundary } from "./safety";
-import { arrivedAsUpdate, checkSelfUpdate, installSelfUpdate, selfUpdate, updateAvailable, useSelfUpdate, watchSelfUpdate } from "./selfUpdate";
+import { arrivedAsUpdate, checkSelfUpdate, installSelfUpdate, OFFLINE, selfUpdate, updateAvailable, useSelfUpdate, watchSelfUpdate } from "./selfUpdate";
 import { getSettings, initSettings, subscribeSettings, updateSettings, useSettings } from "./settings";
 import { shuffleAtStart, watchThemeShuffle } from "./shuffle";
 import { startControllerGlyphs } from "./glyphs";
@@ -50,12 +50,15 @@ function UpdateSection() {
       await installSelfUpdate(setPercent);
       setNote("Confirm the update in Decky's box.");
     } catch (e) {
-      setNote(`The update couldn't be completed: ${e instanceof Error ? e.message : e}.`);
+      const why = e instanceof Error ? e.message : String(e);
+      setNote(why === OFFLINE ? "You're offline. Connect to the internet to update." : `The update couldn't be completed: ${why}.`);
     }
     setPercent(null);
   };
   const status = u.error
-    ? `The update couldn't be checked for: ${u.error}.`
+    ? u.error === OFFLINE
+      ? "You're offline. Connect to the internet to check for updates."
+      : `The update couldn't be checked for: ${u.error}.`
     : available
       ? `Version ${u.latest} is available. You have ${u.current}.`
       : u.checked

@@ -2,7 +2,7 @@
 // ○ to leave it), downloads it with a bar, waits for Decky to install it, and then restarts the home screen on ✕.
 import { GamepadButton } from "@decky/ui";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { checkSelfUpdate, expectUpdate, forgetUpdate, installSelfUpdate, justUpdated, selfUpdate, updateAvailable, useSelfUpdate } from "../selfUpdate";
+import { checkSelfUpdate, expectUpdate, forgetUpdate, installSelfUpdate, justUpdated, OFFLINE, selfUpdate, updateAvailable, useSelfUpdate } from "../selfUpdate";
 import { playSound } from "../sound";
 import { reloadHome } from "../system";
 import { consume } from "./common";
@@ -72,7 +72,7 @@ export function PluginUpdateScreen({ input, close }: { input: { current: MenuInp
   const restart = () => {
     playSound("open");
     forgetUpdate();
-    void checkSelfUpdate(); // (asked of the new copy's backend, which knows its own version)
+    void checkSelfUpdate(true); // (asked of the new copy's backend, which knows its own version)
     close();
     reloadHome();
   };
@@ -131,7 +131,12 @@ export function PluginUpdateScreen({ input, close }: { input: { current: MenuInp
       >
         {step === "checking" && message("Checking for updates.\nPlease wait...")}
         {step === "none" && message(`The latest version of Cross-Deck-Bar (${u.current}) is already installed.\nThere is no need to update.`)}
-        {step === "failed" && message(`${failed ? "The update couldn't be completed" : "The update couldn't be checked for"}.\n${failed || u.error}.`)}
+        {step === "failed" &&
+          message(
+            (failed || u.error) === OFFLINE
+              ? `You're offline.\nConnect to the internet to ${failed ? "update" : "check for updates"}.`
+              : `${failed ? "The update couldn't be completed" : "The update couldn't be checked for"}.\n${failed || u.error}.`,
+          )}
         {step === "download" && (
           <>
             {message("Downloading update data...\nDo not turn off the system.", 281)}

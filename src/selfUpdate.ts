@@ -1,5 +1,5 @@
 // Cross-Deck-Bar's own updates: looks for a newer release on its GitHub, and hands the checked download to Decky,
-// which asks before it installs it (main.py, py_modules/selfupdate.py).
+// which installs it (main.py, py_modules/selfupdate.py).
 import { call, toaster } from "@decky/api";
 import { signal } from "./signal";
 import { getSettings } from "./settings";
@@ -17,6 +17,7 @@ const GAME_CHECK_MS = 3000; // (the home screen's back)
 const RETRY_MS = [30000, 60000, 180000]; // (the Deck can be a while getting back online)
 const EVERY_MS = 6 * 60 * 60 * 1000;
 const DECKY_UPDATE = 2; // Decky's PluginInstallType.UPDATE
+const DECKY_PROMPT = "loader/add_plugin_install_prompt"; // what Decky's backend sends to have its box shown
 const KEPT_MS = 10 * 60 * 1000; // an update under way is forgotten after this
 
 export interface SelfUpdate {
@@ -81,10 +82,42 @@ export function checkSelfUpdate(quiet = false): Promise<boolean> {
 }
 
 /**
- * Download the newest release and have Decky install it (it asks first). `onPercent`: how far the download is. Returns
- * once Decky's been asked; throws with why not.
+ * For an update already agreed to on the XMB's own page: Decky's box for exactly this download (name, version and
+ * checksum) is answered without being shown; anything else asked meanwhile goes to Decky as ever. If Decky's parts
+ * aren't as expected, nothing's changed and its box shows. Returns what puts Decky's listener back, and whether it was
+ * answered.
  */
-export async function installSelfUpdate(onPercent: (pct: number) => void = () => {}): Promise<void> {
+function answerDecky(backend: any, version: string, sha256: string) {
+  let answered = false;
+  const theirs: any[] = [...(backend.eventListeners?.get?.(DECKY_PROMPT) ?? [])];
+  const ours = (name: string, asked: string, requestId: string, hash: string, type: number) => {
+    if (name !== __PLUGIN_NAME__ || asked !== version || hash !== sha256) return theirs.forEach((l) => l(name, asked, requestId, hash, type));
+    answered = true;
+    restore();
+    // (not waited for: it only returns once the plugin's been replaced)
+    void backend.call("utilities/confirm_plugin_install", requestId).catch((e: unknown) => console.warn("[DeckyXMB] update not confirmed", e));
+  };
+  let swapped = false;
+  const restore = () => {
+    if (!swapped) return;
+    swapped = false;
+    backend.removeEventListener(DECKY_PROMPT, ours);
+    theirs.forEach((l) => backend.addEventListener(DECKY_PROMPT, l));
+  };
+  if (theirs.length && backend.addEventListener && backend.removeEventListener) {
+    swapped = true;
+    theirs.forEach((l) => backend.removeEventListener(DECKY_PROMPT, l));
+    backend.addEventListener(DECKY_PROMPT, ours);
+  }
+  return { restore, answered: () => answered };
+}
+
+/**
+ * Download the newest release and have Decky install it. `onPercent`: how far the download is. `agreed`: it's been said
+ * yes to already, so Decky's box isn't shown. Returns once Decky's been asked, with whether it was answered for you
+ * (else its box is up); throws with why not.
+ */
+export async function installSelfUpdate(onPercent: (pct: number) => void = () => {}, agreed = false): Promise<boolean> {
   const timer = setInterval(() => void call<[], number>("update_progress").then((p) => onPercent(p ?? 0), () => {}), 250);
   try {
     const r = await call<[], { version?: string; path?: string; sha256?: string; error?: string }>("download_update");
@@ -92,7 +125,13 @@ export async function installSelfUpdate(onPercent: (pct: number) => void = () =>
     onPercent(100);
     const backend = (globalThis as any).DeckyBackend;
     if (!backend?.call) throw new Error("Decky's installer isn't available");
-    await backend.call("utilities/install_plugin", `file://${r.path}`, __PLUGIN_NAME__, r.version, r.sha256, DECKY_UPDATE);
+    const decky = agreed ? answerDecky(backend, r.version!, r.sha256!) : null;
+    try {
+      await backend.call("utilities/install_plugin", `file://${r.path}`, __PLUGIN_NAME__, r.version, r.sha256, DECKY_UPDATE);
+      return !!decky?.answered();
+    } finally {
+      decky?.restore();
+    }
   } finally {
     clearInterval(timer);
   }

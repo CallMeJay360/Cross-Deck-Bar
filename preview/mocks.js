@@ -404,10 +404,9 @@
   window.__music = [];
   window.DeckyBackend = {
     call: async (route, plugin, method, ...args) => {
-      // Decky's install box, stood in for: OK installs (the "new copy" says it's started a moment later).
+      // Decky's install, stood in for: the "new copy" says it's started a moment later.
       if (route === "utilities/install_plugin") {
         setTimeout(() => {
-          if (!window.confirm("Decky (stand-in): update Cross-Deck-Bar?")) return;
           setTimeout(() => {
             window.__xmbInstalled = args[0];
             if (window.__crossDeckBarUpdate) window.__crossDeckBarUpdate.done = true;

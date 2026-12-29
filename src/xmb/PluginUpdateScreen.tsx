@@ -1,5 +1,6 @@
 // Cross-Deck-Bar Update, laid out as System Update's page: it looks for a newer release, shows what's in it (✕ to update,
-// ○ to leave it), downloads it with a bar, waits for Decky to install it, and then restarts the home screen on ✕.
+// ○ to leave it), downloads it with a bar, has Decky install it (✕ here is the yes: Decky's own box isn't shown), and then
+// restarts the home screen on ✕.
 import { GamepadButton } from "@decky/ui";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { checkSelfUpdate, expectUpdate, forgetUpdate, installSelfUpdate, justUpdated, OFFLINE, selfUpdate, updateAvailable, useSelfUpdate } from "../selfUpdate";
@@ -13,6 +14,7 @@ import { Page } from "./pages";
 const TEXT = { left: 218, top: 262, width: 880, height: 260 }; // ten lines
 const LINE = 26;
 const BAR = { left: 308.5, width: 663, top: 398 };
+const INSTALL_MS = 90000; // Decky has this long to start the new copy
 
 /** A release's notes (GitHub's Markdown) as plain lines. */
 const plain = (notes: string) =>
@@ -32,6 +34,7 @@ export function PluginUpdateScreen({ input, close }: { input: { current: MenuInp
   const [going, setGoing] = useState<"" | "download" | "install" | "done">(installed ? "done" : "");
   const [percent, setPercent] = useState(0);
   const [failed, setFailed] = useState("");
+  const [boxed, setBoxed] = useState(false); // (Decky's box is up after all: it couldn't be answered here)
   const [looked, setLooked] = useState(false);
   const here = useRef(true);
   useEffect(() => {
@@ -43,8 +46,18 @@ export function PluginUpdateScreen({ input, close }: { input: { current: MenuInp
   useEffect(() => {
     if (going !== "install") return;
     const t = setInterval(() => justUpdated() && setGoing("done"), 500);
-    return () => clearInterval(t);
-  }, [going]);
+    const late =
+      !boxed &&
+      setTimeout(() => {
+        forgetUpdate();
+        setGoing("");
+        setFailed("Decky didn't finish installing it");
+      }, INSTALL_MS);
+    return () => {
+      clearInterval(t);
+      if (late) clearTimeout(late);
+    };
+  }, [going, boxed]);
 
   const step = going || (failed ? "failed" : !looked ? "checking" : u.error ? "failed" : updateAvailable() ? "notes" : "none");
 
@@ -60,8 +73,10 @@ export function PluginUpdateScreen({ input, close }: { input: { current: MenuInp
     try {
       // (noted before Decky's asked: once it's confirmed there's no telling how soon the new copy starts)
       expectUpdate(u.latest);
-      await installSelfUpdate((p) => here.current && setPercent(p));
-      if (here.current) setGoing("install");
+      const answered = await installSelfUpdate((p) => here.current && setPercent(p), true);
+      if (!here.current) return;
+      setBoxed(!answered);
+      setGoing("install");
     } catch (e) {
       forgetUpdate();
       if (!here.current) return;
@@ -105,7 +120,7 @@ export function PluginUpdateScreen({ input, close }: { input: { current: MenuInp
     back: (e) => {
       consume(e);
       if (step === "done") return restart();
-      if (step === "download") return; // (it's asked of Decky once it's down: seen through)
+      if (step === "download" || (step === "install" && !boxed)) return; // (agreed to: seen through)
       playSound("back");
       if (step === "install") forgetUpdate(); // (turned down in Decky's box, say)
       close();
@@ -120,7 +135,7 @@ export function PluginUpdateScreen({ input, close }: { input: { current: MenuInp
     </div>
   );
   const ok = step === "notes" ? "Update" : step === "none" ? "OK" : step === "failed" ? "Try Again" : step === "done" ? "Restart" : "";
-  const back = step === "download" || step === "done" ? "" : step === "none" || step === "install" ? "Back" : "Cancel";
+  const back = step === "download" || step === "done" || (step === "install" && !boxed) ? "" : step === "none" || step === "install" ? "Back" : "Cancel";
   const thumb = Math.max(16, (TEXT.height * TEXT.height) / (TEXT.height + scroll.most));
   return (
     <div style={{ position: "absolute", inset: 0 }}>
@@ -145,7 +160,7 @@ export function PluginUpdateScreen({ input, close }: { input: { current: MenuInp
         )}
         {step === "install" && (
           <>
-            {message("Choose to update in Decky's box, and it will be installed.\nDo not turn off the system.", 281)}
+            {message(boxed ? "Choose to update in Decky's box, and it will be installed.\nDo not turn off the system." : "Installing the update...\nDo not turn off the system.", 281)}
             <ProgressBar at={BAR} pct={100} gap={14} />
           </>
         )}

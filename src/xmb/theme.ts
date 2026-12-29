@@ -17,9 +17,11 @@ export const THEME_COLORS: Record<Exclude<ThemeKey, "monthly">, RGB> = {
   amber: [194, 144, 17],
   brown: [100, 67, 22],
   red: [183, 53, 35],
+  black: [0, 0, 0], // not one of the PS3's squares: a grey-white wave on black
 };
 
-const MONTHS = Object.keys(THEME_COLORS) as Exclude<ThemeKey, "monthly">[];
+// (black is only ever chosen: Original never cycles to it)
+const MONTHS = (Object.keys(THEME_COLORS) as Exclude<ThemeKey, "monthly">[]).filter((k) => k !== "black");
 
 /**
  * The PS3's Colour setting, in its order: Original (the default, changes by
@@ -39,6 +41,7 @@ export const COLOUR_OPTIONS: Record<ThemeKey, string> = {
   amber: "",
   brown: "",
   red: "",
+  black: "",
 };
 
 /** The colour a setting stands for: Original's is the month's. */
@@ -76,6 +79,7 @@ const SHEET_COLORS: Record<Exclude<ThemeKey, "monthly">, RGB> = {
   amber: [238, 218, 119],
   brown: [160, 142, 102],
   red: [223, 95, 92],
+  black: [150, 150, 150],
 };
 
 /** The colour of the side panels' light (the month's, for Original). */

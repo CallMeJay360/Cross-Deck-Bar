@@ -1384,7 +1384,7 @@ function once<T>(fn: () => T): () => T {
 
 /** Sort By's and Group Content's choices for the Game column, in the order they're listed (and □ goes through them). */
 export const GAME_SORTS = [["recent", "Recently Played"], ["az", "A to Z"], ["za", "Z to A"]] as const;
-export const GAME_GROUPS = [["all", "All"], ["album", "By Album"], ["az", "A to Z"], ["za", "Z to A"]] as const;
+export const GAME_GROUPS = [["all", "All"], ["local", "Locally Installed"], ["album", "By Album"], ["az", "A to Z"], ["za", "Z to A"]] as const;
 
 // (by recently played they're left as they come: those on their way first)
 function sortGames(games: Game[], by = getSettings().gameSort): Game[] {
@@ -1394,14 +1394,15 @@ function sortGames(games: Game[], by = getSettings().gameSort): Game[] {
 
 /** The Game column's games as Group Content has them: one by one, or in folders (only those with games in). */
 function groupGames(load: () => Game[], group: Settings["gameGroup"]): Item[] {
-  if (group === "all") return sortGames(load()).map((g) => gameItem(g, "game"));
+  if (group === "all" || group === "local") return sortGames(load().filter((g) => group === "all" || g.local)).map((g) => gameItem(g, "game"));
   const games = load();
   const groups: [string, string, (g: Game) => boolean][] =
     group === "album"
       ? [
-          ["steam", "Steam Games", (g) => !isShortcut(g) && !isDemo(g)],
-          ["other", "Non-Steam Games", isShortcut],
+          ["steam", "Steam Games", (g) => !isShortcut(g) && !isDemo(g) && !g.streamed],
+          ["other", "Non-Steam Games", (g) => isShortcut(g) && !g.streamed],
           ["demos", "Demos", isDemo],
+          ["stream", "Remote Play Games", (g) => g.streamed && !isDemo(g)],
         ]
       : [...new Set(games.map((g) => letterOf(g.name)))]
           .sort((a, b) => (group === "az" ? 1 : -1) * a.localeCompare(b))
@@ -1541,7 +1542,7 @@ export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorit
                 "installed",
                 installed?.name ?? "Locally Installed Games",
                 "folder",
-                installed?.games ?? (() => allGamesByName().filter((g) => g.installed)),
+                installed?.games ?? (() => allGamesByName().filter((g) => g.local)),
               ),
             ]
           : []),

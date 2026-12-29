@@ -247,6 +247,9 @@
     minutes_playtime_forever: mins,
     installed,
   }));
+  // Two on the PC only, to be streamed from it: Steam still calls them installed.
+  for (const g of games.filter((g) => [620, 292030].includes(g.appid)))
+    Object.assign(g, { installed: true, local_per_client_data: undefined, most_available_per_client_data: { installed: true, client_name: "DESKTOP" } });
   const pick = (...ids) => games.filter((g) => ids.includes(g.appid));
   // Demos (a free trial is one too): not among Steam's games here, so they're found in everything.
   const demos = [

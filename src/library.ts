@@ -28,7 +28,9 @@ export interface Game {
   name: string;
   lastPlayed: number; // unix seconds
   minutes: number;
-  installed: boolean;
+  installed: boolean; // here, or on another PC it can be streamed from
+  local: boolean; // installed on this device
+  streamed: boolean; // installed on another PC only (Remote Play)
   icon: string[]; // landscape art candidates (PS3 ICON0 is landscape too)
   logo: string[]; // its logo's candidates, then its landscape art's (if it has no logo)
   background: string[]; // hero art candidates (PS3 PIC1)
@@ -73,13 +75,18 @@ function toGame(a: any): Game {
     background.push(`${LOCAL}/${a.appid}/library_hero.jpg`, `${CDN}/${a.appid}/library_hero.jpg`);
     logo.push(`${LOCAL}/${a.appid}/logo.png`, `${CDN}/${a.appid}/logo.png`);
   }
+  // (Steam calls a game installed if any PC in reach has it: which one is said apart)
+  const streamed = !!a.most_available_per_client_data?.installed && !a.local_per_client_data?.installed;
+  const installed = shortcut ? true : !!(a.installed ?? a.local_per_client_data?.installed);
   return {
     appid: a.appid,
     gameid: String(a.m_gameid ?? a.gameid ?? a.appid),
     name: a.display_name ?? a.sort_as ?? String(a.appid),
     lastPlayed: a.rt_last_time_played ?? a.rt_last_time_locally_played ?? 0,
     minutes: Number(a.minutes_playtime_forever ?? 0),
-    installed: shortcut ? true : !!(a.installed ?? a.local_per_client_data?.installed),
+    installed,
+    local: installed && !streamed,
+    streamed,
     icon,
     logo: [...logo, ...icon],
     background,

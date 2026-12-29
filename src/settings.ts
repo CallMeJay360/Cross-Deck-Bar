@@ -38,7 +38,7 @@ export interface Settings {
   trophyHidden: number[]; // games hidden from Trophy Collection (△ on one: Hide Game), besides those found to have no achievements
   trophyShowHidden: boolean; // Trophy Collection lists its hidden games too (△ on a game: Show Hidden Games)
   gameSort: "recent" | "az" | "za"; // the Game column's order (△ > Sort By)
-  gameGroup: "all" | "album" | "az" | "za"; // how it's grouped into folders (△ > Group Content, or □)
+  gameGroup: "all" | "local" | "album" | "az" | "za"; // how it's grouped into folders (△ > Group Content, or □)
   shotView: "all" | "local" | "uploaded"; // which screenshots the Screenshots column lists (□)
   videoGroup: "all" | "album" | "game"; // how the Video column is grouped into folders (△ > Group Content, or □)
   videoFolders: string[]; // folders scanned for videos besides Videos (Video Settings)

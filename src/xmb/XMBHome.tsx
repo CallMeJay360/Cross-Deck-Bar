@@ -3313,7 +3313,7 @@ function gameOptions(g: Game, nativeMenu: (g: Game, e?: any) => void, install: (
   out.push({ id: "ach", label: "Trophies", icon: "trophy", run: () => openAchievements(g) });
   out.push({ id: "page", label: "Game Details", icon: "info", run: () => openGamePage(g) });
   out.push({ id: "menu", label: "Game Properties", icon: "quick", run: (e) => nativeMenu(g, e) });
-  if (g.installed && !isShortcut(g) && !isRunning(g))
+  if (g.local && !isShortcut(g) && !isRunning(g))
     out.push({
       id: "delete",
       label: "Delete",

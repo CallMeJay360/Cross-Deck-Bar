@@ -164,6 +164,11 @@ export function trophyOf(type: number, data: any): Earned | undefined {
   }
 }
 
+// The low battery warning on a TV or monitor, where the pop-up's window is narrower than the banner's usual width: no
+// wider than its words need, so its right edge isn't cut off.
+const LOW_BATTERY = 6; // Steam's number for it
+const TIGHT = "@media (max-width: 230px) { .deckyxmb-tight > div:last-child { min-width: 0 !important; padding: 7px 8px !important; } }";
+
 /** Steam's pop-up drawn out of sight, and the banner saying what it says. */
 function FromSteam({ type, data, children }: { type: number; data: any; children: ReactNode }) {
   const trophy = trophyOf(type, data);
@@ -183,8 +188,8 @@ function FromSteam({ type, data, children }: { type: number; data: any; children
   }, []);
   return (
     // (the pop-up's window wide but for Steam's own margin, so the banner is at its right)
-    <div style={{ width: "calc(100vw - 20px)", maxWidth: 301 }}>
-      <style>{FADE_IN}</style>
+    <div className={type === LOW_BATTERY ? "deckyxmb-tight" : undefined} style={{ width: "calc(100vw - 20px)", maxWidth: 301 }}>
+      <style>{FADE_IN + TIGHT}</style>
       <div ref={steams} style={{ display: "none" }}>
         {children}
       </div>

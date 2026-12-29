@@ -2,7 +2,7 @@
 
 On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCallum. By CallMeJay, made with help from Claude.
 
-## Unreleased
+## 1.0.5
 
 ### Updating and reloading
 - When the plugin is updated or reloaded with the XMB on screen, the XMB stays on screen until the new one is drawn, without Steam's home or Library showing in between. Turn it off with **Settings > System Settings > Seamless Refresh**.

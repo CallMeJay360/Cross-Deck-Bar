@@ -1092,6 +1092,7 @@
   const transfer = (appid, queue_index, done, total, deferred_time = 0) => ({
     appid,
     completed: false,
+    buildid: installing.has(appid) ? 0 : 5,
     paused: false,
     queue_index,
     deferred_time,
@@ -1116,7 +1117,9 @@
   // (Baldur's Gate is verified, Cyberpunk unsupported, Dota 2 not yet rated)
   window.__compat = (id) => ({ 1091500: 1, 570: 0, 1190000: 2 })[id];
   window.__installs = {
-    OpenInstallWizard: ([a]) => {
+    OpenInstallWizard: ([a], client) => {
+      // (the Deck's Steam turns the call down without the client: so does this)
+      if (client === undefined) return console.error("Installs.OpenInstallWizard requires 2 arguments; only 1 given");
       toast("OpenInstallWizard(" + a + ")");
       wizard = { rgApps: [{ nAppID: a }], iInstallFolder: 0, nDiskSpaceRequired: 6.5 * 2 ** 30, bCanChangeInstallFolder: true };
       setTimeout(() => {

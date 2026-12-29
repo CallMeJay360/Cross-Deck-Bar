@@ -168,8 +168,24 @@ export function allPaused(): boolean {
 export function pauseAll(on: boolean) {
   SteamClient.Downloads.EnableAllDownloads(!on, client());
 }
+/**
+ * Cancels a download. A game that was never fully here is uninstalled: off the list alone, what's fetched stays, and
+ * Steam goes on treating it as half installed. (An update to a game that is here only leaves the list: the game stays.)
+ */
 export function cancelDownload(appid: number) {
+  const d = (downloadsStore.AllTransfers ?? []).find((t: any) => t.appid === appid);
+  // (no build of it installed yet, and none of its size counted)
+  const first = !!d && !d.completed && !Number(d.buildid) && !Number(appStore.GetAppOverviewByAppID(appid)?.size_on_disk);
   SteamClient.Downloads.RemoveFromDownloadList(appid, client());
+  if (!first) return;
+  uninstallGame(appid);
+  // (listed as not installed once Steam's done)
+  let looks = 0;
+  const id = setInterval(() => {
+    if (stillInstalled(appid) && ++looks < 120) return;
+    clearInterval(id);
+    listUninstalled();
+  }, 500);
 }
 
 const changed = signal();

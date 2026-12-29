@@ -1,6 +1,7 @@
 // Steam's install pop-up (its compatibility warning, then where to put the game), held back so the XMB can ask instead.
 // Steam's install manager still runs the install: its two "is there something to show?" tests answer no while the XMB has
 // it, and what it would then do at once (go ahead) waits for the XMB's answer. Its licence agreements are left to it.
+import { installGame } from "./downloads";
 import { steamText } from "./steamText";
 import { findExport, lookup } from "./webpack";
 
@@ -188,6 +189,12 @@ export function holdInstall(appid: number, asked: (a: Asked) => void, left: () =
   }, ASKING_MS);
   current = hold;
   m.m_unAppIDExpectedInstall = appid; // (as Steam's own Install notes it: its tests go by this)
-  SteamClient.Installs.OpenInstallWizard([appid]);
+  try {
+    installGame(appid);
+  } catch (e) {
+    console.warn("[DeckyXMB] install", e);
+    over();
+    return null;
+  }
   return hold;
 }

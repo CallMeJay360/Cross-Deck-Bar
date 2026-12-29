@@ -8,6 +8,7 @@ import { findExport, lookup } from "./webpack";
 declare const SteamClient: any;
 
 const RELEASE_MS = 400;
+const GAP_MS = 300; // as a stick moves, Steam can tell of the button let go and down again: shorter than this, it was never let go
 const BUTTONS_FLOW = { flow_mode: 0 }; // (the buttons alone: not the sticks, pads and gyro)
 const AXES_FLOW = { flow_mode: 1 }; // (the sticks, pads and triggers: followed only while the button's down)
 const STICK_MOVED = 0.3; // of the way from the middle to the edge (less can be a stick's own drift)
@@ -89,6 +90,7 @@ export function watchHold(
   // the button down ("held": long enough; "mouse": a stick moved first; null: a shortcut)
   const holding = new Map<number, ReturnType<typeof setTimeout> | "held" | "mouse" | null>();
   const sticks = new Set<number>(); // the controllers whose sticks are followed
+  const lifting = new Map<number, ReturnType<typeof setTimeout>>(); // told let go, and not down again yet
   const registered: { unregister?: () => void }[] = [];
   let releasedAt = 0;
   let mousedAt = 0;
@@ -110,38 +112,46 @@ export function watchHold(
       /* gone */
     }
   };
-  // (the wait's over, one way or another)
   const stopTimer = (index: number) => {
     const h = holding.get(index);
     if (typeof h !== "string" && h) clearTimeout(h);
-    leaveSticks(index);
   };
-  const letGo = (index: number) => {
+  const stayDown = (index: number) => {
+    clearTimeout(lifting.get(index));
+    lifting.delete(index);
+  };
+  const letGo = (index: number, at = Date.now()) => {
+    stayDown(index);
     stopTimer(index);
-    if (holding.get(index) === "held") releasedAt = Date.now();
-    if (holding.get(index) === "mouse") mousedAt = Date.now();
+    if (holding.get(index) === "held") releasedAt = at;
+    if (holding.get(index) === "mouse") mousedAt = at;
     holding.delete(index);
+    leaveSticks(index);
   };
   const onButtons = (m: any) => {
     const b = m.Body().toObject();
     const index = b.controller_index ?? 0;
     if (!followed.has(index)) return HANDLED;
-    if (!b.button_steam) letGo(index);
-    else if (otherDown(b)) {
+    if (!b.button_steam) {
+      const at = Date.now();
+      if (holding.has(index) && !lifting.has(index)) lifting.set(index, setTimeout(() => letGo(index, at), GAP_MS));
+      return HANDLED;
+    }
+    stayDown(index);
+    if (otherDown(b)) {
       if (typeof holding.get(index) === "string") return HANDLED; // (a click of the mouse, say)
       stopTimer(index);
       holding.set(index, null);
     } else if (!holding.has(index)) {
       if (wanted()) followSticks(index);
-      holding.set(
-        index,
-        setTimeout(() => {
-          leaveSticks(index);
-          if (!wanted()) return void holding.set(index, null);
-          holding.set(index, "held");
-          held(index);
-        }, (Number(getSettings().steamHold) || 1) * 1000),
-      );
+      const due = () => {
+        // (perhaps let go just now: seen which before the menu comes up)
+        if (lifting.has(index)) return void holding.set(index, setTimeout(due, GAP_MS));
+        if (!wanted()) return void holding.set(index, null);
+        holding.set(index, "held");
+        held(index);
+      };
+      holding.set(index, setTimeout(due, (Number(getSettings().steamHold) || 1) * 1000));
     }
     return HANDLED;
   };

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ThemeKey, useSettings } from "../settings";
 import { DynamicBackground } from "../dynamic/DynamicBackground";
 import { activeTheme, Assets, sceneDrawn, stagedTheme, useThemes } from "../themes";
-import { brightnessOf, rgb, themeColor } from "./theme";
+import { brightnessOf, fadesToBlack, rgb, themeColor } from "./theme";
 import { LAUNCH_BLACK_MS, LAUNCH_SPARKS_MS } from "../launch";
 
 /**
@@ -81,7 +81,7 @@ export function ThemedWave({
     return (
       <div key="wave" style={style}>
         {/* Hidden (e.g. under game art): stop animating once it has faded out. */}
-        <Wave color={themeColor(theme ?? s.theme, now)} light={dim} animate={s.wave && !still && !covered} dark={dark} />
+        <Wave color={themeColor(theme ?? s.theme, now)} fade={fadesToBlack(theme ?? s.theme)} light={dim} animate={s.wave && !still && !covered} dark={dark} />
       </div>
     );
   };
@@ -226,10 +226,10 @@ function tracePath(ctx: CanvasRenderingContext2D, ys: Float32Array, W: number, s
  * behind other pages).
  */
 /** The wave. `bare`: only its sparkles, for a game starting (`dark`) over a theme's background (nothing else drawn). */
-export function Wave({ color, light, animate, dark, bare = false }: { color: RGB; light: number; animate: boolean; dark?: number; bare?: boolean }) {
+export function Wave({ color, fade = false, light, animate, dark, bare = false }: { color: RGB; fade?: boolean; light: number; animate: boolean; dark?: number; bare?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const props = useRef({ color, light, animate, dark });
-  props.current = { color, light, animate, dark };
+  const props = useRef({ color, fade, light, animate, dark });
+  props.current = { color, fade, light, animate, dark };
 
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -318,7 +318,7 @@ export function Wave({ color, light, animate, dark, bare = false }: { color: RGB
 
     const draw = (now: number) => {
       raf = win.requestAnimationFrame(draw);
-      const { color: want, light: l, dark } = props.current;
+      const { color: want, fade, light: l, dark } = props.current;
       const anim = props.current.animate || !!dark; // (the sparkles drift on as it goes black, even on a still wave)
       // ~30 fps is plenty: on a schedule, so a display frame landing a hair early doesn't drop it to 20.
       if (now < due - 3) return;
@@ -328,7 +328,7 @@ export function Wave({ color, light, animate, dark, bare = false }: { color: RGB
       for (let i = 0; i < 3; i++) shown[i] = Math.abs(want[i] - shown[i]) < 0.5 ? want[i] : shown[i] + (want[i] - shown[i]) * ease;
       const c = shown;
       // A static wave redraws only while something changes (including a colour still fading).
-      const key = `${c.map(Math.round).join()}|${l}|${canvas.width}x${canvas.height}`;
+      const key = `${c.map(Math.round).join()}|${fade}|${l}|${canvas.width}x${canvas.height}`;
       if (!anim && key === drawnKey) return; // static wave: draw once
       drawnKey = key;
       t += anim ? Math.min(0.1, (now - (last || now)) / 1000) : 0;
@@ -339,8 +339,30 @@ export function Wave({ color, light, animate, dark, bare = false }: { color: RGB
       // Background, laid out like the PS3's (fitted to an RPCS3 recording): the colour at
       // ~78% overall, a deep shade pooling in a tall band down the left edge, a slightly darker
       // middle band, and a soft greyish haze low down.
-      const bk = `${c.join()}|${l}|${W}x${H}`;
-      if (!bare && bk !== backKey) {
+      const bk = `${c.join()}|${fade}|${l}|${W}x${H}`;
+      if (!bare && bk !== backKey && fade) {
+        // Deep purple, as the PS3's music visualiser shows it: brighter towards the top right, black from below the wave down.
+        backKey = bk;
+        const across = backCtx.createLinearGradient(0, 0, W, 0);
+        across.addColorStop(0, rgb(c, 0.48 * l));
+        across.addColorStop(1, rgb(c, 0.82 * l));
+        backCtx.fillStyle = across;
+        backCtx.fillRect(0, 0, W, H);
+        const down = backCtx.createLinearGradient(0, 0, 0, H);
+        for (const [at, black] of [[0.05, 0], [0.15, 0.25], [0.25, 0.58], [0.45, 0.82], [0.65, 1]]) down.addColorStop(at, `rgba(0,0,0,${black})`);
+        backCtx.fillStyle = down;
+        backCtx.fillRect(0, 0, W, H);
+        // (and a magenta glow coming in from the right, above the wave)
+        backCtx.save();
+        backCtx.translate(W, H * 0.3);
+        backCtx.scale(W * 0.3, H * 0.2);
+        const glow = backCtx.createRadialGradient(0, 0, 0, 0, 0, 1);
+        glow.addColorStop(0, `rgba(${Math.round(120 * l)},0,${Math.round(125 * l)},0.75)`);
+        glow.addColorStop(1, "rgba(120,0,125,0)");
+        backCtx.fillStyle = glow;
+        backCtx.fillRect(-1, -1, 2, 2);
+        backCtx.restore();
+      } else if (!bare && bk !== backKey) {
         backKey = bk;
         const deep = c.map((v) => (v * 0.55 + (v * v) / 255) / 2) as RGB;
         const haze = c.map((v) => v * 0.85 + (128 - v * 0.85) * 0.25) as RGB;
@@ -375,7 +397,7 @@ export function Wave({ color, light, animate, dark, bare = false }: { color: RGB
       const black = since < 0 ? 0 : Math.min(1, since / LAUNCH_BLACK_MS);
       const gone = since < 0 ? 0 : Math.min(1, since / LAUNCH_SPARKS_MS);
       // Bright light in a lighter tint of the theme colour (the PS3's wave isn't pure white).
-      const tint = c.map((v) => Math.round(v + (255 - v) * 0.75)) as RGB;
+      const tint = c.map((v) => Math.round(v + (255 - v) * (fade ? 0.55 : 0.75))) as RGB; // (deep purple's wave is pinker)
       const tintStr = (a: number) => `rgba(${tint[0]},${tint[1]},${tint[2]},${a})`;
       // Sparkles are nearly white; some lens dots have a lavender cast.
       const spark = tint.map((v) => Math.round(v + (255 - v) * 0.6));

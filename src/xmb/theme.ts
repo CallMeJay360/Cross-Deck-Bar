@@ -17,11 +17,12 @@ export const THEME_COLORS: Record<Exclude<ThemeKey, "monthly">, RGB> = {
   amber: [194, 144, 17],
   brown: [100, 67, 22],
   red: [183, 53, 35],
+  plum: [130, 55, 152], // deep purple, not one of the PS3's squares: it fades to black (fadesToBlack)
   black: [0, 0, 0], // not one of the PS3's squares: a grey-white wave on black
 };
 
-// (black is only ever chosen: Original never cycles to it)
-const MONTHS = (Object.keys(THEME_COLORS) as Exclude<ThemeKey, "monthly">[]).filter((k) => k !== "black");
+// (plum and black are only ever chosen: Original never cycles to them)
+const MONTHS = (Object.keys(THEME_COLORS) as Exclude<ThemeKey, "monthly">[]).filter((k) => k !== "plum" && k !== "black");
 
 /**
  * The PS3's Colour setting, in its order: Original (the default, changes by
@@ -41,6 +42,7 @@ export const COLOUR_OPTIONS: Record<ThemeKey, string> = {
   amber: "",
   brown: "",
   red: "",
+  plum: "", // deep purple
   black: "",
 };
 
@@ -56,7 +58,11 @@ const BRIGHTNESS = [1, 0.82, 0.645, 0.47, 0.3, 0.13];
 export const brightnessOf = (level: string | undefined) => BRIGHTNESS[Math.max(0, Math.min(5, Number(level) || 0))];
 
 /** The colour square for a colour option (Original has no square: it's shown by name). */
-export const swatchColor = (key: ThemeKey): RGB => THEME_COLORS[key === "monthly" ? "silver" : key];
+// (plum's square is its darkened self, to tell it from violet's)
+export const swatchColor = (key: ThemeKey): RGB => (key === "plum" ? [74, 22, 92] : THEME_COLORS[key === "monthly" ? "silver" : key]);
+
+/** Whether a colour's background glows along the top and is black below the wave, rather than the colour throughout. */
+export const fadesToBlack = (key: ThemeKey) => key === "plum";
 
 /** The friend card's colour: a brighter, slightly whitened version of the theme colour. */
 export const glowColor = ([r, g, b]: RGB): RGB => [r, g, b].map((v) => Math.min(255, v * 1.5) * 0.7 + 255 * 0.3) as RGB;
@@ -79,6 +85,7 @@ const SHEET_COLORS: Record<Exclude<ThemeKey, "monthly">, RGB> = {
   amber: [238, 218, 119],
   brown: [160, 142, 102],
   red: [223, 95, 92],
+  plum: [178, 92, 208],
   black: [150, 150, 150],
 };
 

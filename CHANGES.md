@@ -4,6 +4,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## Unreleased
 
+- A **Deep Purple** colour there too: purple along the top with a magenta glow at the right, black below a pinker wave, as the PS3's music visualiser shows it.
 - A **Black** colour under **Settings > Theme Settings > Colour**: a grey-white wave on black, with grey side menus. It's only used when you choose it; **Original** still cycles through the PS3's twelve by month.
 - After updating from **Settings > Cross-Deck-Bar Update**, the home screen restarts straight back to the XMB, with no **Restart** to press.
 

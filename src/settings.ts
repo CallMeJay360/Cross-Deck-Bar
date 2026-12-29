@@ -2,7 +2,7 @@ import { call } from "@decky/api";
 import { signal } from "./signal";
 import type { DateFormat, TimeFormat } from "./datetime";
 
-export type ThemeKey = "monthly" | "silver" | "gold" | "lime" | "pink" | "green" | "magenta" | "teal" | "blue" | "violet" | "amber" | "brown" | "red" | "black";
+export type ThemeKey = "monthly" | "silver" | "gold" | "lime" | "pink" | "green" | "magenta" | "teal" | "blue" | "violet" | "amber" | "brown" | "red" | "plum" | "black";
 
 /** The columns a game can be moved to, besides its own. */
 export type MovedTo = "music" | "video" | "network";

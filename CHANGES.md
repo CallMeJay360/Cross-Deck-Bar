@@ -4,6 +4,11 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## Unreleased
 
+### Installed here, or streamed from your PC
+- **Group Content > Locally Installed** (also a step of □): only the games installed on this device.
+- **By Album** has a **Remote Play Games** folder: games installed on another PC that can be streamed from it, Steam and non-Steam. They're no longer mixed into Steam Games and Non-Steam Games. It's there while the PC is in reach.
+- A game that's only on the other PC no longer offers **Delete**.
+
 - **PS3 Notification Timer** under **Settings > Notification Settings**: how long each kind of PS3 banner stays on screen (friend online, friend starts a game, messages, trophies, downloads and updates, voice chat, system warnings), in steps of 1 second. They start at Steam's own times and are kept through updates.
 - **Press the Steam button to view:** while a trophy or friend message banner is up, the button opens that game's trophy page on the trophy just earned, or the message in the XMB's chat. The banner says so, showing the PlayStation button with the PlayStation or XMB controller symbols.
 
@@ -38,11 +43,6 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 ### Demos and free trials
 - Fixed: a demo or free trial (the Final Fantasy XIV one, say) showed while it downloaded, then vanished from the Game column once installed. They're now in the Game column, All Games and Search for Game, and **Go to Demo** on a store page works.
 - A **Demos** folder under All Games has every demo and trial in your library, installed or not. Grouped **By Album**, Demos is a folder beside Steam Games and Non-Steam Games instead (following Installed Only, as they do).
-
-### Installed here, or streamed from your PC
-- **Group Content > Locally Installed** (also a step of □): only the games installed on this device.
-- **By Album** has a **Remote Play Games** folder: games installed on another PC that can be streamed from it, Steam and non-Steam. They're no longer mixed into Steam Games and Non-Steam Games. It's there while the PC is in reach.
-- A game that's only on the other PC no longer offers **Delete**.
 
 ## 1.0.1
 

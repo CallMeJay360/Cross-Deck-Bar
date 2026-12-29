@@ -4,6 +4,8 @@
 (function () {
   const R = window.React;
   window.SP_REACT = R;
+  // ?steamcord: as with the Steamcord plugin installed.
+  if (new URLSearchParams(location.search).has("steamcord")) { window.STEAMCORD = { dispatchNotification() {} }; localStorage.setItem("DeckyXMB.discordDms", JSON.stringify([{ account: 0xde000001, name: "Sample sender", text: "Are you on later?", icon: "", time: Math.floor(Date.now() / 1000) }])); }
 
   function toast(msg) {
     let el = document.getElementById("toast");
@@ -596,6 +598,51 @@
   });
   people[3].persona.m_unGamePlayedAppID = 620;
   chatStore.GetFriendChat = (id) => chatStore.m_rgFriendChats.find((c) => c.m_unAccountIDFriend === id);
+
+  // Party Chat's Discord call: Steamcord's backend (with ?steamcord).
+  window.DeckyBackend ??= { call: async () => {} };
+  const otherCall = window.DeckyBackend.call.bind(window.DeckyBackend);
+  window.DeckyBackend.call = async (route, plugin, method, ...args) => {
+    if (plugin !== "Steamcord") return otherCall(route, plugin, method, ...args);
+    if (method === "get_discord_runtime") return { enabled: window.__discordOn !== false };
+    if (method === "set_discord_runtime") {
+      if (args[0]) window.__discordReadyAt = Date.now() + 4000;
+      return { ok: true, enabled: (window.__discordOn = args[0]) };
+    }
+    if (method === "get_state") {
+      const up = Date.now() >= (window.__discordReadyAt ?? 0);
+      return { loaded: up, logged_in: up, vc: window.__discordVc ?? null };
+    }
+    if (method === "disconnect_vc") return (window.__discordVc = null);
+    if (method === "dm_call") return (window.__discordVc = { channel_id: args[0] });
+    if (method === "get_dm_channels") return ["Harper", "Casey", "Ash", "Ellis"].map((n, i) => ({ id: ["8", "3", "1", "5"][i], type: 1, last_message_id: String(900 - i), recipients: [{ id: ["8", "3", "1", "5"][i], username: n, global_name: n, avatar: null, relationship: 1, status: n === "Harper" ? "offline" : "online" }] }));
+    if (method === "open_dm") return { id: args[0] };
+    if (method === "get_friends") return { friends: ["Ash", "Blair", "Casey", "Devon", "Ellis", "Finley", "Gray", "Harper"].map((n, i) => ({ id: String(i + 1), username: n, global_name: n, avatar: null, status: i < 4 ? "online" : i < 6 ? "idle" : "offline" })) };
+    return true;
+  };
+
+  // Party Chat's Steam call: rings, then they're on the line a moment later.
+  const voice = {
+    account: 0, joined: false, muted: false, input: 1, output: 1,
+    GetActiveOneOnOneVoiceChatAccountID() { return this.account; },
+    BIsAccountFullyConnectedToActiveVoiceChat() { return this.joined; },
+    InitiateFriendChat(a) { this.account = a; this.joined = false; setTimeout(() => (this.joined = !!this.account), 2500); },
+    OnUserEndVoiceChat() { this.account = 0; this.joined = false; },
+    m_VoiceCallState: { m_bInitiatedOneOnOneCall: true },
+    silent: false, theyMuted: true,
+    GetUserMutedRemotely() { return this.joined && this.theyMuted; },
+    GetPerUserMuting() { return this.silent; },
+    SetPerUserMuting(a, on) { this.silent = on; },
+    IsMicMuted() { return this.muted; },
+    ToggleMicMuting() { this.muted = !this.muted; },
+    GetVoiceInputGain() { return this.input; },
+    GetVoiceOutputGain() { return this.output; },
+    SetVoiceInputGain(g) { this.input = g; },
+    SetVoiceOutputGain(g) { this.output = g; },
+    ConvertSliderToGainValue: (v, max) => (v <= 50 ? v / 50 : 1 + (max - 1) * ((v - 50) / 50)),
+    ConvertGainValueToSliderValue: (g, max) => (g <= 1 ? 50 * g : 50 + ((g - 1) / (max - 1)) * 50),
+  };
+  window.g_FriendsUIApp.ChatStore.VoiceChat = voice;
 
   // Starting a game: here it's "ready" a moment later, so the launch and its startup splash are seen through.
   const history = { location: { pathname: "/library/home" }, push() {}, replace() {}, goBack() {} };

@@ -4,7 +4,8 @@
 import { afterPatch } from "@decky/ui";
 import { CSSProperties, ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { timeToast } from "./bannerTime";
-import { offerView, viewOf } from "./bannerView";
+import { fromDiscord, offerView, viewOf } from "./bannerView";
+import { discordPath } from "./discord";
 import friendsPng from "./icons/friends.png";
 import { getSettings, subscribeSettings } from "./settings";
 import { signal } from "./signal";
@@ -58,7 +59,7 @@ function SteamButton() {
   return <img src={PS_BUTTON} alt="PS" style={{ width: 16, height: 16, verticalAlign: "-4px" }} />;
 }
 
-export function Banner({ text, friend, trophy, press }: { text?: string; friend?: boolean; trophy?: Earned; press?: boolean }) {
+export function Banner({ text, friend, discord, trophy, press }: { text?: string; friend?: boolean; discord?: boolean; trophy?: Earned; press?: boolean }) {
   useEffect(() => {
     showing++;
     changed.notify();
@@ -90,7 +91,13 @@ export function Banner({ text, friend, trophy, press }: { text?: string; friend?
   };
   return (
     <div style={box}>
-      {friend && <img src={friendsPng} style={{ width: 32, height: 32, objectFit: "contain", flexShrink: 0 }} />}
+      {discord ? (
+        <svg width={32} height={32} viewBox="0 0 64 64" style={{ flexShrink: 0 }}>
+          {discordPath}
+        </svg>
+      ) : (
+        friend && <img src={friendsPng} style={{ width: 32, height: 32, objectFit: "contain", flexShrink: 0 }} />
+      )}
       {trophy?.image && (
         <img
           src={trophy.image}
@@ -123,8 +130,9 @@ export function Banner({ text, friend, trophy, press }: { text?: string; friend?
 const TIME = /^\d{1,2}[:.]\d{2}(\s?[AP]\.?M\.?)?$/i;
 
 /** What the banner says, from the pieces of Steam's pop-up (a name, what it did...), as the PS3 put it. */
-export function wordsFor(type: number, pieces: string[]): string {
+export function wordsFor(type: number, pieces: string[], discord = false): string {
   const parts = pieces.map((p) => p.trim()).filter((p) => p && !TIME.test(p));
+  if (discord && parts.length) return discordWords(parts);
   if (MESSAGES.has(type) && parts.length > 1) {
     let subject = parts.slice(1).join(" ");
     // ("Alex invited you to play Portal 2": the sender's named above, so the game is what's to be seen)
@@ -139,6 +147,15 @@ export function wordsFor(type: number, pieces: string[]): string {
     return `${all}${runsOn ? " " : ": "}${p}`;
   }, "");
   return type === ONLINE && line && !/[.!]$/.test(line) ? `${line}.` : line;
+}
+
+/** A Discord notice's words, saying it's Discord's: a message, one of Steamcord's own (an update, say), or a call or share. */
+function discordWords([who, ...rest]: string[]): string {
+  const said = rest.join(" ");
+  if (!said) return `Discord\n${who}`; // (its name or its words not in yet)
+  if (who === "Steamcord") return `Steamcord (Discord plugin)\n${said}`;
+  if (/^(📞|🖥|📷)/u.test(said)) return `Discord\n${who}: ${said}`;
+  return `A Discord message has been received.\nSender: ${who}\nSubject: ${said}`;
 }
 
 function piecesIn(el: HTMLElement): string[] {
@@ -179,7 +196,7 @@ function FromSteam({ type, data, children }: { type: number; data: any; children
   useLayoutEffect(() => {
     const el = steams.current;
     if (!el) return;
-    const read = () => setText(wordsFor(type, piecesIn(el)));
+    const read = () => setText(wordsFor(type, piecesIn(el), fromDiscord(type, data)));
     read();
     // (a friend's name, say, can arrive after it's drawn)
     const watch = new (el.ownerDocument.defaultView as any).MutationObserver(read);
@@ -193,7 +210,7 @@ function FromSteam({ type, data, children }: { type: number; data: any; children
       <div ref={steams} style={{ display: "none" }}>
         {children}
       </div>
-      {trophy ? <Banner trophy={trophy} press={!!view} /> : text && <Banner text={text} friend={FRIENDS.has(type)} press={!!view} />}
+      {trophy ? <Banner trophy={trophy} press={!!view} /> : text && <Banner text={text} friend={FRIENDS.has(type)} discord={fromDiscord(type, data)} press={!!view} />}
     </div>
   );
 }
@@ -287,6 +304,21 @@ export function patchNotifications(): () => void {
           return original.call(this, n);
         }),
       );
+      // Steam holds a friend's next message for a while and bundles what comes meanwhile: not Discord's, if so set.
+      if (typeof store.BRollupFriendMessage === "function")
+        undo.push(
+          wrap(store, "BRollupFriendMessage", (original) => function (this: any, n: any) {
+            const seconds = getSettings().discordHoldSeconds;
+            if (seconds < 5 && fromDiscord(Number(n?.eType), n?.data)) {
+              if (seconds <= 0) return false;
+              // (Steam waits out what's left of its 30, 5 at most: cut to what's asked)
+              const sender = this.m_mapFriendMessageRollups?.get(n.data.steamid());
+              const now = performance.now();
+              if (sender && !sender.rgPending.length && now < sender.msWindowEnd) sender.msWindowEnd = now + seconds * 1000;
+            }
+            return original.call(this, n);
+          }),
+        );
       // (Steam can set the position again, as for a game starting: seen to with each pop-up)
       undo.push(
         wrap(store, "DispatchNextToast", (original) => function (this: any, ...a: any[]) {

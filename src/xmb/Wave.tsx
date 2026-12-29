@@ -1,3 +1,4 @@
+import { isFrozen } from "../freeze";
 import { useEffect, useRef, useState } from "react";
 import { ThemeKey, useSettings } from "../settings";
 import { DynamicBackground } from "../dynamic/DynamicBackground";
@@ -324,6 +325,7 @@ export function Wave({ color, fade = false, light, animate, dark, bare = false }
       // ~30 fps is plenty: on a schedule, so a display frame landing a hair early doesn't drop it to 20.
       if (now < due - 3) return;
       due = Math.max(due + 1000 / 30, now);
+      if (isFrozen()) return; // (behind a pop-up: what's drawn stays)
       if (!canvas.offsetParent) return; // not displayed (display: none somewhere above)
       const ease = 1 - Math.exp(-Math.min(100, now - (last || now)) / COLOUR_TAU_MS);
       for (let i = 0; i < 3; i++) shown[i] = Math.abs(want[i] - shown[i]) < 0.5 ? want[i] : shown[i] + (want[i] - shown[i]) * ease;

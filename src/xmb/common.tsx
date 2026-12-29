@@ -470,8 +470,13 @@ export function hideFooter(el: HTMLElement | null) {
   };
   find();
   const timer = setInterval(find, 1000);
+  // (over a game Steam's bar can come after the XMB: found as it's added, before it's drawn)
+  const Observer = doc.defaultView?.MutationObserver;
+  const added = Observer && new Observer(find);
+  added?.observe(doc.body, { childList: true, subtree: true });
   return () => {
     clearInterval(timer);
+    added?.disconnect();
     frame?.removeAttribute(mark);
     style.remove();
   };

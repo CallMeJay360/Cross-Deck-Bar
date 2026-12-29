@@ -2,6 +2,39 @@
 
 On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCallum. By CallMeJay, made with help from Claude.
 
+## Unreleased
+
+### Game folders
+
+- △ on **All Games**, **Favorites**, **Installed**, **Demos** or a collection now has **Sort By** and **Group Content** for what's in that folder, remembered for each one. They're still by name till you choose.
+- □ in the Game column (and the Friends column) leaves you on what you were on as it regroups.
+- Over a game, Steam's button bar no longer shows along the bottom for a second as the XMB opens.
+- Over a game, opening the XMB no longer sounds like a double click.
+- **Open Game XMB on Last Location** in System Settings (off to start with): over a game, the XMB opens where you left it, out of any folder or menu, instead of on the game.
+- Over a game, a Steam button press reported twice (seen with Remote Play Together) no longer opens the XMB and shuts it at once.
+- With Steamcord, △ on your own name in the Friends column has Sort By and Group By too.
+
+### Steamcord
+- It says **Active** or **Disabled** under its name in Friends. △ on it turns Discord off or on, and ✕ while it's off turns it on and opens it. Your Discord friends are left out of the list while it's off.
+
+### Party Chat
+- △ on a Steam friend, over a game: **Remote Play Together** and **Invite to Game**, each only where the game has it. Choosing one asks first, calls them into the voice chat and sends the invitation.
+- **Discord friends** in the Friends column (with Steamcord), mixed in with Steam's and marked with Discord's icon; ✕ opens your chat with them in Steamcord's small chat window. △ on a friend has **Group By** (all friends, Steam first, Discord first, Steam only, Discord only; □ goes through them too) and **Sort By** (standard, A to Z, Z to A, and on Discord only, Recents, which is kept just for it).
+- **Call** on △ for Steam and Discord friends, asking first. A Steam call opens Party Chat's voice chat; a Discord call brings up Steamcord's view of it over the XMB, and ○ closes that. While a call's on, **Party Chat** has the blue mark a running game has. While you're on one, △ on that friend has **Leave Call**.
+- **Party Chat** in the Friends column, under Notifications. **Steam Call** opens a Voice Chat screen: invite a friend to call them (it asks first), mute with □, choose your friend to mute them or (if you started the call) kick them, see when they've muted their microphone, set the microphone and speaker levels, invite them to Remote Play Together or to your game (dimmed when the game can't), and leave.
+- **Discord Call** (with Steamcord) lists your recent Discord chats (□ sorts: Recent, A to Z, Z to A), asks before ringing the one you pick, and opens Steamcord's call screen.
+- A call that's on (or a Steam voice chat you've opened and not left, alone or not) is marked **Active** in Party Chat, and △ on Party Chat leaves it, as does **Leave Call**, listed at the top of Party Chat only while a call is on.
+
+### Steamcord (Discord in Game Mode)
+These appear only with the [Steamcord](https://github.com/Necrosiak/Steamcord) plugin installed.
+- A Discord message's PS3 banner has the Discord mark in place of the friends icon, and says it's from Discord. Steamcord's own notices (updates) say they're Steamcord's.
+- Pressing the Steam button on that banner opens Steamcord's chat on that message, not a Steam chat.
+- **Steamcord** in the Friends column, under Notifications, opens Steamcord's full view, over the XMB.
+- While Steamcord is open over the XMB, the XMB behind it holds still.
+- Steamcord opened from the XMB has Steam's top bar hidden, and its full view is taller. It moves up with the on-screen keyboard, and so does a single chat, which is now taller and a little wider. In a game, closing the full view opened from the XMB takes you back to the XMB.
+- Settings > Notification Settings > Discord Notification Hold (shown with Steamcord): 0 to 5 seconds, 5 as before. At 0 each Discord message shows its own notification instead of waiting to be bundled.
+- Discord direct messages are listed in Friends > Notifications, marked with the Discord mark, until opened or cleared.
+
 ## 1.0.6
 
 ### Desktop Mode

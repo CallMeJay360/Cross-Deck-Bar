@@ -32,6 +32,10 @@ CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+The Discord mark (src/discord.tsx), shown only with the Steamcord plugin, is from Font Awesome Free 6.7.2 by
+@fontawesome (https://fontawesome.com), under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Discord is a
+trademark of Discord Inc.; this project isn't affiliated with or endorsed by it.
+
 Didact Gothic (src/fonts/didact-gothic.woff2, its Latin and Cyrillic letters), in the Store and the shopping cart, under this licence:
 
 Copyright (c) 2009, 2010, 2011 Daniel Johnson (<il.basso.buffo@gmail.com>).

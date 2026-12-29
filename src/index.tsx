@@ -5,6 +5,7 @@ import { ButtonItem, DropdownItem, PanelSection, PanelSectionRow, staticClasses,
 import { ReactNode, useState } from "react";
 import { dropOrder } from "./checkout";
 import { lastTrophyAppid, TROPHY_ROUTE } from "./library";
+import { watchDiscordDms } from "./discordInbox";
 import { HOME_ROUTE, IN_GAME_ROUTE, watchSteamButton, xmbForAsking } from "./ingame";
 import { musicStop } from "./music";
 import { stopSoundtrack } from "./soundtracks";
@@ -279,6 +280,7 @@ function startXmb(replaced: boolean): () => void {
     return props;
   });
   const unwatchSteamButton = watchSteamButton();
+  const unwatchDiscord = watchDiscordDms();
   const unwatchInstall = watchInstallPrompt(xmbForAsking);
   const unwatchPairing = watchPairing(xmbForAsking);
   arrivedAsUpdate(); // (tells an XMB update page still waiting that it's in)
@@ -292,6 +294,7 @@ function startXmb(replaced: boolean): () => void {
     unwatchInstall();
     unwatchPairing();
     unwatchSteamButton();
+    unwatchDiscord();
     unwatchOff();
     unwatchShuffle();
     routerHook.removePatch(IN_GAME_ROUTE, inGamePatch);

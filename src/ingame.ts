@@ -7,11 +7,11 @@
 import { call } from "@decky/api";
 import { takeView } from "./bannerView";
 import { showChat, wantChat } from "./chat";
-import { openChat } from "./inbox";
+import { openChat, openSteamChat } from "./inbox";
 import { openTrophy, wantTrophy } from "./library";
 import { getSettings, subscribeSettings } from "./settings";
 import { signal } from "./signal";
-import { playSound } from "./sound";
+import { hushSteamMoves, playSound } from "./sound";
 import { watchHold } from "./steamButton";
 import { mainHistory } from "./system";
 
@@ -30,6 +30,8 @@ const DEMO = 8;
 const STEAM_APPID = 769; // (what's focused while Big Picture's in front)
 const MAIN_MENU = 1; // Steam's side menus: its main menu, and Quick Access (2)
 const WATCH_MS = 1000;
+const TWICE_MS = 350; // (one press told of twice, as with Remote Play Together's second controller: it opened and shut at once)
+const OPENING_MS = 500; // (Steam's cursor sound for the XMB taking the focus comes within this)
 const JUST_OPENED_MS = 700; // (Steam opening its menu as its overlay comes up, for the same press: not over the XMB)
 const HOME_IN_MS = 700; // (gone there with the game still running: the XMB to have come up)
 
@@ -74,6 +76,7 @@ let menuPad: number | null = null; // the menu for the button held is what's ope
 let openedAt = 0;
 let resumed = false; // opened again where it was left (back from the layout editor), not afresh on the game
 let homePressedAt = 0; // when the Steam button was last pressed
+let toggledAt = 0; // when it last opened or shut the XMB over a game
 const changed = signal();
 // A trophy's page shown over the game, in the XMB's place (from its banner); "back": to the XMB, that having been open.
 let trophyOver: { appid: number; back: boolean } | null = null;
@@ -85,6 +88,7 @@ function setOpen(win: any, again = false, pad: number | null = null) {
   resumed = again;
   openIn = win;
   openedAt = Date.now();
+  if (win) hushSteamMoves(OPENING_MS);
   changed.notify();
   if (win) setTimeout(() => drawAnew(win), DRAWN_MS);
 }
@@ -119,6 +123,18 @@ export function inGameCloser(): () => void {
   return () => {
     if (openIn === win) closeInGame();
   };
+}
+
+/**
+ * For something of Steam's that takes the XMB's place over a game (Steamcord's view: going to it closes the XMB): returns
+ * what opens the XMB again, where it was left. Nothing if it isn't open over a game.
+ */
+export function backOverGame(): (() => void) | undefined {
+  const win = openIn;
+  const appid = gameOf(win);
+  if (!win || !appid) return undefined;
+  // (not over one of Steam's menus or another page gone to meanwhile, nor a game that's gone)
+  return () => void (!openIn && appRunning(appid) && canOpen(win) && setOpen(win, true));
 }
 
 /** Puts an XMB on screen to ask something on (installAsk.ts): returns how to take it down again, or nothing if it can't. */
@@ -283,10 +299,12 @@ function wrap(target: any, name: string, make: (next: (...a: any[]) => any) => (
 function viewBanner(win: any): boolean {
   const view = takeView();
   if (!view) return false;
-  playSound("options");
+  if (view.kind !== "discord") playSound("options"); // (Steamcord's pop-up makes its own)
   closeHomeMenu();
   const overAGame = !!gameOf(win) && win.m_history?.location?.pathname === IN_GAME_ROUTE;
-  if (view.kind === "chat") {
+  if (view.kind === "discord") {
+    openSteamChat(view.account); // (Steamcord's full chat, on that message)
+  } else if (view.kind === "chat") {
     // (an XMB already up: there at once. Else it comes up on the message, over a game or at home)
     if (showChat(view.account)) return true;
     if (!wantChat(view.account)) openChat(view.account); // (Steam's own chat, then)
@@ -336,6 +354,8 @@ function hook(win: any, used: () => boolean, moused: () => boolean): () => void 
           }
           if (pressed && menu === MAIN_MENU && !openIn && homePress && atHome() && (used() || homePress())) return;
           if (pressed && menu === MAIN_MENU && (ours || canOpen(win))) {
+            if (Date.now() - toggledAt < TWICE_MS) return;
+            toggledAt = Date.now();
             playSound(ours ? "back" : "options");
             setOpen(ours ? null : win);
             return;

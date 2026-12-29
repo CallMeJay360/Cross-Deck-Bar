@@ -1,3 +1,4 @@
+import { isFrozen } from "../freeze";
 import { useEffect, useRef, useState } from "react";
 import { loadSceneTexture } from "../themes";
 import { Renderer } from "./render";
@@ -112,6 +113,7 @@ export function DynamicBackground({
       if (now < due - 3) return void (cleared && redraw()); // (a little early is fine: the display's frames don't land exactly on it)
       due = Math.max(due + 1000 / scene.fps, now); // (after a pause, from now)
       if (!canvas.offsetParent) return; // not displayed
+      if (isFrozen()) return void ((playing.at = 0), cleared && redraw()); // (behind a pop-up: held, then on from here)
       if (shown && props.current.idle) return void (cleared && redraw()); // hidden, and what it last drew is still there
       // It moves on in whole frames of the theme's rate, as on the PS3: scripts time what they direct by counting frames
       // while animations play by time, so moved on by the time between draws (never exactly a frame) the two drifted

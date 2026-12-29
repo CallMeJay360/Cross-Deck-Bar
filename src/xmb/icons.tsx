@@ -1,4 +1,5 @@
 // White XMB-style glyphs on a 64×64 grid. Filled shapes use currentColor.
+import { discordPath } from "../discord";
 import { themeIcon } from "../themes";
 import chatsPng from "../icons/chats.png";
 import friendsPng from "../icons/friends.png";
@@ -12,6 +13,7 @@ import settingsPng from "../icons/settings.png";
 import steamPng from "../icons/steam.png";
 import usersPng from "../icons/users.png";
 import addUserPng from "../icons/adduser.png";
+import headsetPng from "../icons/headset.png";
 import videoPng from "../icons/video.png";
 // The PS3's own Settings icons (the wrench already on them, but for System Update's).
 import audioPng from "../icons/settings/audio.png";
@@ -29,6 +31,7 @@ import updatePng from "../icons/settings/update.png";
 const CATEGORY_PNG: Partial<Record<IconName, string>> = {
   users: usersPng,
   addUser: addUserPng,
+  headset: headsetPng,
   settings: settingsPng,
   photo: photoPng,
   search: searchPng,
@@ -60,6 +63,7 @@ const WRENCHED_PNG: Partial<Record<IconName, string>> = {
 export type IconName =
   | "users"
   | "addUser"
+  | "headset"
   | "settings"
   | "photo"
   | "music"
@@ -72,6 +76,7 @@ export type IconName =
   | "mail"
   | "chats"
   | "steam"
+  | "discord"
   | "bell"
   | "decline"
   | "move"
@@ -171,6 +176,7 @@ const FRIEND_BEHIND = (() => {
 
 const GLYPHS: Record<Exclude<IconName, "setting">, JSX.Element> = {
   // The category icons: filled, as the PS3's are (the detail cut out of them), each with its middle on y 32
+  headset: <path fill="none" stroke="currentColor" strokeWidth={6} d="M14 40V30a18 18 0 0 1 36 0v10M50 42c0 8-8 12-16 12" />,
   addUser: (
     <g fill="currentColor">
       <circle cx="28" cy="23" r="10" />
@@ -251,6 +257,7 @@ const GLYPHS: Record<Exclude<IconName, "setting">, JSX.Element> = {
   // (the pictures above are what's shown; these only where the XMB's own drawn icons are asked for)
   mail: <path fill="currentColor" fillRule="evenodd" d="M8 17h48v32H8zM42 23v9h8v-9z" />,
   chats: <path fill="currentColor" d="M6 14h52L44 52 32 40l-9 8V34z" />,
+  discord: discordPath,
   steam: (
     <g {...S}>
       <circle cx="43" cy="24" r="13" />

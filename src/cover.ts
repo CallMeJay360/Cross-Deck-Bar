@@ -1,26 +1,27 @@
 // Holds a picture of the XMB over Steam's screen while the plugin is replaced (an update or reload), so that Steam's own
 // home and Library aren't seen on the way: put up by the copy that's going, taken down by the new one once it's drawn.
+// Also over the trip to Steamcord's full view (discord.tsx).
 import { getSettings } from "./settings";
 import { mainHistory } from "./system";
 
 const ID = "cross-deck-bar-cover";
-const XMB = "[data-cdb-xmb]"; // the home screen's XMB (XMBHome.tsx)
+export const XMB = "[data-cdb-xmb]"; // the home screen's XMB (XMBHome.tsx)
 const HOME = "/library/home";
 const MOST_MS = 10000; // taken down regardless (the plugin removed, or no new copy came)
 const SETTLE_MS = 600; // the new one's art and wave in
 const FADE_MS = 200;
 const LOOK_MS = 100;
 
-const page = (): Document | undefined => (globalThis as any).SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance?.BrowserWindow?.document;
+export const page = (): Document | undefined => (globalThis as any).SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance?.BrowserWindow?.document;
 
 /** Whether the XMB's home screen is drawn. */
 export const xmbDrawn = (): boolean => !!page()?.querySelector(XMB);
 
-/** Put the picture up, if the XMB's what is on screen (and Seamless Refresh is on). */
-export function holdCover() {
+/** Put the picture up, if the XMB's what is on screen (and Seamless Refresh is on, unless `always`). */
+export function holdCover(always = false) {
   try {
     const doc = page();
-    if (!getSettings().seamlessRefresh || !doc || doc.getElementById(ID) || mainHistory()?.location?.pathname !== HOME) return;
+    if (!(always || getSettings().seamlessRefresh) || !doc || doc.getElementById(ID) || mainHistory()?.location?.pathname !== HOME) return;
     const xmb = doc.querySelector<HTMLElement>(XMB);
     const at = xmb?.getBoundingClientRect();
     if (!xmb || !at?.width || !at.height) return;
@@ -56,4 +57,21 @@ export function dropCoverWhenDrawn() {
       setTimeout(() => cover.remove(), FADE_MS);
     }, SETTLE_MS);
   }, LOOK_MS);
+}
+
+const POPUP = ".ModalOverlayContent.active"; // one of Steam's pop-up windows, open
+const POPUP_MOST_MS = 1000;
+
+/** How many of Steam's pop-up windows are open (one that's closing no longer counts). */
+export const popups = (): number => page()?.querySelectorAll(POPUP).length ?? 0;
+
+/** Take it down as soon as a pop-up opened from here on is up (the picture's over it till then), or after a second. */
+export function dropCoverOncePopupUp() {
+  const before = popups();
+  const from = Date.now();
+  const look = setInterval(() => {
+    if (popups() <= before && Date.now() - from < POPUP_MOST_MS) return;
+    clearInterval(look);
+    page()?.getElementById(ID)?.remove();
+  }, 16);
 }

@@ -102,6 +102,11 @@ export function muteSteamSounds(on: boolean) {
   muted = on;
 }
 
+// Over a game, Steam moves its focus to the XMB as it opens, with its cursor sound: heard after the XMB's own, it was a
+// double click.
+let quietMovesUntil = 0;
+export const hushSteamMoves = (ms: number) => void (quietMovesUntil = Date.now() + ms);
+
 /**
  * Plays the XMB's sound effects (or the theme's) in place of Big Picture's own UI sounds, while the XMB is the home.
  * Every UI sound Steam makes goes through its audio playback manager's PlayAudioURL; the ones replaced are played here
@@ -120,6 +125,7 @@ export function patchSteamSounds(): () => void {
   const patched = function (this: any, url: unknown, ...rest: unknown[]) {
     if (muted) return;
     const name = typeof url === "string" ? /(deck_ui_[a-z0-9_]+)\.wav/.exec(url)?.[1] : undefined;
+    if (name === "deck_ui_misc_10" && Date.now() < quietMovesUntil) return;
     // (Sounds off: Steam's own play, as without the XMB)
     const s = getSettings();
     const own = s.enabled && s.sounds && name && STEAM_TO_THEME[name] ? soundFor(STEAM_TO_THEME[name]) : undefined;

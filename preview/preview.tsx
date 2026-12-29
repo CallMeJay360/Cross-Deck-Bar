@@ -24,7 +24,7 @@ function Home({ inGame }: { inGame?: number }) {
 // N shows a notification's banner, the next one each time (as Steam's pop-ups would come).
 // (a stand-in for an achievement's picture)
 const ART = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44"><rect width="44" height="44" fill="#3a1410"/><circle cx="22" cy="22" r="13" fill="#d8862c"/></svg>')}`;
-const SAMPLES: [string, boolean, ("gold" | "silver" | "bronze")?][] = [
+const SAMPLES: [string, boolean, ("gold" | "silver" | "bronze")?, "discord"?][] = [
   ["Alex is now online.", true],
   ["Alex is now playing Portal 2.", true],
   ["A message has been received.\nSender: Alex\nSubject: want to play?", true],
@@ -33,6 +33,7 @@ const SAMPLES: [string, boolean, ("gold" | "silver" | "bronze")?][] = [
   ["Halfway There", false, "silver"],
   ["Untouchable", false, "gold"],
   ["Screenshot saved.", false],
+  ["A message has been received.\nSender: Sky\nSubject: from Discord", true, undefined, "discord"],
 ];
 function SampleBanners() {
   const [n, setN] = useState(-1);
@@ -60,7 +61,7 @@ function SampleBanners() {
       {/* (in and out as on the Deck: a fade) */}
       <style>{"@keyframes sample-in { from { opacity: 0 } } @keyframes sample-out { to { opacity: 0 } }"}</style>
       <div key={n} style={{ animation: "sample-in .3s, sample-out .3s 4.7s forwards" }}>
-        <Banner text={SAMPLES[n][0]} friend={SAMPLES[n][1]} trophy={SAMPLES[n][2] && { name: SAMPLES[n][0], tier: SAMPLES[n][2]!, image: ART }} />
+        <Banner text={SAMPLES[n][0]} friend={SAMPLES[n][1]} discord={!!SAMPLES[n][3]} trophy={SAMPLES[n][2] && { name: SAMPLES[n][0], tier: SAMPLES[n][2]!, image: ART }} />
       </div>
     </div>
   );

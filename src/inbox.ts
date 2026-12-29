@@ -1,5 +1,9 @@
 // What's waiting for you, for Friends > Notifications: game invites, friend requests and unread messages, read from
 // Steam's friends UI's own stores (names confirmed on device 2026-12).
+import { hasSteamcord, isDiscordAccount, openSteamcord } from "./discord";
+import { discordDms, discordHeard, forgetDiscordDm } from "./discordInbox";
+import { backOverGame } from "./ingame";
+import { freezeBehindPopup } from "./freeze";
 import { showChat } from "./chat";
 import { formatDate, formatTime } from "./datetime";
 import { Friend, personFriend } from "./friends";
@@ -46,13 +50,24 @@ const steamChat = lookup<any>(() =>
  */
 export function openChat(account: number) {
   if (showChat(account)) return;
+  if (!openSteamChat(account)) openFriends();
+}
+
+/** Steam's own "open this friend's chat" (which Steamcord takes over for its Discord ones). False if it can't be asked. */
+export function openSteamChat(account: number): boolean {
   try {
     const chat = steamChat();
-    if (chat) return void chat.ShowFriendChatDialog(global().SteamUIStore.WindowStore.GamepadUIMainWindowInstance, { GetAccountID: () => account });
+    if (!chat) return false;
+    if (isDiscordAccount(account)) {
+      freezeBehindPopup(backOverGame()); // (Steamcord's chat covers the XMB: discord.tsx, freeze.ts)
+      forgetDiscordDm(account); // (read: no longer waiting)
+    }
+    chat.ShowFriendChatDialog(global().SteamUIStore.WindowStore.GamepadUIMainWindowInstance, { GetAccountID: () => account });
+    return true;
   } catch (e) {
     console.warn("[DeckyXMB] chat not opened", e);
+    return false;
   }
-  openFriends();
 }
 
 /** The line under the sender's name (with when it came, if Steam says). */
@@ -201,7 +216,37 @@ function cleared(): string[] {
   }
 }
 
-const everything = (): InboxEntry[] => [...read(invites), ...read(requests), ...read(messages)];
+// Discord's direct messages (discordInbox.ts), marked as Discord's.
+const discord = (): InboxEntry[] =>
+  !hasSteamcord()
+    ? []
+    : discordDms().map((m) => ({
+        id: `discord:${m.account}`,
+        key: `discord:${m.account}:${m.time}`,
+        kind: "message",
+        from: {
+          steamid: `discord:${m.account}`,
+          name: m.name,
+          avatar: m.icon,
+          avatarFull: m.icon,
+          presence: "online",
+          game: "",
+          appid: 0,
+          detail: line(["Discord", m.text].filter(Boolean).join("  \u00b7  "), m.time),
+          profileUrl: "",
+          discord: true,
+        },
+        open: () => {
+          // (from before Steamcord last loaded it no longer knows the message: its full view, then)
+          if (discordHeard(m.account)) openSteamChat(m.account);
+          else {
+            forgetDiscordDm(m.account);
+            openSteamcord(backOverGame());
+          }
+        },
+      }));
+
+const everything = (): InboxEntry[] => [...read(invites), ...read(requests), ...read(messages), ...read(discord)];
 
 /** Invites first, then friend requests, then messages (newest first), less what's been cleared. */
 export function loadInbox(): InboxEntry[] {

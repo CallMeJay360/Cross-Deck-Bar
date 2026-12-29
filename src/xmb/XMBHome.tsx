@@ -9,12 +9,18 @@ import { Focusable, GamepadButton } from "@decky/ui";
 import { ComponentProps, CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Friend, friendGameArt, loadFriends, loadMe, openProfile, Presence, useMyStatus } from "../friends";
 import { onShowAddFriend } from "../addFriend";
+import { canPlayTogether, onPlace, onSay, onShowParty } from "../party";
+import { FRIEND_SORTS, hasDiscordFriends, refreshDiscordFriends, useDiscordFriends } from "../discordFriends";
+import { leaveCall, liveCalls, useCalls, watchCalls } from "../partyCalls";
+import { PartyScreen } from "./PartyScreen";
+import { DiscordCallScreen } from "./DiscordCallScreen";
 import { copyMedia } from "../clipboard";
 import { refreshChatImages, useChatImages } from "../chatImages";
 import { Attachment, onShowChat, takeWantedChat } from "../chat";
 import { AddFriendScreen } from "./AddFriendScreen";
 import { inboxChanged, loadInbox, useInbox } from "../inbox";
 import { ChatScreen } from "./ChatScreen";
+import { discordPath } from "../discord";
 import { PROFILE_COLOURS, refreshFriendProfile, refreshProfile, useFriendProfile, useProfile } from "../profile";
 import {
   isShortcut,
@@ -88,8 +94,8 @@ import { useBannerShowing } from "../notifications";
 import onlinePng from "../icons/online.png";
 import { useSelfUpdate } from "../selfUpdate";
 import { PluginUpdateScreen } from "./PluginUpdateScreen";
-import { GAME_GROUPS, GAME_SORTS, SHOT_VIEWS, VIDEO_GROUPS, buildCategories, Category, friendsCategory, inGameCategories, inGameId, Item, letterFrom, GAME_COLUMNS, GameColumn, columnOf, screenshotsCategory, settingsCategory, SubOption, systemUpdateItem, pluginUpdateItem } from "./model";
-import { RunMark } from "./RunMark";
+import { GAME_GROUPS, GAME_SORTS, SHOT_VIEWS, VIDEO_GROUPS, buildCategories, Category, friendsCategory, inGameCategories, inGameId, Item, letterFrom, GAME_COLUMNS, GameColumn, columnOf, folderView, screenshotsCategory, settingsCategory, SubOption, systemUpdateItem, pluginUpdateItem } from "./model";
+import { LiveMark, RunMark } from "./RunMark";
 import { GameBadges } from "./GameBadges";
 import { useRunningGames } from "../running";
 import { glowColor, rgb, sheetColor, themeColor } from "./theme";
@@ -169,6 +175,7 @@ interface Memory {
 }
 const homeMemory: Memory = { cat: "game", sel: {}, open: [], folderSel: {} };
 let inGameMemory: Memory | undefined; // (over a game: as last left there, for when it's opened again from one of Steam's pages)
+let inGameOf = 0; // the game that's for
 const folderKey = (catId: string, path: string[]) => [catId, ...path].join("/");
 
 interface Level {
@@ -201,7 +208,11 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const [s] = useSettings();
   const [memory] = useState<Memory>(() => {
     if (!inGame) return homeMemory;
-    if (!resumed || !inGameMemory) inGameMemory = { cat: "game", sel: { game: inGameId(inGame) }, open: [], folderSel: {} };
+    // (System Settings: where you left it, for this game, out of any folder; else on the game each time)
+    const reopen = getSettings().inGameReopen && inGameOf === inGame;
+    if (!inGameMemory || !(resumed || reopen)) inGameMemory = { cat: "game", sel: { game: inGameId(inGame) }, open: [], folderSel: {} };
+    else if (!resumed) inGameMemory.open = [];
+    inGameOf = inGame;
     return inGameMemory;
   });
   const build = (from: Settings) => (inGame ? inGameCategories(buildCategories(from), inGame) : buildCategories(from));
@@ -234,6 +245,9 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const arriving = downloadingApps().join();
   const uninstalls = useUninstalls(); // (a game deleted: listed again as not installed)
   const shotsVer = useScreenshots();
+  const callsVer = useCalls(); // (Party Chat: what's marked Active)
+  const discordVer = useDiscordFriends(); // (Discord's among Steam's, as they arrive)
+  useEffect(() => onSay((words) => onScreen(rootRef.current) && showBanner(words, "discord")), []);
   const running = useRunningGames(() => onScreen(rootRef.current)); // (games start and quit: listed at the top)
   useEffect(() => {
     // (each column's items by id and name: unchanged, there's nothing new to show)
@@ -265,7 +279,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       clearInterval(early);
       doc.removeEventListener("visibilitychange", onVis);
     };
-  }, [s.installedOnly, s.gameFavorites, s.gameInstalled, s.gameCollections, s.gameDemos, s.movedGames, s.gameSort, s.gameGroup, arriving, uninstalls]);
+  }, [s.installedOnly, s.gameFavorites, s.gameInstalled, s.gameCollections, s.gameDemos, s.movedGames, s.gameSort, s.gameGroup, s.gameFolderViews, arriving, uninstalls]);
   useEffect(() => watchAudioVolumes(), []); // (Sound Settings' volumes follow the volume buttons)
   useEffect(() => watchBluetooth(), []); // (Bluetooth's devices, as they connect and disconnect)
   useEffect(() => watchNetwork(), []); // (and the networks, as they come and go)
@@ -372,6 +386,16 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     [],
   );
   const [adding, setAdding] = useState(false); // Add Friend
+  const [calling, setCalling] = useState<false | "steam" | "discord">(false); // Party Chat's call screens
+  useEffect(
+    () =>
+      onShowParty((which) => {
+        if (!onScreen(rootRef.current)) return false;
+        setCalling(which);
+        return true;
+      }),
+    [],
+  );
   const installAsk = useInstallAsk(); // (Decky asking to install Cross-Deck-Bar: over everything)
   const pairing = usePairing(); // (Steam's Remote Play PIN: over everything, a game starting too)
   const [choosing, setChoosing] = useState<Game | null>(null); // (here and on a PC: asked which to start)
@@ -459,7 +483,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     settings: `${themesVer}|${systemVer}|${s.customTheme}|${s.videoFolders.join()}`,
     music: soundtracksVer,
     photo: `${shotsVer}|${savedVer}`,
-    friends: inboxVer,
+    friends: `${inboxVer}|${callsVer}`,
     video: `${videosVer}|${s.videoGroup}`,
     network: `${downloadsVer}|${trophiesVer}|${s.trophySort}|${s.trophyGroups}|${s.trophyShowHidden}|${s.trophyHidden.join()}`, // (and a game's trophies sorted or grouped again, or games hidden)
   };
@@ -486,14 +510,22 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const refreshFriends = () => rebuild("friends", friendsCategory);
   useEffect(() => {
     if (cat.id !== "friends") return;
-    const id = setInterval(() => onScreen(rootRef.current) && inboxChanged(), FRIENDS_REFRESH_MS);
+    void refreshDiscordFriends();
+    const id = setInterval(() => {
+      if (!onScreen(rootRef.current)) return;
+      inboxChanged();
+      void refreshDiscordFriends();
+    }, FRIENDS_REFRESH_MS);
     return () => clearInterval(id);
   }, [cat.id]);
   // (and at once as you set your status)
   const statusVer = useMyStatus();
   useEffect(() => void (statusVer && refreshFriends()), [statusVer]);
   // (and as a notification is answered, or the column is come to)
-  useEffect(() => void (cat.id === "friends" && refreshFriends()), [inboxVer, cat.id]);
+  useEffect(() => void (cat.id === "friends" && refreshFriends()), [inboxVer, callsVer, discordVer, s.friendSort, s.friendOrder, s.discordOrder, cat.id]);
+  // (and whether the game can be played together, and who you're on a call with, for △ on them)
+  useEffect(() => void (cat.id === "friends" && canPlayTogether()), [cat.id]);
+  useEffect(() => (cat.id === "friends" ? watchCalls() : undefined), [cat.id]);
   const picked = cat.items.findIndex((it) => it.id === (carry ? `${carry.to}:${carry.item.game!.appid}` : selIds[cat.id]));
   // (nothing picked yet: the first, or in the Game column the one under Search for Game)
   const rootSel = picked >= 0 ? picked : cat.items[0]?.search && cat.items.length > 1 ? 1 : 0;
@@ -503,6 +535,9 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const grid = !!level && items.length > 0 && items.every((it) => it.picture);
   const sel = level ? level.sel : rootSel;
   const current: Item | undefined = items[sel];
+  const placeRef = useRef<string>();
+  placeRef.current = current?.id;
+  useEffect(() => onPlace(() => (onScreen(rootRef.current) ? placeRef.current : undefined)), []);
   // △ on a folder in the Game column (All Games and those listed after it) chooses which folders it lists.
   const columnMenu = cat.id === "game" && !level && !!current?.children && !current.search;
   // Search for Game: its text box's words, typed on Steam's keyboard (put away with ○, to go through what's found).
@@ -569,7 +604,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   useEffect(() => void (meId && refreshProfile(meId)), [meId]);
   // A friend's, once they've stayed selected a moment (not each passed on the way down the list), so it's ready to
   // open; at once if their card is opened first.
-  const friendId = current?.friend && !current.me ? current.friend.steamid : undefined;
+  const friendId = current?.friend && !current.me && !current.friend.discord ? current.friend.steamid : undefined;
   useEffect(() => {
     if (!friendId) return;
     const t = setTimeout(() => refreshFriendProfile(friendId), card ? 0 : 500);
@@ -666,7 +701,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   // actions
   const activate = (it: Item | undefined) => {
     if (!it) return;
-    if (it.friend && !it.notice) {
+    if (it.friend && !it.notice && !it.friend.discord) {
       // (your profile, or a friend's)
       playSound("open");
       setCard({});
@@ -737,7 +772,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       // (The PS3's full-screen question starts on Yes; the small dialog on No.)
       setConfirm({ item: it, yes: !!it.confirmScreen && !it.confirmNo });
     } else if (it.run) {
-      playSound("open");
+      if (!it.ownSound) playSound("open");
       it.run();
     } else {
       playSound("error");
@@ -774,6 +809,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     setCard(null);
     setViewing(false);
     setAdding(false);
+    setCalling(false);
     if (chatting !== null) {
       setChatting(null);
       inboxChanged();
@@ -800,11 +836,25 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     updateSettings({ gameGroup: group });
     const next = build(getSettings());
     const items = next.find((c) => c.id === "game")!.items;
+    // (you stay where you were, All Games say: only if what you were on is gone, to the first there is)
+    const was = stack.length ? stack[0].folder.id : current?.id;
     const first = items.find((it) => it.folderArt) ?? items.find((it) => it.game);
+    const to = items.some((it) => it.id === was) ? was : first?.id;
     setStack([]);
     setCats(next);
-    if (first) setSelIds((ids) => ({ ...ids, game: first.id }));
+    if (to) setSelIds((ids) => ({ ...ids, game: to }));
     showBanner(GAME_GROUPS.find(([id]) => id === group)![1], "game", true);
+  };
+  const chooseFriendSort = () => {
+    const at = FRIEND_SORTS.findIndex(([id]) => id === s.friendSort);
+    const [id, label, icon] = FRIEND_SORTS[(at + 1) % FRIEND_SORTS.length];
+    updateSettings({ friendSort: id });
+    const column = friendsCategory();
+    const first = column.items.find((it) => it.friend && !it.me);
+    const to = column.items.some((it) => it.id === current?.id) ? current?.id : first?.id;
+    setCats((all) => all.map((c) => (c.id === "friends" ? column : c)));
+    if (to) setSelIds((ids) => ({ ...ids, friends: to }));
+    showBanner(label, icon, true);
   };
   const showBanner = (label: string, icon: IconName, options?: boolean) => setBanner((b) => ({ n: (b?.n ?? 0) + 1, label, icon, options }));
   // Group Content in the Screenshots column: which screenshots it lists (all, only here, uploaded), from the top.
@@ -984,10 +1034,21 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     },
   ];
 
+  // △ on All Games, Favorites and the like: how what's in that one is sorted and grouped, above the folders listed.
+  const folderRows = (id: string | undefined): PanelEntry[] => {
+    if (!id) return [];
+    const view = folderView(id);
+    const choose = (change: Partial<typeof view>) => updateSettings({ gameFolderViews: { ...getSettings().gameFolderViews, [id]: { ...view, ...change } } });
+    return [
+      { id: "sort", label: "Sort By", icon: "setting", head: true, zoom: true, more: GAME_SORTS.map(([sort, label]) => ({ id: sort, label, checked: view.sort === sort, run: () => choose({ sort }) })), run: () => {} },
+      { id: "group", label: "Group Content", icon: "setting", head: true, zoom: true, more: GAME_GROUPS.map(([group, label]) => ({ id: group, label, checked: view.group === group, run: () => choose({ group }) })), run: () => {} },
+    ];
+  };
+
   const panelItems: PanelEntry[] = panel?.actions
     ? panel.actions
     : panel?.column
-      ? gameColumnOptions(s)
+      ? [...folderRows(current?.folderView), ...gameColumnOptions(s)]
       : panel?.game
         ? [...gameOptions(panel.game, nativeMenu, install, getReady, () => current && pickUp(current), deleteGame)].flatMap((e, i) => (i === 0 && sortable ? [e, ...gameRows(true)] : [e]))
         : panel?.setting
@@ -1096,6 +1157,11 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         return current.dismiss();
       }
       if (searching && !(e?.detail?.is_repeat || panel || switching || info || confirm || viewing || screen || card || carry)) return startTyping();
+      // □ among your friends (with Steamcord): Steam's and Discord's mixed, or one before the other, or only one.
+      if (cat.id === "friends" && !level && hasDiscordFriends() && !(e?.detail?.is_repeat || playing || carry || panel || switching || info || confirm || viewing || screen || card)) {
+        playSound("options");
+        return chooseFriendSort();
+      }
       if (playing || e?.detail?.is_repeat || (cat.id !== "game" && cat.id !== "photo" && cat.id !== "video") || level || carry || panel || switching || info || confirm || viewing || screen || card) return;
       playSound("options");
       if (cat.id === "photo") return nextShotView();
@@ -1355,6 +1421,21 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       }
       if (switching || info || confirm || viewing || screen || playing) return;
       if (panel) return closePanel();
+      // △ on Party Chat: leave the call you're in, from here; with none, only the error's sound.
+      if (current?.id === "party") {
+        void liveCalls().then((live) => {
+          if (!live.length) return playSound("error");
+          playSound("options");
+          const actions = live.map((which) => ({
+            id: `leave-${which}`,
+            label: live.length < 2 ? "Leave Call" : which === "steam" ? "Leave Steam Call" : "Leave Discord Call",
+            icon: which as IconName,
+            run: () => void leaveCall(which),
+          }));
+          setPanel({ actions, plain: true, sel: 0 });
+        });
+        return;
+      }
       if (current?.options) {
         playSound("options");
         const { run, actions } = current.options;
@@ -1557,13 +1638,14 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const pluginInput = useRef<MenuInput>(); // (and Cross-Deck-Bar Update)
   const chatInput = useRef<MenuInput>(); // (and a friend's messages)
   const addInput = useRef<MenuInput>(); // (and Add Friend)
+  const partyInput = useRef<MenuInput>(); // (and Voice Chat)
   const askInput = useRef<MenuInput>(); // (and Decky's install question)
   const pairingInput = useRef<MenuInput>(); // (and the Remote Play PIN)
   const chooseInput = useRef<MenuInput>(); // (and Play or Stream)
   const setupInput = useRef<MenuInput>(); // (and a game about to be installed)
   const cartInput = useRef<MenuInput>(); // (the shopping cart likewise, while it's open)
   const storeInput = useRef<MenuInput>(); // (and the Store, the cart over it)
-  const passTo = pairing ? pairingInput : installAsk ? askInput : choosing ? chooseInput : holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : pluginUpdating ? pluginInput : chatting !== null ? chatInput : adding ? addInput : setup ? setupInput : undefined;
+  const passTo = pairing ? pairingInput : installAsk ? askInput : choosing ? chooseInput : holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : pluginUpdating ? pluginInput : chatting !== null ? chatInput : adding ? addInput : calling ? partyInput : setup ? setupInput : undefined;
   const toMenu = (k: keyof MenuInput) => (passTo ? (e: any) => (storeAway() ? consume : (passTo.current?.[k] ?? consume))(e) : undefined);
   const idle = launching || passTo ? consume : undefined;
 
@@ -1573,7 +1655,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const themeBusy = panel?.setting?.id === "th-theme" || !!installing || themeSwitching();
   const blurred = stack[0]?.folder.id === "achievements" || !!(card && current?.friend) || themeBusy || updating || pluginUpdating;
   // The clock's hands wind round again each time it comes back (from a page over it, a photo, a menu), as on the PS3.
-  const clockHidden = !!(panel || screen || card || asking || viewing || switching || cartOpen || storeOpen || (updating && !updateGoing) || pluginUpdating || chatting !== null || adding || setup || installAsk || pairing || choosing);
+  const clockHidden = !!(panel || screen || card || asking || viewing || switching || cartOpen || storeOpen || (updating && !updateGoing) || pluginUpdating || chatting !== null || adding || calling || setup || installAsk || pairing || choosing);
   // (and a notification's banner takes the status bar's place while it's up)
   const barHidden = clockHidden || bannerUp;
   const [clockShown, setClockShown] = useState(0);
@@ -1596,7 +1678,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         panel || !current?.game ? "Select" : s.gameConfirm === "launch" && current.game.installed ? (isRunning(current.game) ? "Resume" : current.game.streamed ? "Stream" : "Play") : "Open"
       }
       onCancelButton={toMenu("back") ?? idle ?? h.back}
-      onCancelActionDescription={inFolder || confirm || panel || screen || card || chatting !== null || adding || setup ? "Back" : undefined}
+      onCancelActionDescription={inFolder || confirm || panel || screen || card || chatting !== null || adding || calling || setup ? "Back" : undefined}
       onOptionsButton={toMenu("options") ?? idle ?? h.options}
       onOptionsActionDescription={card ? undefined : (current?.options?.label ?? (current?.game || current?.picture || columnMenu || shotMenu || cat.id === "video" ? "Options" : undefined))}
       onMenuButton={toMenu("options") ?? idle ?? h.options}
@@ -1607,6 +1689,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       <div
         ref={rootRef}
         data-cdb-xmb={inGame ? undefined : true}
+        data-cdb-ingame={inGame ? true : undefined}
         className={inGame ? "xmb-enter" : undefined}
         style={{
           position: "absolute",
@@ -1661,8 +1744,8 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
               style={{
                 position: "absolute",
                 inset: 0,
-                opacity: switching || screen || card || asking || updating || pluginUpdating || chatting !== null || adding || setup || installAsk || pairing || choosing ? 0 : 1,
-                transition: switching || screen || card || asking || updating || pluginUpdating || chatting !== null || adding || setup || installAsk || pairing || choosing ? "opacity 200ms ease-out" : "opacity 500ms ease-in",
+                opacity: switching || screen || card || asking || updating || pluginUpdating || chatting !== null || adding || calling || setup || installAsk || pairing || choosing ? 0 : 1,
+                transition: switching || screen || card || asking || updating || pluginUpdating || chatting !== null || adding || calling || setup || installAsk || pairing || choosing ? "opacity 200ms ease-out" : "opacity 500ms ease-in",
               }}
             >
               {/* (faint behind the column at full size, which runs over it, as on the PS3) */}
@@ -1743,6 +1826,8 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
               />
             )}
             {adding && <AddFriendScreen input={addInput} close={() => setAdding(false)} />}
+            {calling === "steam" && <PartyScreen input={partyInput} close={() => setCalling(false)} />}
+            {calling === "discord" && <DiscordCallScreen input={partyInput} close={() => setCalling(false)} say={(label) => showBanner(label, "discord")} />}
             {setup && <InstallSetup key={setup.appid} input={setupInput} appid={setup.appid} title={setup.name} art={setup.icon} go={() => showInstalling(setup)} close={() => setSetup(null)} />}
             {chatting !== null && (
               <ChatScreen
@@ -2577,6 +2662,7 @@ function Row({
           </div>
         )}
         {item.game && <RunMark appid={item.game.appid} scale={scale} />}
+        {item.dot && <LiveMark scale={scale} />}
       </div>
       {/* Same timing as the icon (xmb-anim), so the text moves and resizes in step with the art. A game's title shows
           only while it's selected, as on the PS3 (its art says which it is). */}
@@ -2615,7 +2701,7 @@ function Row({
             <GameBadges game={item.game} />
           </div>
         )}
-        {(on || item.download) && sub && (
+        {(on || item.download || item.live) && sub && (
           // (the selected one's scrolls if it runs off the screen: how much room there is depends on the screen's shape)
           <div style={{ marginTop: 4, opacity: 0.8 }}>
             {on ? (
@@ -2894,7 +2980,14 @@ function FriendRow({
       >
         {/* (neither line shrinks to fit the small avatar's height: the status, clipped for its ellipsis, lost its bottom) */}
         <div style={{ display: "flex", flex: "none", alignItems: "center", gap: FRIEND_DOT_GAP }}>
-          <PresenceDot presence={f.presence} size={FRIEND_DOT} />
+          {f.discord ? (
+            // (Discord's mark where Steam's friends have their dot)
+            <svg width={FRIEND_DOT * 1.6} height={FRIEND_DOT * 1.6} viewBox="0 0 64 64" style={{ flex: "none", margin: -FRIEND_DOT * 0.3 }}>
+              {discordPath}
+            </svg>
+          ) : (
+            <PresenceDot presence={f.presence} size={FRIEND_DOT} />
+          )}
           <Marquee
             text={f.name}
             on={on}
@@ -4113,6 +4206,7 @@ const CSS = `${BASE_CSS}
 @keyframes xmbPageCome { from { transform: translateX(300px); } }
 .xmb-page-faded { pointer-events: none; animation: xmbFade 110ms linear reverse both; }
 .xmb-page-shown { animation: xmbFade 130ms linear 110ms backwards; }
+[data-cdb-frozen] *, [data-cdb-frozen] *::before, [data-cdb-frozen] *::after { animation-play-state: paused !important; }
 .xmb-next { animation: xmbNext 1.5s linear infinite; }
 @keyframes xmbNext { 0% { transform: translateX(-12px); opacity: 0; } 50% { transform: translateX(2px); opacity: 1; } 70% { opacity: 1; } 100% { transform: translateX(12px); opacity: 0; } }
 .xmb-jump .xmb-anim { transition-duration: ${JUMP_MS}ms; }

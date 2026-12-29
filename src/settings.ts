@@ -20,6 +20,7 @@ export interface Settings {
   sounds: boolean;
   ps3Notifications: boolean; // Steam's pop-ups as the PS3's banner, at the top right (notifications.tsx)
   notificationSound: boolean; // those play Steam's sounds (trophies chime either way)
+  discordHoldSeconds: number; // Steam's wait before a Discord sender's next pop-up, bundling them (0 to 5, its own; 0: each at once)
   bannerTimes: Record<string, number>; // seconds each kind of banner stays up, where changed (bannerTime.ts)
   gameConfirm: "launch" | "menu" | "page"; // what ✕ does on a game (△ opens its options); renamed from gameAction, so the new default applies
   installedOnly: boolean; // Game column shows installed games only
@@ -31,6 +32,7 @@ export interface Settings {
   addOnsList: boolean; // and a game's add-ons
   gameInstalled: boolean;
   gameCollections: boolean;
+  inGameReopen: boolean; // over a game, the XMB opens where it was left, not on the game (System Settings)
   seamlessRefresh: boolean; // a still of the XMB held while the plugin is updated or reloaded (cover.ts)
   gameDemos: boolean; // the Demos folder (not used By Album, which has its own)
   movedGames: Record<string, MovedTo>; // games moved to other columns (by app id), out of the Game column
@@ -40,6 +42,10 @@ export interface Settings {
   trophyShowHidden: boolean; // Trophy Collection lists its hidden games too (△ on a game: Show Hidden Games)
   gameSort: "recent" | "az" | "za"; // the Game column's order (△ > Sort By)
   gameGroup: "all" | "local" | "album" | "az" | "za"; // how it's grouped into folders (△ > Group Content, or □)
+  friendSort: "all" | "steam" | "discord" | "steamOnly" | "discordOnly"; // the Friends column with Steamcord (△ > Group By, or □)
+  friendOrder: "standard" | "az" | "za"; // its order (△ > Sort By)
+  discordOrder: "standard" | "az" | "za" | "recent"; // Discord Only's own
+  gameFolderViews: Record<string, { sort?: "recent" | "az" | "za"; group?: "all" | "local" | "album" | "az" | "za" }>; // each Game column folder's own (△)
   shotView: "all" | "local" | "uploaded"; // which screenshots the Screenshots column lists (□)
   videoGroup: "all" | "album" | "game"; // how the Video column is grouped into folders (△ > Group Content, or □)
   videoFolders: string[]; // folders scanned for videos besides Videos (Video Settings)
@@ -72,6 +78,7 @@ export const DEFAULTS: Settings = {
   sounds: true,
   ps3Notifications: true,
   notificationSound: false,
+  discordHoldSeconds: 5,
   bannerTimes: {},
   gameConfirm: "launch",
   installedOnly: true,
@@ -83,6 +90,7 @@ export const DEFAULTS: Settings = {
   gameInstalled: false,
   gameCollections: false,
   seamlessRefresh: true,
+  inGameReopen: false,
   gameDemos: false,
   movedGames: {},
   trophyCollection: "xmb",
@@ -91,6 +99,10 @@ export const DEFAULTS: Settings = {
   trophyShowHidden: false,
   gameSort: "recent",
   gameGroup: "all",
+  friendSort: "all",
+  friendOrder: "standard",
+  discordOrder: "standard",
+  gameFolderViews: {},
   shotView: "all",
   videoFolders: [],
   videoGroup: "all",

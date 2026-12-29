@@ -28,3 +28,13 @@ export function RunMark({ appid, scale }: { appid: number; scale: number }) {
     </div>
   );
 }
+
+/** The same blue mark, for anything else that's going on (Party Chat with a call on). */
+export function LiveMark({ scale }: { scale: number }) {
+  return (
+    <div style={{ position: "absolute", left: 0, top: 0, width: 0, height: 0, transform: `scale(${1 / scale})`, zIndex: 1 }}>
+      <style>{CSS}</style>
+      <div className="xmb-run" style={{ position: "absolute", left: -8, top: -8, width: 16, height: 16, boxSizing: "border-box", borderRadius: "50%", background: "#7fe3ff", border: "2px solid #fff", boxShadow: "0 0 8px #7fe3ff" }} />
+    </div>
+  );
+}

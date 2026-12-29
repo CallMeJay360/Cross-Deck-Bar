@@ -4,8 +4,12 @@ import { BANNER_KINDS, bannerSeconds, bannerSecondsChoices, setBannerSeconds } f
 import { showAddFriend } from "../addFriend";
 import { addVideoFolder, allVideos, openClip, removeVideoFolder, Video } from "../videos";
 import { DATE_FORMATS, formatDateTime, TIME_FORMATS } from "../datetime";
+import { hasSteamcord, openSteamcord } from "../discord";
+import { callAccount, call as ringSteam, canInviteToGame, inviteToGame, leaveRoom, Party, placeNow, playsTogether, playTogether, sayDiscord, showParty } from "../party";
+import { allFriends, discordOn, discordReady, discordStarting, FRIEND_SORTS, hasDiscordFriends, openCallView, openDiscordChat, refreshDiscordFriends, turnDiscord } from "../discordFriends";
+import { isLive, leaveCall, onDiscordCallWith, ringDiscord, watchCalls } from "../partyCalls";
 import { ChatEntry, clearInbox, dismissNotice, InboxEntry, loadChats, loadInbox, openChat } from "../inbox";
-import { Friend, loadFriends, loadMe, MY_STATUSES, myStatus, friendJoin, openFriendGame, openProfile, setMyStatus } from "../friends";
+import { Friend, loadMe, MY_STATUSES, myStatus, friendJoin, openFriendGame, openProfile, setMyStatus } from "../friends";
 import {
   allGameIds,
   allGamesByName,
@@ -136,7 +140,7 @@ import { playStartupChime } from "../sound";
 import { updateStatus, UpdateState, updatesSupported } from "../updates";
 import { selfUpdate, updateAvailable } from "../selfUpdate";
 import { applyTheme, browseTheme, deleteTheme, installedThemes, themePreview } from "../themes";
-import { closeInGame, openControllerSettings, otherGames, quitGame } from "../ingame";
+import { closeInGame, openControllerSettings, otherGames, quitGame, backOverGame } from "../ingame";
 import { IconName } from "./icons";
 import { LOCKED_TROPHY } from "./locked";
 import { Tier, tierOf } from "./TrophyPage";
@@ -150,14 +154,18 @@ export interface Item {
   label: string;
   sub?: string;
   description?: string; // shown under the selected item (PS3 help text)
+  live?: true; // its description shows whether it's selected or not (a call that's on)
   icon?: IconName;
   badge?: boolean; // the PS3's small wrench disc on Settings-column icons
   game?: Game;
   art?: string[]; // landscape art, drawn like a game's
+  dot?: true; // the running game's blue mark on its icon (Party Chat with a call on)
+  folderView?: string; // a Game column folder with a Sort By and Group Content of its own (△): its id
   folderArt?: true; // (in a folder's shape: a group of games, its first one's art in it)
   logo?: string[]; // (in place of art, with Game Icons: Logo) a game's logo, then its art
   cover?: string[]; // square art in place of the icon (a soundtrack's album cover)
   run?: () => void;
+  ownSound?: true; // what running it opens makes its own sound (a second from the XMB would be a double click)
   confirm?: string; // ask before running (power actions)
   confirmScreen?: boolean; // ask it as the PS3 does turning off: the whole screen, not a dialog over the XMB
   opens?: "cart" | "store" | "update" | "plugin"; // ✕ shows the shopping cart, the Store, System Update or Cross-Deck-Bar Update
@@ -220,6 +228,86 @@ function accountItems(): Item[] {
   ];
 }
 
+const SORTS: [Settings["discordOrder"], string][] = [
+  ["standard", "Standard"],
+  ["az", "A to Z"],
+  ["za", "Z to A"],
+  ["recent", "Recents"],
+];
+
+/** △ on a friend, at the top, with Discord's among them: how they're sorted and grouped. */
+function friendRows(): Action[] {
+  if (!hasDiscordFriends()) return [];
+  const s = getSettings();
+  const own = s.friendSort === "discordOnly"; // (its own order, with Recents)
+  const order = own ? s.discordOrder : s.friendOrder;
+  const sortBy = (id: Settings["discordOrder"]) => {
+    updateSettings(own ? { discordOrder: id } : { friendOrder: id as Settings["friendOrder"] });
+    if (id === "recent") void refreshDiscordFriends();
+  };
+  return [
+    { id: "sort", label: "Sort By", icon: "setting", head: true, zoom: true, more: SORTS.filter(([id]) => own || id !== "recent").map(([id, label]) => ({ id, label, checked: order === id, run: () => sortBy(id) })), run: () => {} },
+    { id: "group", label: "Group By", icon: "setting", head: true, zoom: true, more: FRIEND_SORTS.map(([id, label]) => ({ id, label, checked: s.friendSort === id, run: () => updateSettings({ friendSort: id }) })), run: () => {} },
+  ];
+}
+
+const sure = (name: string) => `Are you sure you want to call ${name}?`;
+
+/** Call, into Party Chat's voice chat; Leave Call while you're on one with them. */
+function steamCallAction(f: Friend): Action {
+  const account = Number(BigInt.asUintN(32, BigInt(f.steamid)));
+  if (callAccount() === account) return { id: "leave", label: "Leave Call", icon: "quit", run: leaveRoom };
+  return {
+    id: "call",
+    label: "Call",
+    icon: "headset",
+    confirm: sure(f.name),
+    run: () => {
+      ringSteam(account);
+      showParty("steam");
+    },
+  };
+}
+
+/** Into the voice chat with them (rung, if you aren't) and invited: each only where the game being played has it. */
+function steamInviteActions(f: Friend): Action[] {
+  const account = Number(BigInt.asUintN(32, BigInt(f.steamid)));
+  const invite = (id: string, label: string, icon: IconName, to: string, send: (account: number) => boolean): Action => ({
+    id,
+    label,
+    icon,
+    confirm: callAccount() === account ? `Invite ${f.name} to ${to}?` : `Are you sure you want to call ${f.name} and invite them to ${to}?`,
+    run: () => {
+      if (callAccount() !== account) ringSteam(account);
+      showParty("steam");
+      if (!send(account)) sayDiscord("Steam couldn't send the invitation");
+    },
+  });
+  return [
+    ...(playsTogether() ? [invite("together", "Remote Play Together", "game", "Remote Play Together", playTogether)] : []),
+    ...(canInviteToGame() ? [invite("invite-game", "Invite to Game", "game", "your game", inviteToGame)] : []),
+  ];
+}
+
+/** The same for Discord, with Steamcord's view of the call over the XMB (○ closes it). */
+function discordCallAction(f: Friend): Action {
+  if (onDiscordCallWith(f.steamid)) return { id: "leave", label: "Leave Call", icon: "quit", run: () => void leaveCall("discord") };
+  return {
+    id: "call",
+    label: "Call",
+    icon: "headset",
+    confirm: sure(f.name),
+    run: () =>
+      void ringDiscord(f.steamid).then(
+        () => openCallView(backOverGame()),
+        (e) => {
+          console.warn("[DeckyXMB] Discord call not started", e);
+          sayDiscord("The call couldn't be started");
+        },
+      ),
+  };
+}
+
 function friendItem(f: Friend): Item {
   return {
     id: `friend:${f.steamid}`,
@@ -231,13 +319,29 @@ function friendItem(f: Friend): Item {
       actions: () => {
         const join = friendJoin(f); // (asked as the menu opens: what's joinable changes)
         return [
+          ...friendRows(),
           ...(join ? [{ id: "join", label: "Join Game", sub: f.game, icon: "game" as IconName, run: join }] : []),
           { id: "profile", label: "View Profile", icon: "users", run: () => openProfile(f) },
           { id: "chat", label: "Open Chat", icon: "chat", run: () => openChat(Number(BigInt.asUintN(32, BigInt(f.steamid)))) },
+          steamCallAction(f),
+          ...steamInviteActions(f),
           ...(f.appid ? [{ id: "game", label: "Game Details", sub: f.game, icon: "game" as IconName, run: () => openFriendGame(f) }] : []),
         ];
       },
     },
+  };
+}
+
+/** A Discord friend among Steam's (with Steamcord): ✕ opens your chat with them, Steamcord's. */
+function discordFriendItem(f: Friend): Item {
+  const chat = () => openDiscordChat(f, backOverGame());
+  return {
+    id: `dfriend:${f.steamid}`,
+    label: f.name,
+    friend: f,
+    run: chat,
+    ownSound: true,
+    options: { label: "Options", actions: () => [...friendRows(), { id: "chat", label: "Open Chat", icon: "chat", run: chat }, discordCallAction(f)] },
   };
 }
 
@@ -256,12 +360,12 @@ function noticeItem(n: InboxEntry): Item {
     friend: f,
     notice: true,
     dismiss: () => dismissNotice(n),
-    ...(n.open ? { run: n.open } : { actions }),
+    ...(n.open ? { run: n.open, ...(f.discord ? { ownSound: true as const } : {}) } : { actions }),
     options: {
       label: "Options",
       actions: () => [
         { id: "clear", label: "Clear All", icon: "decline", head: true, run: clearInbox }, // (apart, above the rest)
-        ...(n.open ? [{ id: "chat", label: "Open Chat", icon: "chat" as IconName, run: n.open }, profile] : actions()),
+        ...(n.open ? [{ id: "chat", label: "Open Chat", icon: "chat" as IconName, run: n.open }, ...(f.discord ? [] : [profile])] : actions()),
         { id: "dismiss", label: "Dismiss", icon: "decline", run: () => dismissNotice(n) },
       ],
     },
@@ -323,6 +427,32 @@ function friendsChatItem(): Item {
   };
 }
 
+const liveMark = (which: Party) => (isLive(which) ? { description: "Active", live: true as const } : {});
+
+/** Atop Party Chat while a call's on, and only then: ✕ leaves it (both, with two on). */
+function leaveCallItems(): Item[] {
+  const live = (["discord", "steam"] as const).filter(isLive);
+  if (!live.length) return [];
+  return [{ id: "leave-call", label: "Leave Call", icon: "quit", run: () => live.forEach((which) => void leaveCall(which)) }];
+}
+
+/** Party Chat: a voice call, on Steam or Discord. */
+function partyItem(): Item {
+  return {
+    id: "party",
+    label: "Party Chat",
+    icon: "headset",
+    options: { label: "Options" }, // (△: leave the call you're in: XMBHome)
+    ...(isLive("steam") || isLive("discord") ? { dot: true as const } : {}),
+    whileOpen: watchCalls,
+    children: () => [
+      ...leaveCallItems(),
+      ...(hasSteamcord() ? [{ id: "discord-call", label: "Discord Call", icon: "discord" as IconName, run: () => showParty("discord"), ...liveMark("discord") }] : []),
+      { id: "steam-call", label: "Steam Call", icon: "steam", run: () => showParty("steam"), ...liveMark("steam") },
+    ],
+  };
+}
+
 /** You, atop the friends: ✕ shows your profile, △ sets your status. */
 function meItem(f: Friend): Item {
   return {
@@ -332,7 +462,7 @@ function meItem(f: Friend): Item {
     me: true,
     options: {
       label: "Online Status",
-      actions: () => MY_STATUSES.map(([id, label]) => ({ id, label, icon: "users", checked: myStatus() === id, run: () => setMyStatus(id) })),
+      actions: () => [...friendRows(), ...MY_STATUSES.map(([id, label]): Action => ({ id, label, icon: "users", checked: myStatus() === id, run: () => setMyStatus(id) }))],
     },
   };
 }
@@ -583,6 +713,13 @@ const systemFolder: Item = {
       "Keeps a still picture of the XMB on screen while Cross-Deck-Bar updates or reloads, so Steam's screens don't show.",
       () => getSettings().seamlessRefresh,
       (on) => updateSettings({ seamlessRefresh: on }),
+    ),
+    onOffSetting(
+      "sys-reopen",
+      "Open Game XMB on Last Location",
+      "When you open the XMB while playing a game, it opens on the last place you left it, not on the game.",
+      () => getSettings().inGameReopen,
+      (on) => updateSettings({ inGameReopen: on }),
     ),
     steamSetting(
       "sys-language",
@@ -886,6 +1023,18 @@ const notificationFolder: Item = {
       () => getSettings().notificationSound,
       (on) => updateSettings({ notificationSound: on }),
     ),
+    ...(hasSteamcord()
+      ? [
+          steamSetting(
+            "ntf-discord-hold",
+            "Discord Notification Hold",
+            "How long more messages from the same sender, within 30 seconds, are held to come as one notification. 0: each shows, one after another.",
+            [0, 1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: n === 1 ? "1 second" : `${n} seconds` })),
+            () => String(getSettings().discordHoldSeconds),
+            (v) => updateSettings({ discordHoldSeconds: Number(v) }),
+          ),
+        ]
+      : []),
     {
       id: "ntf-timer",
       label: "PS3 Notification Timer",
@@ -1400,8 +1549,9 @@ function sortGames(games: Game[], by = getSettings().gameSort): Game[] {
 }
 
 /** The Game column's games as Group Content has them: one by one, or in folders (only those with games in). */
-function groupGames(load: () => Game[], group: Settings["gameGroup"]): Item[] {
-  if (group === "all" || group === "local") return sortGames(load().filter((g) => group === "all" || g.local)).map((g) => gameItem(g, "game"));
+// (`within`: the folder they're in, if not the column itself; `order`: how they're sorted)
+function groupGames(load: () => Game[], group: Settings["gameGroup"], within?: string, order: (games: Game[]) => Game[] = sortGames): Item[] {
+  if (group === "all" || group === "local") return order(load().filter((g) => group === "all" || g.local)).map((g) => gameItem(g, within ?? "game"));
   const games = load();
   const groups: [string, string, (g: Game) => boolean][] =
     group === "album"
@@ -1415,10 +1565,10 @@ function groupGames(load: () => Game[], group: Settings["gameGroup"]): Item[] {
           .sort((a, b) => (group === "az" ? 1 : -1) * a.localeCompare(b))
           .map((l) => [l, l, (g: Game) => letterOf(g.name) === l]);
   return groups.flatMap(([key, label, has]) => {
-    const own = () => sortGames(load().filter(has));
+    const own = () => order(load().filter(has));
     const list = own();
     if (!list.length) return [];
-    const id = `grp:${key}`;
+    const id = within ? `${within}/grp:${key}` : `grp:${key}`;
     const sub = `${list.length} ${list.length === 1 ? "Title" : "Titles"}`;
     return [{ id, label, sub, art: list[0].icon, folderArt: true as const, children: () => own().map((g) => gameItem(g, id)) }];
   });
@@ -1426,7 +1576,27 @@ function groupGames(load: () => Game[], group: Settings["gameGroup"]): Item[] {
 
 /** A Game column folder: its games, less those moved to other columns. */
 function gamesFolder(id: string, label: string, icon: IconName, load: () => Game[]): Item {
-  return { id, label, icon, sub: "Folder", byLetter: true, children: () => unmoved(load()).map((g) => gameItem(g, id)) };
+  const view = () => folderView(id);
+  return {
+    id,
+    label,
+    icon,
+    sub: "Folder",
+    folderView: id,
+    // (L1/R1 go by letter only while it's in order of name, and not in folders)
+    byLetter: (view().sort !== "recent" && (view().group === "all" || view().group === "local")) || undefined,
+    children: () => groupGames(() => unmoved(load()), view().group, id, (games) => inOrder(games, view().sort)),
+  };
+}
+
+/** A folder's Sort By and Group Content: as it always was (by name, one by one) till chosen. */
+export const folderView = (id: string): { sort: Settings["gameSort"]; group: Settings["gameGroup"] } => ({ sort: "az", group: "all", ...getSettings().gameFolderViews[id] });
+
+// (a folder's games come by name, so recently played is put in order here)
+function inOrder(games: Game[], by: Settings["gameSort"]): Game[] {
+  if (by !== "recent") return sortGames(games, by);
+  const at = new Map(recentGames(false).map((g, i) => [g.appid, i]));
+  return [...games].sort((a, b) => (at.get(a.appid) ?? at.size) - (at.get(b.appid) ?? at.size));
 }
 
 /** What a name's listed under: its letter (an accent makes no difference), or "#" for a number or a sign; those of scripts without an alphabet are all together. */
@@ -1684,6 +1854,48 @@ export const settingsCategory = (): Category => ({
 /** The Screenshots column alone (rebuilt as screenshots are taken, uploaded or deleted). */
 export const screenshotsCategory = (): Category => ({ id: "photo", label: "Screenshots", icon: "photo", items: screenshotFolders() });
 
+let openingSteamcord = false;
+
+/** Steamcord, with whether Discord is on: ✕ opens it (turning it on first), △ turns it off or on. */
+function steamcordItem(): Item {
+  const turn = (to: boolean) =>
+    turnDiscord(to).catch((e) => {
+      console.warn("[DeckyXMB] Discord not turned on or off", e);
+      sayDiscord(`Discord couldn't be turned ${to ? "on" : "off"}`);
+      throw e;
+    });
+  const turnOn = async () => {
+    sayDiscord("Turning Discord on…");
+    await turn(true);
+  };
+  // (opened once Discord's ready for it, if you're still on it)
+  const open = async () => {
+    if (openingSteamcord) return;
+    openingSteamcord = true;
+    try {
+      if (!discordOn()) await turnOn();
+      await discordReady();
+      if (placeNow() === "steamcord") openSteamcord(backOverGame());
+    } catch {
+      /* said already */
+    } finally {
+      openingSteamcord = false;
+    }
+  };
+  return {
+    id: "steamcord",
+    label: "Steamcord",
+    sub: !discordOn() ? "Disabled" : discordStarting() ? "Starting…" : "Active",
+    icon: "discord",
+    run: () => void open(),
+    ownSound: true,
+    options: {
+      label: "Options",
+      actions: () => [{ id: "power", label: discordOn() ? "Turn Off Discord" : "Turn On Discord", icon: "discord", run: () => void (discordOn() ? turn(false) : turnOn().then(discordReady)).catch(() => {}) }],
+    },
+  };
+}
+
 /** The Friends column alone (refreshed often, without rebuilding the rest from the library). */
 export const friendsCategory = (): Category => ({
   id: "friends",
@@ -1691,8 +1903,10 @@ export const friendsCategory = (): Category => ({
   icon: "friends",
   items: [
     inboxItem(),
+    partyItem(),
+    ...(hasSteamcord() ? [steamcordItem()] : []),
     friendsChatItem(),
     ...[loadMe()].filter((m) => !!m).map(meItem),
-    ...loadFriends().map(friendItem),
+    ...allFriends(getSettings()).map((f) => (f.discord ? discordFriendItem(f) : friendItem(f))),
   ],
 });

@@ -23,6 +23,7 @@ export interface Friend {
   appid: number;
   detail: string; // rich presence when in a game, else Steam's status text ("Last online 17 hours ago")
   profileUrl: string;
+  discord?: boolean; // a Discord sender, not Steam's (Notifications: inbox.ts): no profile to show
 }
 
 const ORDER: Record<Presence, number> = { ingame: 0, online: 1, away: 2, offline: 3 };

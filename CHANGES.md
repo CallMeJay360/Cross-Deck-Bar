@@ -2,7 +2,7 @@
 
 On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCallum. By CallMeJay, made with help from Claude.
 
-## Unreleased
+## 1.0.6
 
 ### Desktop Mode
 - Fixed: coming back to Game Mode from Desktop Mode showed Steam's home, and it took two presses of ○ to get to the XMB. It now goes to the XMB by itself.

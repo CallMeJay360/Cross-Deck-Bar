@@ -353,6 +353,8 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const [updateGoing, setUpdateGoing] = useState(false); // (one's being downloaded in it)
   const [viewing, setViewing] = useState(false); // the selected screenshot, full screen
   const [chatting, setChatting] = useState<number | null>(takeWantedChat); // the friend whose messages are shown (their account); from a message's banner, on it from the start
+  // (opened over a game straight on a message, from its banner: leaving it goes back to the game, not to the XMB)
+  const straightIn = useRef(!!inGame && chatting !== null);
   const attached = useRef<Attachment>(); // (a screenshot or video to be sent to them)
   useEffect(
     () =>
@@ -1725,8 +1727,9 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
                 attached={attached.current}
                 input={chatInput}
                 close={() => {
-                  setChatting(null);
                   inboxChanged(); // (read now: the lists say so)
+                  if (straightIn.current) return closeInGame(); // (still on the message as it goes: no XMB seen)
+                  setChatting(null);
                 }}
               />
             )}

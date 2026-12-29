@@ -7,7 +7,7 @@ import { Friend, friendGameArt, loadFriends, loadMe, openProfile, Presence, useM
 import { onShowAddFriend } from "../addFriend";
 import { copyMedia } from "../clipboard";
 import { refreshChatImages, useChatImages } from "../chatImages";
-import { Attachment, onShowChat } from "../chat";
+import { Attachment, onShowChat, takeWantedChat } from "../chat";
 import { AddFriendScreen } from "./AddFriendScreen";
 import { inboxChanged, loadInbox, useInbox } from "../inbox";
 import { ChatScreen } from "./ChatScreen";
@@ -350,7 +350,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const [pluginUpdating, setPluginUpdating] = useState(false); // (Cross-Deck-Bar Update)
   const [updateGoing, setUpdateGoing] = useState(false); // (one's being downloaded in it)
   const [viewing, setViewing] = useState(false); // the selected screenshot, full screen
-  const [chatting, setChatting] = useState<number | null>(null); // the friend whose messages are shown (their account)
+  const [chatting, setChatting] = useState<number | null>(takeWantedChat); // the friend whose messages are shown (their account); from a message's banner, on it from the start
   const attached = useRef<Attachment>(); // (a screenshot or video to be sent to them)
   useEffect(
     () =>

@@ -61,6 +61,21 @@ export async function uploadToChat(account: number, fill: (uploader: any) => unk
   }
 }
 
+// For an XMB not up yet: it comes up on this friend's messages, with nothing of itself seen first.
+let wanted: number | null = null;
+/** False if there's no message screen to open (as showChat). */
+export function wantChat(account: number): boolean {
+  if (typeof chatWith(account)?.SendChatMessage !== "function") return false;
+  wanted = account;
+  return true;
+}
+/** The friend whose messages the XMB should open on (once). */
+export function takeWantedChat(): number | null {
+  const account = wanted;
+  wanted = null;
+  return account;
+}
+
 // The screen itself is the XMB's (XMBHome): what asks for it says so here.
 const openers = new Set<(account: number, attached?: Attachment) => boolean>();
 export function onShowChat(open: (account: number, attached?: Attachment) => boolean) {

@@ -6,7 +6,7 @@
 // (Names confirmed on device 2026-12.)
 import { call } from "@decky/api";
 import { takeView } from "./bannerView";
-import { showChat } from "./chat";
+import { showChat, wantChat } from "./chat";
 import { openChat } from "./inbox";
 import { openTrophy, wantTrophy } from "./library";
 import { getSettings, subscribeSettings } from "./settings";
@@ -268,16 +268,6 @@ function wrap(target: any, name: string, make: (next: (...a: any[]) => any) => (
   };
 }
 
-const CHAT_TRIES = 20; // (the XMB just opened: asked again till it's there)
-const CHAT_AGAIN_MS = 150;
-
-/** The XMB's message screen as soon as there's an XMB to show it; Steam's chat if none comes. */
-function chatSoon(account: number, tries = CHAT_TRIES) {
-  if (showChat(account)) return;
-  if (tries <= 0) return openChat(account);
-  setTimeout(() => chatSoon(account, tries - 1), CHAT_AGAIN_MS);
-}
-
 /** The Steam button while a trophy's or a message's banner is up: opens what it's about. False if there's none. */
 function viewBanner(win: any): boolean {
   const view = takeView();
@@ -286,11 +276,11 @@ function viewBanner(win: any): boolean {
   closeHomeMenu();
   const overAGame = !!gameOf(win) && win.m_history?.location?.pathname === IN_GAME_ROUTE;
   if (view.kind === "chat") {
-    // (over a game: the XMB over it, the message on that)
-    if (overAGame) setOpen(win);
-    else if (showChat(view.account)) return true;
+    // (an XMB already up: there at once. Else it comes up on the message, over a game or at home)
+    if (showChat(view.account)) return true;
+    if (!wantChat(view.account)) openChat(view.account); // (Steam's own chat, then)
+    else if (overAGame) setOpen(win);
     else mainHistory()?.push(HOME_ROUTE);
-    setTimeout(() => chatSoon(view.account), CHAT_AGAIN_MS);
   } else if (overAGame) {
     // (drawn over the game, as the XMB is: going to Steam's page for it flashed Steam's own colour first)
     wantTrophy(view.trophy);

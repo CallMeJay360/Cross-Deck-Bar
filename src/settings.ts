@@ -31,6 +31,7 @@ export interface Settings {
   addOnsList: boolean; // and a game's add-ons
   gameInstalled: boolean;
   gameCollections: boolean;
+  seamlessRefresh: boolean; // a still of the XMB held while the plugin is updated or reloaded (cover.ts)
   gameDemos: boolean; // the Demos folder (not used By Album, which has its own)
   movedGames: Record<string, MovedTo>; // games moved to other columns (by app id), out of the Game column
   trophyCollection: "xmb" | "page"; // how a game's trophies were last shown (△ switches): listed in the XMB (as the PS3), or the trophy page
@@ -81,6 +82,7 @@ export const DEFAULTS: Settings = {
   addOnsList: false,
   gameInstalled: false,
   gameCollections: false,
+  seamlessRefresh: true,
   gameDemos: false,
   movedGames: {},
   trophyCollection: "xmb",

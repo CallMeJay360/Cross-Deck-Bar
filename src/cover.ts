@@ -1,5 +1,6 @@
 // Holds a picture of the XMB over Steam's screen while the plugin is replaced (an update or reload), so that Steam's own
 // home and Library aren't seen on the way: put up by the copy that's going, taken down by the new one once it's drawn.
+import { getSettings } from "./settings";
 import { mainHistory } from "./system";
 
 const ID = "cross-deck-bar-cover";
@@ -12,11 +13,11 @@ const LOOK_MS = 100;
 
 const page = (): Document | undefined => (globalThis as any).SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance?.BrowserWindow?.document;
 
-/** Put the picture up, if the XMB's what is on screen. */
+/** Put the picture up, if the XMB's what is on screen (and Seamless Refresh is on). */
 export function holdCover() {
   try {
     const doc = page();
-    if (!doc || doc.getElementById(ID) || mainHistory()?.location?.pathname !== HOME) return;
+    if (!getSettings().seamlessRefresh || !doc || doc.getElementById(ID) || mainHistory()?.location?.pathname !== HOME) return;
     const xmb = doc.querySelector<HTMLElement>(XMB);
     const at = xmb?.getBoundingClientRect();
     if (!xmb || !at?.width || !at.height) return;

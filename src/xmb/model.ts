@@ -577,6 +577,13 @@ const systemFolder: Item = {
       () => getSettings().batteryPercent,
       (on) => updateSettings({ batteryPercent: on }),
     ),
+    onOffSetting(
+      "sys-seamless",
+      "Seamless Refresh",
+      "Keeps a still picture of the XMB on screen while Cross-Deck-Bar updates or reloads, so Steam's screens don't show.",
+      () => getSettings().seamlessRefresh,
+      (on) => updateSettings({ seamlessRefresh: on }),
+    ),
     steamSetting(
       "sys-language",
       "System Language",

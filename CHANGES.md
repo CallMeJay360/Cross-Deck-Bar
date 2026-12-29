@@ -2,11 +2,6 @@
 
 On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCallum. By CallMeJay, made with help from Claude.
 
-## Unreleased
-
-### Performance
-- Lighter on the device while the XMB is on screen: the glow on the selected item and the light on a running game now update 30 times a second instead of on every screen refresh. Measured on a Steam Deck with the XMB open over a game, Steam's share of the processor for drawing it roughly halved.
-
 ## 1.0.5
 
 ### Updating and reloading
@@ -36,6 +31,10 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 - ✕ on a game that's both on your device and on your PC asks which to do: **Play** here or **Stream** from the PC.
 - The Remote Play pairing PIN is shown on an XMB page instead of Steam's box.
 - Fixed: ✕ on a game that's only on your PC now streams it, instead of failing with "Invalid platform".
+
+### Performance
+- With the XMB open over a game, the work Steam's processor does to draw it is about halved (from 48% of one core to 25%, measured on a Steam Deck), and the graphics process's share fell from 30% to 12%.
+- The glow on the selected item and the light on a running game now update 30 times a second instead of on every screen refresh.
 
 ## 1.0.4
 

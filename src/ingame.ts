@@ -21,6 +21,8 @@ const REQUEST_EDITOR = "DeckyXMB-editor";
 const RETURN_HOLD_MS = 1000; // back from the layout editor: till the XMB has asked for itself
 const HOME_PRESS_MS = 800; // (what the Steam button does to the page comes a moment after it)
 const SHORTCUT = 1073741824; // (a non-Steam game's app type)
+const GAME = 1;
+const DEMO = 8;
 const STEAM_APPID = 769; // (what's focused while Big Picture's in front)
 const MAIN_MENU = 1; // Steam's side menus: its main menu, and Quick Access (2)
 const WATCH_MS = 1000;
@@ -56,7 +58,7 @@ export function appRunning(appid: number): boolean {
 export function otherGames(appid: number): { appid: number; name: string }[] {
   try {
     return steamUI()
-      .RunningApps.filter((a: any) => a?.appid !== appid && (a.app_type & 1 || a.app_type === SHORTCUT))
+      .RunningApps.filter((a: any) => a?.appid !== appid && (a.app_type & (GAME | DEMO) || a.app_type === SHORTCUT))
       .map((a: any) => ({ appid: a.appid, name: String(a.display_name ?? "") }));
   } catch {
     return [];

@@ -9,6 +9,7 @@ import {
   allGameIds,
   allGamesByName,
   isShortcut,
+  isDemo,
   CDN,
   collections,
   Game,
@@ -1363,8 +1364,9 @@ function groupGames(load: () => Game[], group: Settings["gameGroup"]): Item[] {
   const groups: [string, string, (g: Game) => boolean][] =
     group === "album"
       ? [
-          ["steam", "Steam Games", (g) => !isShortcut(g)],
+          ["steam", "Steam Games", (g) => !isShortcut(g) && !isDemo(g)],
           ["other", "Non-Steam Games", isShortcut],
+          ["demos", "Demos", isDemo],
         ]
       : [...new Set(games.map((g) => letterOf(g.name)))]
           .sort((a, b) => (group === "az" ? 1 : -1) * a.localeCompare(b))
@@ -1496,6 +1498,8 @@ export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorit
         { id: "search", label: "Search for Game", icon: "search" as const, search: true as const, children: () => foundGames().map((g) => gameItem(g, "search")) },
         gamesFolder("all", "All Games", "gamesFolder", allGamesByName),
         ...(fav ? [gamesFolder("favorite", fav.name, "star", fav.games)] : []),
+        // (every demo, installed or not; By Album has its own folder of them, below)
+        ...(s.gameGroup !== "album" && allGamesByName().some(isDemo) ? [gamesFolder("demos", "Demos", "folder", () => allGamesByName().filter(isDemo))] : []),
         ...(s.gameInstalled
           ? [
               gamesFolder(

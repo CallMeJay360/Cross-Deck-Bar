@@ -248,6 +248,11 @@
     installed,
   }));
   const pick = (...ids) => games.filter((g) => ids.includes(g.appid));
+  // Demos (a free trial is one too): not among Steam's games here, so they're found in everything.
+  const demos = [
+    [312060, "FINAL FANTASY XIV Online Free Trial", 2, 300, true],
+    [1190000, "Car Mechanic Simulator 2021 Demo", 30, 20, false],
+  ].map(([appid, display_name, ago, mins, installed]) => ({ appid, display_name, app_type: 8, rt_last_time_played: now - ago * day, minutes_playtime_forever: mins, installed }));
   // Soundtracks: one downloaded (its tracks play a short tone), one not.
   const music = [
     [9000001, "Hades Original Soundtrack", ["No Escape", "Out of Tartarus", "The Painful Way", "Mouth of Styx"], true],
@@ -364,6 +369,7 @@
     },
   };
   window.collectionStore = {
+    allAppsCollection: { allApps: [...games, ...demos] },
     GetCollection: (id) =>
       id === "type-games"
         ? { allApps: games }
@@ -618,7 +624,7 @@
   // Each game's details: here only the room it takes (Delete's question says how much).
   window.appDetailsStore ??= { RequestAppDetails: async (id) => ({ lDiskUsageBytes: (2 + (id % 40)) * 2 ** 30 }) };
   window.appStore = {
-    GetAppOverviewByAppID: (id) => games.find((g) => g.appid === id),
+    GetAppOverviewByAppID: (id) => [...games, ...demos].find((g) => g.appid === id),
     // Album covers: a game's portrait art stands in for the first soundtrack's; the second has none.
     GetAlbumCoverURLForApp: (a) => (a.appid === 9000001 ? "https://cdn.cloudflare.steamstatic.com/steam/apps/1145360/library_600x900.jpg" : ""),
   };

@@ -2,6 +2,12 @@
 
 On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCallum. By CallMeJay, made with help from Claude.
 
+## Not released yet
+
+### Demos and free trials
+- Fixed: a demo or free trial (the Final Fantasy XIV one, say) showed while it downloaded, then vanished from the Game column once installed. They're now in the Game column, All Games and Search for Game, and **Go to Demo** on a store page works.
+- A **Demos** folder under All Games has every demo and trial in your library, installed or not. Grouped **By Album**, Demos is a folder beside Steam Games and Non-Steam Games instead (following Installed Only, as they do).
+
 ## 1.0.1
 
 ### Cross-Deck-Bar Update

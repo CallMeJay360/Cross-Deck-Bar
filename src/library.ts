@@ -45,6 +45,7 @@ export interface Collection {
 const APP_TYPE_GAME = 1;
 const APP_TYPE_SHORTCUT = 1073741824;
 const APP_TYPE_MUSIC = 8192;
+const APP_TYPE_DEMO = 8; // demos, and free trials (Steam files those as demos)
 export const CDN = "https://cdn.cloudflare.steamstatic.com/steam/apps"; // Steam's art, by app id
 const LOCAL = "/assets"; // Steam's cache of its library's art, by app id (as its own library loads it)
 
@@ -59,6 +60,7 @@ function custom(fn: string, app: any): string[] {
 
 /** A non-Steam game (Steam can't uninstall one). */
 export const isShortcut = (g: Game) => g.overview?.app_type === APP_TYPE_SHORTCUT;
+export const isDemo = (g: Game) => g.overview?.app_type === APP_TYPE_DEMO;
 
 function toGame(a: any): Game {
   const shortcut = a.app_type === APP_TYPE_SHORTCUT;
@@ -85,7 +87,7 @@ function toGame(a: any): Game {
   };
 }
 
-const isGame = (a: any) => a && (a.app_type === APP_TYPE_GAME || a.app_type === APP_TYPE_SHORTCUT);
+const isGame = (a: any) => a && (a.app_type === APP_TYPE_GAME || a.app_type === APP_TYPE_DEMO || a.app_type === APP_TYPE_SHORTCUT);
 
 function toGames(apps: any[]): Game[] {
   return (apps ?? []).filter(isGame).map(toGame);
@@ -107,7 +109,10 @@ function safe<T>(fn: () => T, fallback: T): T {
 const shown = (c: any): any[] => c?.visibleApps ?? c?.allApps ?? [];
 
 function allApps(): any[] {
-  return shown(collectionStore?.GetCollection?.("type-games") ?? collectionStore?.allGamesCollection ?? collectionStore?.allAppsCollection);
+  const games = shown(collectionStore?.GetCollection?.("type-games") ?? collectionStore?.allGamesCollection ?? collectionStore?.allAppsCollection);
+  // (demos aren't all among Steam's games: any others are taken from everything in the library)
+  const listed = new Set(games.map((a) => a?.appid));
+  return [...games, ...shown(collectionStore?.allAppsCollection).filter((a) => a?.app_type === APP_TYPE_DEMO && !listed.has(a.appid))];
 }
 
 export const recentGames = (installedOnly: boolean) =>

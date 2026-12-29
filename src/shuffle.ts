@@ -1,7 +1,8 @@
 // Theme Shuffle (Theme Settings > Theme Shuffle): another theme, out of Original and the installed ones, each time a game
 // is closed, the system wakes, or Steam starts afresh (powered on, restarted, or back from desktop mode: Steam restarts
 // for each). It's changed quietly, without "Please wait...". (Names confirmed on device 2026-12.)
-import { getSettings, updateSettings } from "./settings";
+import { getSettings, ThemeKey, updateSettings } from "./settings";
+import { COLOUR_OPTIONS, themeColor } from "./xmb/theme";
 import { installedThemes, installProgress, themeSwitching } from "./themes";
 import { findExport, lookup } from "./webpack";
 
@@ -17,6 +18,32 @@ export function shuffleTheme() {
   if (others.length) updateSettings({ customTheme: others[Math.floor(Math.random() * others.length)] });
 }
 
+/** A colour other than the one on show, out of the squares (not Original), if Colour Shuffle is on. */
+export function shuffleColour() {
+  if (!getSettings().enabled || getSettings().colourShuffle === "off") return;
+  const shown = themeColor(getSettings().theme).join(); // (Original's is the month's)
+  const others = (Object.keys(COLOUR_OPTIONS) as ThemeKey[]).filter((k) => k !== "monthly" && themeColor(k).join() !== shown);
+  updateSettings({ theme: others[Math.floor(Math.random() * others.length)] });
+}
+
+/** Both shuffles, at the times they share. */
+function shuffle() {
+  shuffleTheme();
+  shuffleColour();
+}
+
+const MINUTE_S = 60;
+let waited = 0; // seconds spent on the XMB towards the next colour
+
+/** Each second the XMB is on show and at rest: Colour Shuffle's "On - 1 Minute". */
+export function colourShuffleSecond() {
+  if (getSettings().colourShuffle !== "minute") waited = 0;
+  else if (++waited >= MINUTE_S) {
+    waited = 0;
+    shuffleColour();
+  }
+}
+
 /**
  * Shuffles if Steam has just started: not as the plugin is only loaded again (the mark is on Steam's window, which outlasts
  * it), nor as Steam starts in desktop mode (it shuffles on the way back).
@@ -26,7 +53,7 @@ export async function shuffleAtStart() {
   if (w.__xmbStarted) return;
   w.__xmbStarted = true;
   const mode = await Promise.resolve(SteamClient?.UI?.GetUIMode?.()).catch(() => undefined);
-  if (mode === undefined || mode === GAMEPAD_UI) shuffleTheme();
+  if (mode === undefined || mode === GAMEPAD_UI) shuffle();
 }
 
 // Waking: Steam's sleep service says so (SteamClient has no event for it). Listened to beside Steam's own suspend store,
@@ -46,10 +73,10 @@ export function watchThemeShuffle(): () => void {
       console.warn(`[DeckyXMB] theme shuffle: ${what}`, e);
     }
   };
-  watch("games", () => SteamClient.GameSessions.RegisterForAppLifetimeNotifications((n: any) => n && !n.bRunning && shuffleTheme()));
+  watch("games", () => SteamClient.GameSessions.RegisterForAppLifetimeNotifications((n: any) => n && !n.bRunning && shuffle()));
   watch("wake", () =>
     sleepManager()?.RegisterForNotifyResumeFromSuspend(() => {
-      shuffleTheme();
+      shuffle();
       return 1; // (handled: Steam's EResult OK)
     }),
   );

@@ -425,6 +425,15 @@ const themeFolder: Item = {
         { off: "Off", on: "On" },
       ),
     ),
+    plainItem(
+      settingItem(
+        "th-colour-shuffle",
+        "Colour Shuffle",
+        "Whenever you close a game, wake or power on your device, or come back from desktop mode, your colour shifts.",
+        "colourShuffle",
+        { off: "Off", on: "On", minute: "On - 1 Minute" },
+      ),
+    ),
     settingItem("th-colour", "Colour", "Sets the colour of the background and options menu.", "theme", COLOUR_OPTIONS as Record<string, string>, (v) =>
       rgb(swatchColor(v as ThemeKey)),
     ),

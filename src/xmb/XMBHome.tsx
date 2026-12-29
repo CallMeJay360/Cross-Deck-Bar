@@ -88,6 +88,7 @@ import { RunMark } from "./RunMark";
 import { useRunningGames } from "../running";
 import { glowColor, rgb, sheetColor, themeColor } from "./theme";
 import { ThemedWave } from "./Wave";
+import { colourShuffleSecond } from "../shuffle";
 import { InstallProgress, installProgress, themeSwitching, useThemes } from "../themes";
 import { useSoundtracks } from "../soundtracks";
 import { allScreenshots, cloudScreenshotsAsked, refreshScreenshots, Shot, useScreenshots } from "../screenshots";
@@ -962,6 +963,13 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const previewTheme = swatch ? (panelItems[panel!.sel]?.id as ThemeKey) : undefined;
   // Picking a brightness likewise: the background fades to the selected one.
   const previewBrightness = panel?.setting?.choices?.brightness ? panelItems[panel.sel]?.id : undefined;
+
+  // Colour Shuffle's every minute: counted only while the XMB is on screen with nothing open over it.
+  const atRest = useRef(true);
+  useEffect(() => {
+    const id = setInterval(() => atRest.current && onScreen(rootRef.current) && colourShuffleSecond(), 1000);
+    return () => clearInterval(id);
+  }, []);
   const plainList = !!(panel?.game || panel?.column || panel?.plain || panel?.setting?.choices?.head || panel?.setting?.choices?.plain);
   // The side panels' light (--xmb-sheet) and the friend card's colour (--xmb-glow), in the (previewed) theme colour.
   const panelGlow = glowColor(themeColor(previewTheme ?? s.theme, now));
@@ -1513,6 +1521,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const blurred = stack[0]?.folder.id === "achievements" || !!(card && current?.friend) || themeBusy || updating || pluginUpdating;
   // The clock's hands wind round again each time it comes back (from a page over it, a photo, a menu), as on the PS3.
   const clockHidden = !!(panel || screen || card || asking || viewing || switching || cartOpen || storeOpen || (updating && !updateGoing) || pluginUpdating || chatting !== null || adding || setup);
+  atRest.current = !(clockHidden || confirm || launching || inGame); // (Colour Shuffle's minute)
   // (and a notification's banner takes the status bar's place while it's up)
   const barHidden = clockHidden || bannerUp;
   const [clockShown, setClockShown] = useState(0);

@@ -4,6 +4,8 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## Unreleased
 
+- **Colour Shuffle** under **Theme Settings**, below Theme Shuffle. **On** picks another colour as you close a game, wake or power on, or come back from desktop mode; **On - 1 Minute** does that and also changes it every minute you're on the XMB. Off to begin with.
+- The **Black** colour's side menus are a dark silver.
 - A **Deep Purple** colour there too: purple along the top with a magenta glow at the right, black below a pinker wave, as the PS3's music visualiser shows it.
 - A **Black** colour under **Settings > Theme Settings > Colour**: a grey-white wave on black, with grey side menus. It's only used when you choose it; **Original** still cycles through the PS3's twelve by month.
 - After updating from **Settings > Cross-Deck-Bar Update**, the home screen restarts straight back to the XMB, with no **Restart** to press.

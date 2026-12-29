@@ -264,6 +264,7 @@ export function Wave({ color, fade = false, light, animate, dark, bare = false }
     let drawnKey = "";
     // The colour on screen, easing towards the wanted one (~0.6 s) so colour changes fade.
     const shown = [...props.current.color] as RGB;
+    let shade = props.current.fade ? 1 : 0; // how far into the fade-to-black layout (deep purple's), easing as the colour does
     const COLOUR_TAU_MS = 200;
 
     // Sparkles: lots of tiny, near-white specks flowing in from the left with the wave.
@@ -326,9 +327,11 @@ export function Wave({ color, fade = false, light, animate, dark, bare = false }
       if (!canvas.offsetParent) return; // not displayed (display: none somewhere above)
       const ease = 1 - Math.exp(-Math.min(100, now - (last || now)) / COLOUR_TAU_MS);
       for (let i = 0; i < 3; i++) shown[i] = Math.abs(want[i] - shown[i]) < 0.5 ? want[i] : shown[i] + (want[i] - shown[i]) * ease;
+      const want_ = fade ? 1 : 0;
+      shade = Math.abs(want_ - shade) < 0.01 ? want_ : shade + (want_ - shade) * ease;
       const c = shown;
       // A static wave redraws only while something changes (including a colour still fading).
-      const key = `${c.map(Math.round).join()}|${fade}|${l}|${canvas.width}x${canvas.height}`;
+      const key = `${c.map(Math.round).join()}|${shade}|${l}|${canvas.width}x${canvas.height}`;
       if (!anim && key === drawnKey) return; // static wave: draw once
       drawnKey = key;
       t += anim ? Math.min(0.1, (now - (last || now)) / 1000) : 0;
@@ -339,56 +342,61 @@ export function Wave({ color, fade = false, light, animate, dark, bare = false }
       // Background, laid out like the PS3's (fitted to an RPCS3 recording): the colour at
       // ~78% overall, a deep shade pooling in a tall band down the left edge, a slightly darker
       // middle band, and a soft greyish haze low down.
-      const bk = `${c.join()}|${fade}|${l}|${W}x${H}`;
-      if (!bare && bk !== backKey && fade) {
-        // Deep purple, as the PS3's music visualiser shows it: brighter towards the top right, black from below the wave down.
+      const bk = `${c.join()}|${shade}|${l}|${W}x${H}`;
+      if (!bare && bk !== backKey) {
         backKey = bk;
-        const across = backCtx.createLinearGradient(0, 0, W, 0);
-        across.addColorStop(0, rgb(c, 0.48 * l));
-        across.addColorStop(1, rgb(c, 0.82 * l));
-        backCtx.fillStyle = across;
-        backCtx.fillRect(0, 0, W, H);
-        const down = backCtx.createLinearGradient(0, 0, 0, H);
-        for (const [at, black] of [[0.05, 0], [0.15, 0.25], [0.25, 0.58], [0.45, 0.82], [0.65, 1]]) down.addColorStop(at, `rgba(0,0,0,${black})`);
-        backCtx.fillStyle = down;
-        backCtx.fillRect(0, 0, W, H);
-        // (and a magenta glow coming in from the right, above the wave)
-        backCtx.save();
-        backCtx.translate(W, H * 0.3);
-        backCtx.scale(W * 0.3, H * 0.2);
-        const glow = backCtx.createRadialGradient(0, 0, 0, 0, 0, 1);
-        glow.addColorStop(0, `rgba(${Math.round(120 * l)},0,${Math.round(125 * l)},0.75)`);
-        glow.addColorStop(1, "rgba(120,0,125,0)");
-        backCtx.fillStyle = glow;
-        backCtx.fillRect(-1, -1, 2, 2);
-        backCtx.restore();
-      } else if (!bare && bk !== backKey) {
-        backKey = bk;
-        const deep = c.map((v) => (v * 0.55 + (v * v) / 255) / 2) as RGB;
-        const haze = c.map((v) => v * 0.85 + (128 - v * 0.85) * 0.25) as RGB;
-        backCtx.fillStyle = rgb(c, 0.78 * l);
-        backCtx.fillRect(0, 0, W, H);
-        const band = backCtx.createLinearGradient(0, 0, 0, H);
-        band.addColorStop(0.1, "rgba(0,0,0,0)");
-        band.addColorStop(0.45, "rgba(0,0,0,0.13)");
-        band.addColorStop(0.8, "rgba(0,0,0,0)");
-        backCtx.fillStyle = band;
-        backCtx.fillRect(0, 0, W, H);
-        backCtx.save();
-        backCtx.translate(W * 0.05, H * 0.5);
-        backCtx.scale((W * 0.35) / (H * 0.8), 1); // an ellipse ~0.35W wide, ~0.8H tall
-        const pool = backCtx.createRadialGradient(0, 0, 0, 0, 0, H * 0.8);
-        pool.addColorStop(0, rgb(deep, l, 1));
-        pool.addColorStop(0.5, rgb(deep, l, 0.75));
-        pool.addColorStop(1, rgb(deep, l, 0));
-        backCtx.fillStyle = pool;
-        backCtx.fillRect(-W, -H, W * 4, H * 3);
-        backCtx.restore();
-        const low = backCtx.createLinearGradient(0, H * 0.65, 0, H);
-        low.addColorStop(0, rgb(haze, l, 0));
-        low.addColorStop(1, rgb(haze, l, 0.55));
-        backCtx.fillStyle = low;
-        backCtx.fillRect(0, 0, W, H);
+        backCtx.globalAlpha = 1;
+        if (shade < 1) {
+          const deep = c.map((v) => (v * 0.55 + (v * v) / 255) / 2) as RGB;
+          const haze = c.map((v) => v * 0.85 + (128 - v * 0.85) * 0.25) as RGB;
+          backCtx.fillStyle = rgb(c, 0.78 * l);
+          backCtx.fillRect(0, 0, W, H);
+          const band = backCtx.createLinearGradient(0, 0, 0, H);
+          band.addColorStop(0.1, "rgba(0,0,0,0)");
+          band.addColorStop(0.45, "rgba(0,0,0,0.13)");
+          band.addColorStop(0.8, "rgba(0,0,0,0)");
+          backCtx.fillStyle = band;
+          backCtx.fillRect(0, 0, W, H);
+          backCtx.save();
+          backCtx.translate(W * 0.05, H * 0.5);
+          backCtx.scale((W * 0.35) / (H * 0.8), 1); // an ellipse ~0.35W wide, ~0.8H tall
+          const pool = backCtx.createRadialGradient(0, 0, 0, 0, 0, H * 0.8);
+          pool.addColorStop(0, rgb(deep, l, 1));
+          pool.addColorStop(0.5, rgb(deep, l, 0.75));
+          pool.addColorStop(1, rgb(deep, l, 0));
+          backCtx.fillStyle = pool;
+          backCtx.fillRect(-W, -H, W * 4, H * 3);
+          backCtx.restore();
+          const low = backCtx.createLinearGradient(0, H * 0.65, 0, H);
+          low.addColorStop(0, rgb(haze, l, 0));
+          low.addColorStop(1, rgb(haze, l, 0.55));
+          backCtx.fillStyle = low;
+          backCtx.fillRect(0, 0, W, H);
+        }
+        if (shade > 0) {
+          // Deep purple, as the PS3's music visualiser shows it: brighter towards the top right, black from below the wave down.
+          backCtx.globalAlpha = shade;
+          const across = backCtx.createLinearGradient(0, 0, W, 0);
+          across.addColorStop(0, rgb(c, 0.48 * l));
+          across.addColorStop(1, rgb(c, 0.82 * l));
+          backCtx.fillStyle = across;
+          backCtx.fillRect(0, 0, W, H);
+          const down = backCtx.createLinearGradient(0, 0, 0, H);
+          for (const [at, black] of [[0.05, 0], [0.15, 0.25], [0.25, 0.58], [0.45, 0.82], [0.65, 1]]) down.addColorStop(at, `rgba(0,0,0,${black})`);
+          backCtx.fillStyle = down;
+          backCtx.fillRect(0, 0, W, H);
+          // (and a magenta glow coming in from the right, above the wave)
+          backCtx.save();
+          backCtx.translate(W, H * 0.3);
+          backCtx.scale(W * 0.3, H * 0.2);
+          const glow = backCtx.createRadialGradient(0, 0, 0, 0, 0, 1);
+          glow.addColorStop(0, `rgba(${Math.round(120 * l)},0,${Math.round(125 * l)},0.75)`);
+          glow.addColorStop(1, "rgba(120,0,125,0)");
+          backCtx.fillStyle = glow;
+          backCtx.fillRect(-1, -1, 2, 2);
+          backCtx.restore();
+          backCtx.globalAlpha = 1;
+        }
       }
       // A game starting (launch.ts), as the PS3 does: everything goes black but the sparkles, fewer and in clumps, some
       // bright and most faint, with soft out-of-focus discs among them; they drift on, rise a little towards the middle,
@@ -397,7 +405,7 @@ export function Wave({ color, fade = false, light, animate, dark, bare = false }
       const black = since < 0 ? 0 : Math.min(1, since / LAUNCH_BLACK_MS);
       const gone = since < 0 ? 0 : Math.min(1, since / LAUNCH_SPARKS_MS);
       // Bright light in a lighter tint of the theme colour (the PS3's wave isn't pure white).
-      const tint = c.map((v) => Math.round(v + (255 - v) * (fade ? 0.55 : 0.75))) as RGB; // (deep purple's wave is pinker)
+      const tint = c.map((v) => Math.round(v + (255 - v) * (0.75 - 0.2 * shade))) as RGB; // (deep purple's wave is pinker)
       const tintStr = (a: number) => `rgba(${tint[0]},${tint[1]},${tint[2]},${a})`;
       // Sparkles are nearly white; some lens dots have a lavender cast.
       const spark = tint.map((v) => Math.round(v + (255 - v) * 0.6));

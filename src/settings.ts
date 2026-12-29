@@ -46,6 +46,7 @@ export interface Settings {
   timeFormat: TimeFormat;
   customTheme: string; // an installed PS3 theme's id; "" = Original (the wave)
   themeShuffle: "off" | "on"; // another theme as a game closes, the system wakes or Steam starts (shuffle.ts)
+  colourShuffle: "off" | "on" | "minute"; // another colour at those times too; "minute": also each minute on the XMB
   brightness: string; // the background dimmed by this many steps: "0" (Normal) to "5" (-5)
   deepBlacks: "off" | "on"; // an installed theme's background with video levels (16 is black), as PS3 footage often shows it
   themeResolution: "native" | "1080p"; // an animated theme drawn at the screen's resolution, or at most 1080p (scaled up: less work)
@@ -92,6 +93,7 @@ export const DEFAULTS: Settings = {
   timeFormat: "24h",
   customTheme: "",
   themeShuffle: "off",
+  colourShuffle: "off",
   brightness: "0",
   deepBlacks: "off",
   themeResolution: "native",

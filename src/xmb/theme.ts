@@ -86,7 +86,7 @@ const SHEET_COLORS: Record<Exclude<ThemeKey, "monthly">, RGB> = {
   brown: [160, 142, 102],
   red: [223, 95, 92],
   plum: [178, 92, 208],
-  black: [150, 150, 150],
+  black: [140, 147, 158], // a dark silver
 };
 
 /** The colour of the side panels' light (the month's, for Original). */

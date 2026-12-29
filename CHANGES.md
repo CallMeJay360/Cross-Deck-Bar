@@ -15,6 +15,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 - **Press the Steam button to view:** trophy and friend message banners now tell you which button to press (the PlayStation button if you use PlayStation or XMB controller symbols, STEAM if you use Steam symbols). Press it while the banner is up to open the trophy you just earned, or the message in the XMB's chat.
 - Over a game, ○ on a message opened from its banner goes straight back to the game.
 - Fixed: the trophy page no longer has Steam's top bar over it.
+- The banners look closer to the PS3's: its darker grey, a faint edge and rounder corners.
 
 ### Installed here, or streamed from your PC
 - **Group Content > Locally Installed** (also a step of □): only the games installed on this device.

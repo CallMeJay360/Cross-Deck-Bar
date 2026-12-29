@@ -78,9 +78,10 @@ export function Banner({ text, friend, trophy, press }: { text?: string; friend?
     alignItems: "center",
     gap: 14,
     padding: "7px 14px",
-    background: "rgba(60, 64, 68, 0.93)", // (all but solid, as the PS3's)
+    background: "rgba(48, 53, 51, 0.96)", // (all but solid, sampled from a close-up of the PS3's)
+    border: "1px solid rgb(61, 64, 63)",
     textShadow: "1px 1px 2px rgba(0, 0, 0, 0.8)",
-    borderRadius: 4,
+    borderRadius: 6,
     color: "#fff",
     fontFamily: FONT,
     fontSize: 13.5,

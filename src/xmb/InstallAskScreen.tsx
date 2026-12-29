@@ -24,7 +24,6 @@ export function InstallAskScreen({ input, ask }: { input: { current: MenuInput |
   return (
     <div style={{ position: "absolute", inset: 0 }}>
       <Page
-        open
         title={{ text: "Cross-Deck-Bar Update", icon: "update" }}
         hints={ask.installing ? [] : [["face-dn", verb, 480], ["face-rt", "Cancel", 770]]}
       >

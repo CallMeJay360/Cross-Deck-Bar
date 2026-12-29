@@ -323,7 +323,7 @@ export class Renderer {
   private posed = new Map<string, ModelBuffers>(); // this frame's poses, by model and what they were posed from
 
   constructor(public canvas: HTMLCanvasElement, public scene: Scene) {
-    const gl = canvas.getContext("webgl", { alpha: false, antialias: true, premultipliedAlpha: false }) as WebGLRenderingContext | null;
+    const gl = canvas.getContext("webgl", { alpha: false, antialias: true, premultipliedAlpha: false, preserveDrawingBuffer: true }) as WebGLRenderingContext | null;
     if (!gl || gl.isContextLost()) throw new Error("WebGL unavailable");
     this.gl = gl;
     this.uint32 = !!gl.getExtension("OES_element_index_uint");

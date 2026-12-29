@@ -1597,6 +1597,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     >
       <div
         ref={rootRef}
+        data-cdb-xmb={inGame ? undefined : true}
         className={inGame ? "xmb-enter" : undefined}
         style={{
           position: "absolute",

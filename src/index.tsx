@@ -15,6 +15,7 @@ import { shuffleAtStart, watchThemeShuffle } from "./shuffle";
 import { startControllerGlyphs } from "./glyphs";
 import { patchSteamSounds } from "./sound";
 import { mainHistory, reloadHome } from "./system";
+import { dropCoverWhenDrawn, holdCover } from "./cover";
 import { initThemes } from "./themes";
 import { Icon } from "./xmb/icons";
 import { Glyph } from "./xmb/common";
@@ -213,16 +214,23 @@ function TrophyRoute() {
 }
 
 const REDRAW_AFTER_MS = 1500; // (the new copy's settings read and its patches in)
+const BACK_HOME_MS = 700; // (reloadHome's there and back)
 
 /**
  * A home screen already on show is still the earlier copy's, after an update or reload: gone to the Library and back, it's
  * drawn anew. Left alone anywhere else (it's drawn anew on the way there), or with a game running. Returns what calls it off.
  */
 function redrawHome(): () => void {
+  let lifting: ReturnType<typeof setTimeout> | undefined;
   const timer = setTimeout(() => {
     if (mainHistory()?.location?.pathname === HOME_ROUTE) reloadHome();
+    // (the picture the old copy held comes down once the new XMB is under it: after the trip to the Library and back)
+    lifting = setTimeout(dropCoverWhenDrawn, BACK_HOME_MS);
   }, REDRAW_AFTER_MS);
-  return () => clearTimeout(timer);
+  return () => {
+    clearTimeout(timer);
+    clearTimeout(lifting);
+  };
 }
 
 const SAY_AFTER_MS = 3000; // (the banner's patch in, and the home screen redrawn)
@@ -282,6 +290,7 @@ export default definePlugin(() => {
   const stop = () => {
     if (stopped) return;
     stopped = true;
+    holdCover(); // (first, while the XMB's still there to copy)
     cancelRedraw?.();
     cancelSaying?.();
     unwatchUpdates();

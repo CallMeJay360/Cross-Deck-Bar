@@ -14,6 +14,7 @@ const KEY = "DeckyXMB.selfUpdate";
 const FIRST_CHECK_MS = 20000; // (Wi-Fi's up by then)
 const WAKE_CHECK_MS = 15000; // (and back after a sleep)
 const GAME_CHECK_MS = 3000; // (the home screen's back)
+const RETRY_MS = [30000, 60000, 180000]; // (the Deck can be a while getting back online)
 const EVERY_MS = 6 * 60 * 60 * 1000;
 const DECKY_UPDATE = 2; // Decky's PluginInstallType.UPDATE
 const KEPT_MS = 10 * 60 * 1000; // an update under way is forgotten after this
@@ -50,18 +51,20 @@ export const updateAvailable = () => !!state.latest && isNewer(state.latest, sta
 
 const because = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-let checking: Promise<void> | null = null;
+let checking: Promise<boolean> | null = null;
 let asked = false; // (someone's waiting on the check: else a failure is let pass, as offline is nothing wrong)
-/** Ask GitHub for the newest release (once at a time). `quiet`: a check of its own accord, which says nothing if it can't. */
-export function checkSelfUpdate(quiet = false): Promise<void> {
+/** Ask GitHub for the newest release (once at a time); whether it got through. `quiet`: a check of its own accord, which says nothing if it can't. */
+export function checkSelfUpdate(quiet = false): Promise<boolean> {
   asked ||= !quiet;
   checking ??= (async () => {
     set({ checking: true, error: null });
+    let through = false;
     try {
       const r = await call<[], { current: string; version?: string; notes?: string; error?: string }>("check_update");
       if (!r?.version) set({ current: r?.current ?? state.current, error: asked ? (r?.error ?? "it couldn't be checked for") : null });
       else {
         set({ current: r.current, latest: r.version, notes: r.notes ?? "", checked: Math.floor(Date.now() / 1000) });
+        through = true;
         const { latest, notes, checked } = state;
         localStorage.setItem(KEY, JSON.stringify({ latest, notes, checked }));
       }
@@ -72,6 +75,7 @@ export function checkSelfUpdate(quiet = false): Promise<void> {
       checking = null;
       asked = false;
     }
+    return through;
   })();
   return checking;
 }
@@ -121,20 +125,25 @@ export function arrivedAsUpdate(): boolean {
  * waking, and every few hours; says so once when there's a newer version. Returns what stops it.
  */
 export function watchSelfUpdate(): () => void {
-  const look = async () => {
+  let stopped = false;
+  const look = async (tries = 0) => {
     if (!getSettings().enabled) return;
-    await checkSelfUpdate(true);
+    if (!(await checkSelfUpdate(true))) {
+      // (offline, say: tried again shortly, then left till the next time)
+      if (!stopped && tries < RETRY_MS.length) lookIn(RETRY_MS[tries], tries + 1);
+      return;
+    }
     const told = globalThis as any;
     if (!updateAvailable() || told.__crossDeckBarTold === state.latest) return;
     told.__crossDeckBarTold = state.latest;
     toaster.toast({ title: "Cross-Deck-Bar", body: `Version ${state.latest} is available. Update it in Settings.` });
   };
-  let soon = setTimeout(look, FIRST_CHECK_MS);
-  const lookIn = (ms: number) => {
+  let soon = setTimeout(() => void look(), FIRST_CHECK_MS);
+  const lookIn = (ms: number, tries = 0) => {
     clearTimeout(soon);
-    soon = setTimeout(look, ms);
+    soon = setTimeout(() => void look(tries), ms);
   };
-  const often = setInterval(look, EVERY_MS);
+  const often = setInterval(() => void look(), EVERY_MS);
   const subs: any[] = [];
   // Neither is worth the plugin failing to load over, if Steam's internals have changed.
   const watch = (what: string, register: () => any) => {
@@ -152,6 +161,7 @@ export function watchSelfUpdate(): () => void {
     }),
   );
   return () => {
+    stopped = true;
     clearTimeout(soon);
     clearInterval(often);
     subs.forEach((s) => s?.unregister?.());

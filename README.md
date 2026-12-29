@@ -78,6 +78,12 @@ The full details are in [CHANGES.md](CHANGES.md).
 1. Install Decky Loader. In Decky settings → General, turn on **Developer mode**.
 2. Copy `Cross-Deck-Bar-x.y.z.zip` to the Deck, then go to Decky → Developer → **Install Plugin from ZIP**.
 
+### Also new in looks
+
+- **Black** and **Deep Purple** wave colours, in **Settings > Theme Settings > Colour**.
+- **Colour Shuffle** (under Theme Shuffle): another colour after a game, waking, power on or desktop mode, or also every minute.
+- Long highlighted descriptions scroll instead of running off the screen.
+
 ### Updating
 
 In the XMB, go to **Settings > Cross-Deck-Bar Update** (under System Update), or use **Check for Update** at the bottom of the plugin's Quick Access (…) panel. It shows the release notes, downloads the new version and has Decky install it. From Settings, pressing ✕ on the release notes is your confirmation; from Quick Access, Decky asks you to confirm. You're also told once when a newer version is out. Version 1.0.0 has no updater, so install the first version that has it from the ZIP, as above.

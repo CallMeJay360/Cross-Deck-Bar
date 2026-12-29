@@ -2,6 +2,18 @@
 
 On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCallum. By CallMeJay, made with help from Claude.
 
+## 1.0.1
+
+### Enable switch
+- **Use XMB as Home** is now **Enable**, and turns the whole plugin off: Steam's own home, sounds, button symbols and pop-ups, nothing over games, and no theme shuffle. The other options are hidden until it's on again, and keep your choices.
+- Fixed: the plugin could be started twice as it was installed, leaving a copy that ignored the switches.
+
+### Updates keep your settings
+- Updating no longer resets anything: Decky removes the old version before installing the new one, and the plugin was deleting its settings when that happened. The update **from 1.0.0** still resets them once, as the old version does the deleting. Installed themes and your startup sound file are kept either way.
+- Settings aren't saved over before they've been read, and a damaged settings file is replaced by the copy from the save before.
+- Coming from DeckyXMB: its settings, themes and startup sound are copied over the first time. Install Cross-Deck-Bar before removing DeckyXMB.
+- Removing the plugin now leaves its settings on the device, so reinstalling brings them back.
+
 ## Additions
 
 ### Theme Shuffle

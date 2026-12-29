@@ -5,7 +5,7 @@
 // Steam's button is taken only then, on that page: anywhere else, or with a menu of Steam's open, it does what it always did.
 // (Names confirmed on device 2026-12.)
 import { call } from "@decky/api";
-import { getSettings } from "./settings";
+import { getSettings, subscribeSettings } from "./settings";
 import { signal } from "./signal";
 import { playSound } from "./sound";
 import { watchHold } from "./steamButton";
@@ -331,7 +331,15 @@ export function watchSteamButton(): () => void {
   };
   look();
   const id = setInterval(look, WATCH_MS);
+  // (the plugin turned off: nothing of it left over a game, or the home screen)
+  const unsub = subscribeSettings(() => {
+    if (getSettings().enabled) return;
+    stopReturn?.();
+    closeHomeMenu();
+    closeInGame();
+  });
   return () => {
+    unsub();
     clearInterval(id);
     hold.stop();
     hooked.forEach((unhook) => unhook());

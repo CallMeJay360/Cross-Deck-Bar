@@ -5,9 +5,10 @@ import { dropOrder } from "./checkout";
 import { lastTrophyAppid, TROPHY_ROUTE } from "./library";
 import { HOME_ROUTE, IN_GAME_ROUTE, watchSteamButton } from "./ingame";
 import { musicStop } from "./music";
+import { stopSoundtrack } from "./soundtracks";
 import { patchNotifications } from "./notifications";
 import { SafeBoundary } from "./safety";
-import { initSettings, updateSettings, useSettings } from "./settings";
+import { getSettings, initSettings, subscribeSettings, updateSettings, useSettings } from "./settings";
 import { shuffleAtStart, watchThemeShuffle } from "./shuffle";
 import { startControllerGlyphs } from "./glyphs";
 import { patchSteamSounds } from "./sound";
@@ -36,98 +37,109 @@ function QuickAccessPanel() {
   const [s] = useSettings();
   return (
     <>
-      <PanelSection title="Home">
-        <PanelSectionRow>
-          <ToggleField label="Use XMB as Home" checked={s.enabled} onChange={(v: boolean) => updateSettings({ enabled: v })} />
-        </PanelSectionRow>
+      <PanelSection>
         <PanelSectionRow>
           <ToggleField
-            label="XMB in games"
-            description="The Steam button opens the XMB over the game, and held for a second a menu to quit it. Off: Steam's own menus in games. The home screen's menu stays."
-            checked={s.inGame}
-            onChange={(v: boolean) => updateSettings({ inGame: v })}
-          />
-        </PanelSectionRow>
-        <PanelSectionRow>
-          <DropdownItem
-            label={
-              <>
-                <Glyph b="face-dn" size={20} /> on a game
-              </>
-            }
-            rgOptions={[
-              { data: "launch", label: "Play straight away" },
-              { data: "menu", label: "Show options (Play, Trophies…)" },
-              { data: "page", label: "Open game page" },
-            ]}
-            selectedOption={s.gameConfirm}
-            onChange={(o: any) => updateSettings({ gameConfirm: o.data })}
-          />
-        </PanelSectionRow>
-        <PanelSectionRow>
-          <ToggleField
-            label="Installed games only"
-            description="In the Game column (folders always show everything)."
-            checked={s.installedOnly}
-            onChange={(v: boolean) => updateSettings({ installedOnly: v })}
+            label="Enable"
+            description="Off: Steam as it was, with nothing of Cross-Deck-Bar's."
+            checked={s.enabled}
+            onChange={(v: boolean) => updateSettings({ enabled: v })}
           />
         </PanelSectionRow>
       </PanelSection>
-      <PanelSection title="Look">
-        <PanelSectionRow>
-          <ToggleField label="Animated wave" checked={s.wave} onChange={(v: boolean) => updateSettings({ wave: v })} />
-        </PanelSectionRow>
-        <PanelSectionRow>
-          <ToggleField label="Game backgrounds" checked={s.backgrounds} onChange={(v: boolean) => updateSettings({ backgrounds: v })} />
-        </PanelSectionRow>
-        <PanelSectionRow>
-          <ToggleField
-            label="Seasonal events"
-            description="Dresses the Store for the time of year: snow in December, till the 6th of January."
-            checked={s.seasonal}
-            onChange={(v: boolean) => updateSettings({ seasonal: v })}
-          />
-        </PanelSectionRow>
-        <PanelSectionRow>
-          <ToggleField label="Clock" checked={s.clock} onChange={(v: boolean) => updateSettings({ clock: v })} />
-        </PanelSectionRow>
-        <PanelSectionRow>
-          <ToggleField
-            label="Sounds"
-            description="The PS3's sound effects (or a theme's), in place of Steam's. Off: Steam's own."
-            checked={s.sounds}
-            onChange={(v: boolean) => updateSettings({ sounds: v })}
-          />
-        </PanelSectionRow>
-      </PanelSection>
-      <PanelSection title="Notifications">
-        <PanelSectionRow>
-          <ToggleField
-            label="PS3 Notifications"
-            description="Steam's pop-ups as the PS3's banner, at the top right. Off: Steam's own."
-            checked={s.ps3Notifications}
-            onChange={(v: boolean) => updateSettings({ ps3Notifications: v })}
-          />
-        </PanelSectionRow>
-        <PanelSectionRow>
-          <ToggleField
-            label="Notification Sound"
-            description="Off: silent, but for trophies."
-            checked={s.notificationSound}
-            onChange={(v: boolean) => updateSettings({ notificationSound: v })}
-          />
-        </PanelSectionRow>
-      </PanelSection>
-      <PanelSection title="Music">
-        <PanelSectionRow>
-          <ToggleField
-            label="Game music on hover"
-            description="Plays the game's ThemeDeck track while it's selected (needs ThemeDeck)."
-            checked={s.music}
-            onChange={(v: boolean) => updateSettings({ music: v })}
-          />
-        </PanelSectionRow>
-      </PanelSection>
+      {s.enabled && (
+        <>
+          <PanelSection title="Home">
+            <PanelSectionRow>
+              <ToggleField
+                label="XMB in games"
+                description="The Steam button opens the XMB over the game, and held for a second a menu to quit it. Off: Steam's own menus in games. The home screen's menu stays."
+                checked={s.inGame}
+                onChange={(v: boolean) => updateSettings({ inGame: v })}
+              />
+            </PanelSectionRow>
+            <PanelSectionRow>
+              <DropdownItem
+                label={
+                  <>
+                    <Glyph b="face-dn" size={20} /> on a game
+                  </>
+                }
+                rgOptions={[
+                  { data: "launch", label: "Play straight away" },
+                  { data: "menu", label: "Show options (Play, Trophies…)" },
+                  { data: "page", label: "Open game page" },
+                ]}
+                selectedOption={s.gameConfirm}
+                onChange={(o: any) => updateSettings({ gameConfirm: o.data })}
+              />
+            </PanelSectionRow>
+            <PanelSectionRow>
+              <ToggleField
+                label="Installed games only"
+                description="In the Game column (folders always show everything)."
+                checked={s.installedOnly}
+                onChange={(v: boolean) => updateSettings({ installedOnly: v })}
+              />
+            </PanelSectionRow>
+          </PanelSection>
+          <PanelSection title="Look">
+            <PanelSectionRow>
+              <ToggleField label="Animated wave" checked={s.wave} onChange={(v: boolean) => updateSettings({ wave: v })} />
+            </PanelSectionRow>
+            <PanelSectionRow>
+              <ToggleField label="Game backgrounds" checked={s.backgrounds} onChange={(v: boolean) => updateSettings({ backgrounds: v })} />
+            </PanelSectionRow>
+            <PanelSectionRow>
+              <ToggleField
+                label="Seasonal events"
+                description="Dresses the Store for the time of year: snow in December, till the 6th of January."
+                checked={s.seasonal}
+                onChange={(v: boolean) => updateSettings({ seasonal: v })}
+              />
+            </PanelSectionRow>
+            <PanelSectionRow>
+              <ToggleField label="Clock" checked={s.clock} onChange={(v: boolean) => updateSettings({ clock: v })} />
+            </PanelSectionRow>
+            <PanelSectionRow>
+              <ToggleField
+                label="Sounds"
+                description="The PS3's sound effects (or a theme's), in place of Steam's. Off: Steam's own."
+                checked={s.sounds}
+                onChange={(v: boolean) => updateSettings({ sounds: v })}
+              />
+            </PanelSectionRow>
+          </PanelSection>
+          <PanelSection title="Notifications">
+            <PanelSectionRow>
+              <ToggleField
+                label="PS3 Notifications"
+                description="Steam's pop-ups as the PS3's banner, at the top right. Off: Steam's own."
+                checked={s.ps3Notifications}
+                onChange={(v: boolean) => updateSettings({ ps3Notifications: v })}
+              />
+            </PanelSectionRow>
+            <PanelSectionRow>
+              <ToggleField
+                label="Notification Sound"
+                description="Off: silent, but for trophies."
+                checked={s.notificationSound}
+                onChange={(v: boolean) => updateSettings({ notificationSound: v })}
+              />
+            </PanelSectionRow>
+          </PanelSection>
+          <PanelSection title="Music">
+            <PanelSectionRow>
+              <ToggleField
+                label="Game music on hover"
+                description="Plays the game's ThemeDeck track while it's selected (needs ThemeDeck)."
+                checked={s.music}
+                onChange={(v: boolean) => updateSettings({ music: v })}
+              />
+            </PanelSectionRow>
+          </PanelSection>
+        </>
+      )}
       <PanelSection title="About">
         <PanelSectionRow>
           <div style={{ fontSize: 13, opacity: 0.7, lineHeight: 1.5 }}>
@@ -157,8 +169,22 @@ function TrophyRoute() {
 }
 
 export default definePlugin(() => {
+  // Decky can start the plugin twice over (as one's installed), never dismounting the first: that copy would carry on,
+  // deaf to the switches. So whatever's still running is stopped first (noted on Steam's window, which outlasts it).
+  const running = globalThis as any;
+  try {
+    running.__crossDeckBarStop?.();
+  } catch (e) {
+    console.warn("[DeckyXMB] an earlier copy not stopped", e);
+  }
   void initThemes(initSettings(), shuffleAtStart);
   const unwatchShuffle = watchThemeShuffle();
+  // (turned off: whatever the XMB was playing stops with it)
+  const unwatchOff = subscribeSettings(() => {
+    if (getSettings().enabled) return;
+    musicStop();
+    stopSoundtrack();
+  });
   const stopGlyphs = startControllerGlyphs();
   const unpatchSounds = patchSteamSounds();
   const unpatchNotifications = patchNotifications();
@@ -174,6 +200,23 @@ export default definePlugin(() => {
     return props;
   });
   const unwatchSteamButton = watchSteamButton();
+  let stopped = false;
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    unwatchSteamButton();
+    unwatchOff();
+    unwatchShuffle();
+    routerHook.removePatch(IN_GAME_ROUTE, inGamePatch);
+    musicStop();
+    dropOrder();
+    stopGlyphs();
+    unpatchSounds();
+    unpatchNotifications();
+    routerHook.removeRoute(TROPHY_ROUTE);
+    routerHook.removePatch(HOME_ROUTE, homePatch);
+  };
+  running.__crossDeckBarStop = stop;
   return {
     name: "Cross-Deck-Bar",
     titleView: <div className={staticClasses.Title}>Cross-Deck-Bar</div>,
@@ -183,17 +226,6 @@ export default definePlugin(() => {
       </SafeBoundary>
     ),
     icon: <Icon name="game" size={20} plain />,
-    onDismount() {
-      unwatchSteamButton();
-      unwatchShuffle();
-      routerHook.removePatch(IN_GAME_ROUTE, inGamePatch);
-      musicStop();
-      dropOrder();
-      stopGlyphs();
-      unpatchSounds();
-      unpatchNotifications();
-      routerHook.removeRoute(TROPHY_ROUTE);
-      routerHook.removePatch(HOME_ROUTE, homePatch);
-    },
+    onDismount: stop,
   };
 });

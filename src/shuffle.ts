@@ -11,7 +11,7 @@ const GAMEPAD_UI = 4; // Steam's UI mode in Game Mode and Big Picture
 
 /** A theme other than the one on show, if there is one (and Theme Shuffle is on). */
 export function shuffleTheme() {
-  if (getSettings().themeShuffle !== "on" || themeSwitching() || installProgress()) return;
+  if (!getSettings().enabled || getSettings().themeShuffle !== "on" || themeSwitching() || installProgress()) return;
   const current = getSettings().customTheme;
   const others = ["", ...installedThemes().map((t) => t.id)].filter((id) => id !== current);
   if (others.length) updateSettings({ customTheme: others[Math.floor(Math.random() * others.length)] });

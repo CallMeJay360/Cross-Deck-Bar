@@ -56,7 +56,8 @@ export function glyphSrc(button: GlyphButton): string {
   return setOf(getSettings().controllerGlyphs)?.uris[button] ?? `/steaminputglyphs/${STEAM_GLYPHS[button][0]}.svg`;
 }
 
-const css = (id: string) => setOf(id)?.css ?? "";
+/** The set Steam's windows are to show: none of ours with the plugin turned off. */
+const shownSet = () => (getSettings().enabled ? getSettings().controllerGlyphs : "steam");
 
 /** Steam's windows: Big Picture itself, the Quick Access and main menus (each a window of its own). */
 function steamWindows(): Window[] {
@@ -72,7 +73,7 @@ function steamWindows(): Window[] {
 }
 
 function apply() {
-  const text = css(getSettings().controllerGlyphs);
+  const text = setOf(shownSet())?.css ?? "";
   for (const w of steamWindows()) {
     try {
       const doc = w.document;
@@ -94,15 +95,15 @@ function apply() {
 /** Keeps Steam's windows showing the chosen set (they're made again when Steam restarts its UI); returns a stop. */
 export function startControllerGlyphs(): () => void {
   apply();
-  let last = getSettings().controllerGlyphs;
+  let last = shownSet();
   const unsub = subscribeSettings(() => {
-    if (getSettings().controllerGlyphs !== last) {
-      last = getSettings().controllerGlyphs;
+    if (shownSet() !== last) {
+      last = shownSet();
       apply();
     }
   });
   // (a window opened since, or made again, gets the set on the next look; with Steam's own there's nothing to put in)
-  const timer = setInterval(() => setOf(getSettings().controllerGlyphs) && apply(), 3000);
+  const timer = setInterval(() => setOf(shownSet()) && apply(), 3000);
   return () => {
     unsub();
     clearInterval(timer);

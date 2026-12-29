@@ -104,18 +104,39 @@ let loaded = false;
 const changes = signal();
 const notify = changes.notify;
 
-export async function initSettings() {
-  try {
-    const saved = await call<[], Partial<Settings> | null>("get_settings");
-    if (saved) {
+// Nothing is saved until the saved settings have been read: saving before then would put the defaults over them. Changes
+// made meanwhile are held, then saved on top of what was read.
+let read = false;
+let held: Partial<Settings> = {};
+let reading: Promise<void> | undefined;
+
+function readSaved(): Promise<void> {
+  reading ??= call<[], Partial<Settings> | null>("get_settings")
+    .then((saved) => {
       // (up to 1.0.1 it was the Video column or none)
-      const { videoGames, ...rest } = saved as Partial<Settings> & { videoGames?: number[] };
-      current = { ...DEFAULTS, ...rest };
-      if (videoGames?.length && !rest.movedGames) current.movedGames = Object.fromEntries(videoGames.map((id) => [id, "video" as const]));
-    }
-  } catch {
-    /* backend unavailable: defaults */
-  }
+      const { videoGames, ...rest } = (saved ?? {}) as Partial<Settings> & { videoGames?: number[] };
+      const next = { ...DEFAULTS, ...rest };
+      if (videoGames?.length && !rest.movedGames) next.movedGames = Object.fromEntries(videoGames.map((id) => [id, "video" as const]));
+      current = { ...next, ...held };
+      read = true;
+      if (Object.keys(held).length) save();
+      held = {};
+      notify();
+    })
+    .finally(() => (reading = undefined));
+  return reading;
+}
+
+const save = () => void call("set_settings", current).catch(() => {});
+
+const RETRY_MS = [1000, 3000, 10000, 30000];
+
+/** Reads the settings; if the backend can't be asked, the defaults are shown and it's tried again behind them. */
+export async function initSettings() {
+  const retry = (i: number) => {
+    if (i < RETRY_MS.length) setTimeout(() => read || readSaved().catch(() => retry(i + 1)), RETRY_MS[i]);
+  };
+  await readSaved().catch(() => retry(0));
   loaded = true;
   notify();
 }
@@ -127,7 +148,9 @@ export const subscribeSettings = changes.subscribe;
 export function updateSettings(patch: Partial<Settings>) {
   current = { ...current, ...patch };
   notify();
-  call("set_settings", current).catch(() => {});
+  if (read) return save();
+  held = { ...held, ...patch };
+  void readSaved().catch(() => {});
 }
 
 export function useSettings(): [Settings, boolean] {

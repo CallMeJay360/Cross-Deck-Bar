@@ -174,6 +174,10 @@ function FromSteam({ type, data, children }: { type: number; data: any; children
 
 const global = () => globalThis as any;
 
+/** Whether pop-ups are the PS3's now: its own switch, and the plugin's. */
+const banners = () => getSettings().enabled && getSettings().ps3Notifications;
+const BOTTOM_RIGHT = 3; // where Steam itself has its pop-ups
+
 // Where Steam had its pop-ups on each of its windows, to put back.
 const before = new Map<any, { position: number; horizontalInset: number; verticalInset: number }>();
 
@@ -190,7 +194,7 @@ function gap(win: any, take: boolean) {
 
 function place() {
   try {
-    const on = getSettings().ps3Notifications;
+    const on = banners();
     for (const win of global().SteamUIStore.WindowStore.SteamUIWindows) {
       gap(win, on);
       const now = win.NotificationPosition;
@@ -207,7 +211,10 @@ function place() {
 }
 
 function putBack(win: any) {
-  const was = before.get(win);
+  // (still where we put it, with no note of where it was, as after the plugin was loaded again: Steam's own place)
+  const now = win.NotificationPosition;
+  const ours = now?.position === TOP_RIGHT && now.horizontalInset === INSET.x && now.verticalInset === INSET.y;
+  const was = before.get(win) ?? (ours ? { position: BOTTOM_RIGHT, horizontalInset: 0, verticalInset: 0 } : undefined);
   if (!was) return;
   before.delete(win);
   try {
@@ -240,7 +247,7 @@ export function patchNotifications(): () => void {
     if (decky?.object) {
       const patch = afterPatch(decky.object, decky.property, (args: any[], ret: any) => {
         const { location, group } = args?.[0] ?? {};
-        if (location !== POPUP || !group || !getSettings().ps3Notifications) return ret;
+        if (location !== POPUP || !group || !banners()) return ret;
         return <FromSteam type={Number(group.eType)} data={group.notifications?.[0]?.data}>{ret}</FromSteam>;
       });
       undo.push(() => patch.unpatch());
@@ -250,7 +257,7 @@ export function patchNotifications(): () => void {
       undo.push(
         wrap(store, "PlayNotificationSound", (original) => function (this: any, n: any) {
           const s = getSettings();
-          if (s.ps3Notifications && !s.notificationSound && n?.eType !== ACHIEVEMENT) return;
+          if (banners() && !s.notificationSound && n?.eType !== ACHIEVEMENT) return;
           return original.call(this, n);
         }),
       );

@@ -227,6 +227,69 @@ def _read_b64(path: str):
         return None
 
 
+def _read_settings():
+    """
+    The saved settings, or the copy kept from the save before if they're damaged (None: there are none).
+    A file that can't be read at all raises, so that the defaults aren't saved over it.
+    """
+    path = _settings_path()
+    for p in (path, path + ".bak"):
+        try:
+            with open(p, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                return data
+        except FileNotFoundError:
+            continue
+        except ValueError:
+            pass
+        decky.logger.error(f"{p} is damaged: set aside")
+        os.replace(p, p + ".bad")
+    return None
+
+
+def _write_settings(settings: dict) -> bool:
+    path = _settings_path()
+    tmp = path + ".tmp"
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(settings, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())  # (on disk before it replaces the old one: a power cut can't leave it empty)
+        try:
+            shutil.copyfile(path, path + ".bak")
+        except FileNotFoundError:
+            pass
+        os.replace(tmp, path)  # atomic write
+        return True
+    except Exception as e:
+        decky.logger.error(f"failed to write settings: {e}")
+        return False
+
+
+def _adopt_deckyxmb():
+    """
+    First run after DeckyXMB, which this was renamed from and which Decky keeps apart: its settings, themes,
+    licences and startup sound are copied over. Not once this has settings or themes of its own.
+    """
+    new = decky.DECKY_PLUGIN_SETTINGS_DIR
+    old = os.path.join(os.path.dirname(os.path.normpath(new)), "DeckyXMB")
+    if not os.path.isdir(old) or os.path.exists(_settings_path()) or os.path.exists(_themes_dir()):
+        return
+    os.makedirs(new, exist_ok=True)
+    # (settings last: cut short, it's tried again)
+    for name in ("themes", "raps", "startup_sound", "settings.json"):
+        source, dest = os.path.join(old, name), os.path.join(new, name)
+        try:
+            if os.path.isdir(source):
+                shutil.copytree(source, dest, dirs_exist_ok=True)
+            elif os.path.isfile(source):
+                shutil.copyfile(source, dest)
+        except OSError as e:
+            decky.logger.error(f"DeckyXMB's {name} not copied: {e}")
+
+
 # Pictures saved from a chat go in a folder of their own in Pictures, made with the first one; the XMB lists it.
 CHAT_IMAGE_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp"}
 
@@ -577,30 +640,10 @@ class Plugin:
             return None
 
     async def get_settings(self):
-        try:
-            with open(_settings_path(), "r", encoding="utf-8") as f:
-                data = json.load(f)
-            return data if isinstance(data, dict) else None
-        except FileNotFoundError:
-            return None
-        except Exception as e:
-            decky.logger.error(f"failed to read settings: {e}")
-            return None
+        return _read_settings()
 
     async def set_settings(self, settings: dict) -> bool:
-        if not isinstance(settings, dict):
-            return False
-        path = _settings_path()
-        tmp = path + ".tmp"
-        try:
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(settings, f, ensure_ascii=False, indent=2)
-            os.replace(tmp, path)  # atomic write
-            return True
-        except Exception as e:
-            decky.logger.error(f"failed to write settings: {e}")
-            return False
+        return _write_settings(settings) if isinstance(settings, dict) else False
 
     async def set_startup_sound(self, path: str) -> dict:
         return await asyncio.to_thread(_set_startup_sound, str(path))
@@ -709,16 +752,17 @@ class Plugin:
         """A Steam game's achievements grouped by the DLC (or update) they came with ([]: none; None: couldn't be asked)."""
         return await asyncio.to_thread(steamhunters.groups, appid)
 
+    async def _migration(self):
+        try:
+            _adopt_deckyxmb()
+        except Exception as e:
+            decky.logger.error(f"DeckyXMB's settings not copied: {e}")
+
     async def _main(self):
         pass
 
     async def _unload(self):
         pass
 
-    async def _uninstall(self):
-        shutil.rmtree(os.path.join(decky.DECKY_PLUGIN_RUNTIME_DIR, "cache"), ignore_errors=True)
-        for p in (_settings_path(), _settings_path() + ".tmp"):
-            try:
-                os.remove(p)
-            except FileNotFoundError:
-                pass
+    # No _uninstall: Decky runs it on every update too (it uninstalls the old version first), so anything
+    # deleted there would be lost with each one.

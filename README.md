@@ -76,7 +76,7 @@ The full details are in [CHANGES.md](CHANGES.md).
 1. Install Decky Loader. In Decky settings → General, turn on **Developer mode**.
 2. Copy `Cross-Deck-Bar-x.y.z.zip` to the Deck, then go to Decky → Developer → **Install Plugin from ZIP**.
 
-Turning off "Use XMB as Home" or uninstalling the plugin brings Steam's normal home back.
+Turning off "Enable" or uninstalling the plugin brings Steam's normal home back.
 
 PS3 themes, packages and `.rap` files are not included. Use your own.
 

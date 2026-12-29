@@ -964,10 +964,9 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   // Picking a brightness likewise: the background fades to the selected one.
   const previewBrightness = panel?.setting?.choices?.brightness ? panelItems[panel.sel]?.id : undefined;
 
-  // Colour Shuffle's every minute: counted only while the XMB is on screen with nothing open over it.
-  const atRest = useRef(true);
+  // Colour Shuffle's every minute: counted while the XMB is on screen, whatever's open on it.
   useEffect(() => {
-    const id = setInterval(() => atRest.current && onScreen(rootRef.current) && colourShuffleSecond(), 1000);
+    const id = setInterval(() => onScreen(rootRef.current) && colourShuffleSecond(), 1000);
     return () => clearInterval(id);
   }, []);
   const plainList = !!(panel?.game || panel?.column || panel?.plain || panel?.setting?.choices?.head || panel?.setting?.choices?.plain);
@@ -1521,7 +1520,6 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const blurred = stack[0]?.folder.id === "achievements" || !!(card && current?.friend) || themeBusy || updating || pluginUpdating;
   // The clock's hands wind round again each time it comes back (from a page over it, a photo, a menu), as on the PS3.
   const clockHidden = !!(panel || screen || card || asking || viewing || switching || cartOpen || storeOpen || (updating && !updateGoing) || pluginUpdating || chatting !== null || adding || setup);
-  atRest.current = !(clockHidden || confirm || launching || inGame); // (Colour Shuffle's minute)
   // (and a notification's banner takes the status bar's place while it's up)
   const barHidden = clockHidden || bannerUp;
   const [clockShown, setClockShown] = useState(0);

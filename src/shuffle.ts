@@ -35,7 +35,7 @@ function shuffle() {
 const MINUTE_S = 60;
 let waited = 0; // seconds spent on the XMB towards the next colour
 
-/** Each second the XMB is on show and at rest: Colour Shuffle's "On - 1 Minute". */
+/** Each second the XMB is on show: Colour Shuffle's "On - 1 Minute". */
 export function colourShuffleSecond() {
   if (getSettings().colourShuffle !== "minute") waited = 0;
   else if (++waited >= MINUTE_S) {

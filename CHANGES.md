@@ -16,6 +16,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 - Over a game, ○ on a message opened from its banner goes straight back to the game.
 - Fixed: the trophy page no longer has Steam's top bar over it.
 - The banners look closer to the PS3's: its darker grey, a faint edge and rounder corners.
+- Fixed: the low battery banner was a bit messy, cut off at the right edge on a TV or monitor.
 
 ### Installed here, or streamed from your PC
 - **Group Content > Locally Installed** (also a step of □): only the games installed on this device.

@@ -4,7 +4,7 @@ A [Decky Loader](https://decky.xyz) plugin that replaces the Steam Deck home scr
 
 Forked by **CallMeJay** from [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB), originally created by **InsaneCallum**.
 
-## A fully fledged upgrade: over 20 new features, changes and fixes
+## A fully fledged upgrade: over 20 new features, changes and fixes and the list keeps growing. If you want to see the rest check the [Releases Page!](https://github.com/CallMeJay360/Cross-Deck-Bar/releases)
 
 This isn't a small tweak. Cross-Deck-Bar takes DeckyXMB and builds a lot more on top of it:
 

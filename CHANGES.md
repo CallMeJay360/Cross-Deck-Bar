@@ -5,9 +5,6 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 ## Unreleased
 
 ### Updating and reloading
-- ✕ on a game that's both on your device and on your PC asks which to do: **Play** here or **Stream** from the PC.
-- The Remote Play pairing PIN is shown on an XMB page instead of Steam's box.
-- Fixed: ✕ on a game that's only on your PC now streams it, instead of failing with "Invalid platform".
 - When the plugin is updated or reloaded with the XMB on screen, the XMB stays on screen until the new one is drawn, without Steam's home or Library showing in between. Turn it off with **Settings > System Settings > Seamless Refresh**.
 - After an update or reload a banner says **XMB refreshed**, so you know it refreshed even when the game is on screen.
 - An update sent to the device while the XMB or a game is on screen is now confirmed on an XMB page (✕ to update, ○ to cancel), over the game if one is running, instead of in Decky's box and side menu.
@@ -29,6 +26,9 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ### Stream
 - In a game's △ / Start menu, **Stream** plays it from the PC that has it. A game that's only on the PC shows **Stream** where **Play** was; one that's here as well shows both.
+- ✕ on a game that's both on your device and on your PC asks which to do: **Play** here or **Stream** from the PC.
+- The Remote Play pairing PIN is shown on an XMB page instead of Steam's box.
+- Fixed: ✕ on a game that's only on your PC now streams it, instead of failing with "Invalid platform".
 
 ## 1.0.4
 

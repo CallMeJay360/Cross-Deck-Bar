@@ -1,5 +1,5 @@
 import { watchInstallPrompt } from "./installAsk";
-import { definePlugin, routerHook } from "@decky/api";
+import { definePlugin, routerHook, toaster } from "@decky/api";
 import { ButtonItem, DropdownItem, PanelSection, PanelSectionRow, staticClasses, ToggleField, useParams } from "@decky/ui";
 import { ReactNode, useState } from "react";
 import { dropOrder } from "./checkout";
@@ -225,6 +225,20 @@ function redrawHome(): () => void {
   return () => clearTimeout(timer);
 }
 
+const SAY_AFTER_MS = 3000; // (the banner's patch in, and the home screen redrawn)
+const SAID_LATELY_MS = 60000; // (an install and a reload right after it are said once)
+
+/** Says an update or reload is in, by a banner: over a game there's nothing else to see it by. Returns what calls it off. */
+function sayRefreshed(): () => void {
+  const timer = setTimeout(() => {
+    const told = globalThis as any;
+    if (!getSettings().enabled || Date.now() - (told.__crossDeckBarSaid ?? 0) < SAID_LATELY_MS) return;
+    told.__crossDeckBarSaid = Date.now();
+    toaster.toast({ title: "Cross-Deck-Bar", body: "XMB refreshed" });
+  }, SAY_AFTER_MS);
+  return () => clearTimeout(timer);
+}
+
 export default definePlugin(() => {
   // Decky can start the plugin twice over (as one's installed), never dismounting the first: that copy would carry on,
   // deaf to the switches. So whatever's still running is stopped first (noted on Steam's window, which outlasts it).
@@ -262,12 +276,14 @@ export default definePlugin(() => {
   const unwatchInstall = watchInstallPrompt(xmbForAsking);
   arrivedAsUpdate(); // (tells an XMB update page still waiting that it's in)
   const cancelRedraw = replaced ? redrawHome() : undefined;
+  const cancelSaying = replaced ? sayRefreshed() : undefined;
   const unwatchUpdates = watchSelfUpdate();
   let stopped = false;
   const stop = () => {
     if (stopped) return;
     stopped = true;
     cancelRedraw?.();
+    cancelSaying?.();
     unwatchUpdates();
     unwatchInstall();
     unwatchSteamButton();

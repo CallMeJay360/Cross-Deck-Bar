@@ -4,6 +4,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## Unreleased
 
+- After an update or reload a banner says **XMB refreshed**, so you know it's in even with a game on screen.
 - An update sent to the device while the XMB or a game is on screen is now confirmed on an XMB page (✕ to update, ○ to cancel), over the game if one is running, instead of in Decky's box and side menu.
 - Fixed: after updating or reloading the plugin with a game running, the Steam button over the game played its sound but showed nothing until the game was restarted.
 - **PS3 Notification Timer** under **Settings > Notification Settings**: how long each kind of PS3 banner stays on screen (friend online, friend starts a game, messages, trophies, downloads and updates, voice chat, system warnings), in steps of 1 second. They start at Steam's own times and are kept through updates.

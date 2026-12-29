@@ -1,5 +1,7 @@
 import { useInstallAsk } from "../installAsk";
 import { InstallAskScreen } from "./InstallAskScreen";
+import { usePairing } from "../pairing";
+import { PairingScreen, StartChoiceScreen } from "./RemotePlayScreens";
 import { openKeyboard, typeInto } from "../keyboard";
 import { newSearch, searchQuery, setSearchQuery } from "../search";
 import { FIELD, SearchField } from "./SearchField";
@@ -371,6 +373,8 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   );
   const [adding, setAdding] = useState(false); // Add Friend
   const installAsk = useInstallAsk(); // (Decky asking to install Cross-Deck-Bar: over everything)
+  const pairing = usePairing(); // (Steam's Remote Play PIN: over everything, a game starting too)
+  const [choosing, setChoosing] = useState<Game | null>(null); // (here and on a PC: asked which to start)
   useEffect(
     () =>
       onShowAddFriend(() => {
@@ -708,6 +712,9 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       } else if (s.gameConfirm === "launch" && !g.streamed && gameNeeds(g) && !isRunning(g)) {
         playSound("open");
         getReady(g);
+      } else if (s.gameConfirm === "launch" && g.installed && g.streamable && !g.streamed && !isRunning(g)) {
+        playSound("open");
+        setChoosing(g);
       } else if ((s.gameConfirm === "launch" && g.installed) || (inGame && isRunning(g))) {
         playSound("launch");
         startGame(g);
@@ -1551,10 +1558,12 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const chatInput = useRef<MenuInput>(); // (and a friend's messages)
   const addInput = useRef<MenuInput>(); // (and Add Friend)
   const askInput = useRef<MenuInput>(); // (and Decky's install question)
+  const pairingInput = useRef<MenuInput>(); // (and the Remote Play PIN)
+  const chooseInput = useRef<MenuInput>(); // (and Play or Stream)
   const setupInput = useRef<MenuInput>(); // (and a game about to be installed)
   const cartInput = useRef<MenuInput>(); // (the shopping cart likewise, while it's open)
   const storeInput = useRef<MenuInput>(); // (and the Store, the cart over it)
-  const passTo = installAsk ? askInput : holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : pluginUpdating ? pluginInput : chatting !== null ? chatInput : adding ? addInput : setup ? setupInput : undefined;
+  const passTo = pairing ? pairingInput : installAsk ? askInput : choosing ? chooseInput : holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : pluginUpdating ? pluginInput : chatting !== null ? chatInput : adding ? addInput : setup ? setupInput : undefined;
   const toMenu = (k: keyof MenuInput) => (passTo ? (e: any) => (storeAway() ? consume : (passTo.current?.[k] ?? consume))(e) : undefined);
   const idle = launching || passTo ? consume : undefined;
 
@@ -1564,7 +1573,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const themeBusy = panel?.setting?.id === "th-theme" || !!installing || themeSwitching();
   const blurred = stack[0]?.folder.id === "achievements" || !!(card && current?.friend) || themeBusy || updating || pluginUpdating;
   // The clock's hands wind round again each time it comes back (from a page over it, a photo, a menu), as on the PS3.
-  const clockHidden = !!(panel || screen || card || asking || viewing || switching || cartOpen || storeOpen || (updating && !updateGoing) || pluginUpdating || chatting !== null || adding || setup || installAsk);
+  const clockHidden = !!(panel || screen || card || asking || viewing || switching || cartOpen || storeOpen || (updating && !updateGoing) || pluginUpdating || chatting !== null || adding || setup || installAsk || pairing || choosing);
   // (and a notification's banner takes the status bar's place while it's up)
   const barHidden = clockHidden || bannerUp;
   const [clockShown, setClockShown] = useState(0);
@@ -1580,8 +1589,8 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       autoFocus
       noFocusRing
       onGamepadDirection={toMenu("dir") ?? idle ?? h.dir}
-      onButtonDown={launching ? holdAbort(true) : passTo ? (e: any) => passTo.current?.down?.(e) : h.down}
-      onButtonUp={launching ? holdAbort(false) : passTo ? undefined : h.up}
+      onButtonDown={launching && !pairing ? holdAbort(true) : passTo ? (e: any) => passTo.current?.down?.(e) : h.down}
+      onButtonUp={launching && !pairing ? holdAbort(false) : passTo ? undefined : h.up}
       onOKButton={toMenu("ok") ?? idle ?? h.ok}
       onOKActionDescription={
         panel || !current?.game ? "Select" : s.gameConfirm === "launch" && current.game.installed ? (isRunning(current.game) ? "Resume" : current.game.streamed ? "Stream" : "Play") : "Open"
@@ -1617,7 +1626,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         ) : (
           <ThemedWave
             now={now}
-            hidden={!launching && !setup && !screen?.install && !screen?.remove && !confirm?.game && !!bgGame?.game && bgLoaded === bgGame.id}
+            hidden={!launching && !setup && !choosing && !screen?.install && !screen?.remove && !confirm?.game && !!bgGame?.game && bgLoaded === bgGame.id}
             covered={cartOpen || storeOpen}
             blur={blurred && !launching}
             theme={previewTheme}
@@ -1626,7 +1635,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
           />
         )}
         {/* (not behind a game installing, nor Delete's question: those are over the wave, as the PS3's) */}
-        {bgGame?.game && !setup && !screen?.install && !screen?.remove && (
+        {bgGame?.game && !setup && !choosing && !screen?.install && !screen?.remove && (
           <div
             key={bgGame.id}
             className="xmb-bg"
@@ -1652,8 +1661,8 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
               style={{
                 position: "absolute",
                 inset: 0,
-                opacity: switching || screen || card || asking || updating || pluginUpdating || chatting !== null || adding || setup || installAsk ? 0 : 1,
-                transition: switching || screen || card || asking || updating || pluginUpdating || chatting !== null || adding || setup || installAsk ? "opacity 200ms ease-out" : "opacity 500ms ease-in",
+                opacity: switching || screen || card || asking || updating || pluginUpdating || chatting !== null || adding || setup || installAsk || pairing || choosing ? 0 : 1,
+                transition: switching || screen || card || asking || updating || pluginUpdating || chatting !== null || adding || setup || installAsk || pairing || choosing ? "opacity 200ms ease-out" : "opacity 500ms ease-in",
               }}
             >
               {/* (faint behind the column at full size, which runs over it, as on the PS3) */}
@@ -1720,6 +1729,19 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
             {updating && <UpdateScreen input={updateInput} close={() => setUpdating(false)} going={setUpdateGoing} />}
             {pluginUpdating && <PluginUpdateScreen input={pluginInput} close={() => setPluginUpdating(false)} />}
             {installAsk && <InstallAskScreen input={askInput} ask={installAsk} />}
+            {choosing && !pairing && (
+              <StartChoiceScreen
+                input={chooseInput}
+                game={choosing}
+                close={() => setChoosing(null)}
+                pick={(stream) => {
+                  setChoosing(null);
+                  playSound("launch");
+                  if (stream) streamGame(choosing);
+                  else startGame(choosing);
+                }}
+              />
+            )}
             {adding && <AddFriendScreen input={addInput} close={() => setAdding(false)} />}
             {setup && <InstallSetup key={setup.appid} input={setupInput} appid={setup.appid} title={setup.name} art={setup.icon} go={() => showInstalling(setup)} close={() => setSetup(null)} />}
             {chatting !== null && (
@@ -1756,7 +1778,13 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
             {asking && <ConfirmScreen text={confirm!.item.confirm!} yes={confirm!.yes} game={confirm!.game} />}
           </Stage>
         </div>
-        {launching && (
+        {/* (apart from the rest, which is gone while a game's starting) */}
+        {pairing && (
+          <Stage box={box}>
+            <PairingScreen input={pairingInput} pairing={pairing} />
+          </Stage>
+        )}
+        {launching && !pairing && (
           <Stage box={box}>
             {notice ? (
               <NoticeScreen title={launching.name} notice={notice.of} never={notice.never} />

@@ -1,4 +1,5 @@
 import { watchInstallPrompt } from "./installAsk";
+import { watchPairing } from "./pairing";
 import { definePlugin, routerHook, toaster } from "@decky/api";
 import { ButtonItem, DropdownItem, PanelSection, PanelSectionRow, staticClasses, ToggleField, useParams } from "@decky/ui";
 import { ReactNode, useState } from "react";
@@ -282,6 +283,7 @@ export default definePlugin(() => {
   });
   const unwatchSteamButton = watchSteamButton();
   const unwatchInstall = watchInstallPrompt(xmbForAsking);
+  const unwatchPairing = watchPairing(xmbForAsking);
   arrivedAsUpdate(); // (tells an XMB update page still waiting that it's in)
   const cancelRedraw = replaced ? redrawHome() : undefined;
   const cancelSaying = replaced ? sayRefreshed() : undefined;
@@ -295,6 +297,7 @@ export default definePlugin(() => {
     cancelSaying?.();
     unwatchUpdates();
     unwatchInstall();
+    unwatchPairing();
     unwatchSteamButton();
     unwatchOff();
     unwatchShuffle();

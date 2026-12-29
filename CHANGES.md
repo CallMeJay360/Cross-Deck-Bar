@@ -8,14 +8,14 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 - △ on **All Games**, **Favorites**, **Installed**, **Demos** or a collection now has **Sort By** and **Group Content** for what's in that folder, remembered for each one. They're still by name till you choose.
 - □ in the Game column (and the Friends column) leaves you on what you were on as it regroups.
+- With Steamcord, △ on your own name in the Friends column has Sort By and Group By too.
+
+### Over a game
+
 - Over a game, Steam's button bar no longer shows along the bottom for a second as the XMB opens.
 - Over a game, opening the XMB no longer sounds like a double click.
 - **Open Game XMB on Last Location** in System Settings (off to start with): over a game, the XMB opens where you left it, out of any folder or menu, instead of on the game.
 - Over a game, a Steam button press reported twice (seen with Remote Play Together) no longer opens the XMB and shuts it at once.
-- With Steamcord, △ on your own name in the Friends column has Sort By and Group By too.
-
-### Steamcord
-- It says **Active** or **Disabled** under its name in Friends. △ on it turns Discord off or on, and ✕ while it's off turns it on and opens it. Your Discord friends are left out of the list while it's off.
 
 ### Party Chat
 - △ on a Steam friend, over a game: **Remote Play Together** and **Invite to Game**, each only where the game has it. Choosing one asks first, calls them into the voice chat and sends the invitation.
@@ -27,6 +27,8 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ### Steamcord (Discord in Game Mode)
 These appear only with the [Steamcord](https://github.com/Necrosiak/Steamcord) plugin installed.
+- It says **Active** or **Disabled** under its name in Friends. △ on it turns Discord off or on, and ✕ while it's off turns it on and opens it. Your Discord friends are left out of the list while it's off.
+- After turning Discord on, Steamcord opens once Discord has started, so it doesn't show an error while it loads.
 - A Discord message's PS3 banner has the Discord mark in place of the friends icon, and says it's from Discord. Steamcord's own notices (updates) say they're Steamcord's.
 - Pressing the Steam button on that banner opens Steamcord's chat on that message, not a Steam chat.
 - **Steamcord** in the Friends column, under Notifications, opens Steamcord's full view, over the XMB.

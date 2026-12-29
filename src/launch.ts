@@ -172,7 +172,8 @@ export function startGame(g: Game) {
   if (isRunning(g)) {
     closeInGame();
     resumeGame(g);
-  } else if (animate) animate(g);
+  } else if (g.streamed) streamGame(g); // (only on the PC: asked to start here, Steam says "invalid platform")
+  else if (animate) animate(g);
   else launchGame(g);
 }
 

@@ -705,7 +705,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         // (one found: its options, to play or install it)
         playSound("open");
         setPanel({ game: g, sel: gameSel });
-      } else if (s.gameConfirm === "launch" && gameNeeds(g) && !isRunning(g)) {
+      } else if (s.gameConfirm === "launch" && !g.streamed && gameNeeds(g) && !isRunning(g)) {
         playSound("open");
         getReady(g);
       } else if ((s.gameConfirm === "launch" && g.installed) || (inGame && isRunning(g))) {
@@ -1584,7 +1584,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       onButtonUp={launching ? holdAbort(false) : passTo ? undefined : h.up}
       onOKButton={toMenu("ok") ?? idle ?? h.ok}
       onOKActionDescription={
-        panel || !current?.game ? "Select" : s.gameConfirm === "launch" && current.game.installed ? (isRunning(current.game) ? "Resume" : "Play") : "Open"
+        panel || !current?.game ? "Select" : s.gameConfirm === "launch" && current.game.installed ? (isRunning(current.game) ? "Resume" : current.game.streamed ? "Stream" : "Play") : "Open"
       }
       onCancelButton={toMenu("back") ?? idle ?? h.back}
       onCancelActionDescription={inFolder || confirm || panel || screen || card || chatting !== null || adding || setup ? "Back" : undefined}

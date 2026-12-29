@@ -644,9 +644,8 @@
   };
 
   // Steam's list of launches under way, with its object for the one the preview makes (?elsewhere).
-  const actionWatchers = { start: new Set(), ask: new Set() };
-  const launching = { OnGameActionUserRequest: () => toast("Steam's own box") };
-  window.__gameActions = { m_mapGameActions: new Map([[1, launching]]), ShowGameLaunchingDialog() {} };
+  const actionWatchers = { start: new Set(), ask: new Set(), task: new Set() };
+  window.__gameActions = { m_mapGameActions: new Map(), ShowGameLaunchingDialog() {} };
 
   window.SteamClient = {
     GameSessions: { RegisterForAppLifetimeNotifications: (cb) => (lifetimes.add(cb), { unregister: () => lifetimes.delete(cb) }) },
@@ -665,17 +664,23 @@
       // ?elsewhere: the account's already playing on another computer, so Steam asks before going on.
       RunGame: (id) => {
         toast("RunGame(" + id + ")");
-        launching.OnGameActionUserRequest = () => toast("Steam's own box"); // (each launch has its own)
         if (!new URLSearchParams(location.search).has("elsewhere")) return window.__gameReady();
+        // (in a Deck's order: the XMB hears of each thing first, Steam's object for the launch made after its start)
+        const map = window.__gameActions.m_mapGameActions;
+        map.clear();
         actionWatchers.start.forEach((cb) => cb(1, String(id), "LaunchApp"));
+        const action = { OnGameActionUserRequest: () => toast("Steam's own box") };
+        map.set(1, action);
+        setTimeout(() => actionWatchers.task.forEach((cb) => cb(1, String(id), "LaunchApp", "KickingOtherSession", "")), 200);
         setTimeout(() => {
           const asked = [String(id), "LaunchApp", "KickingOtherSession", "Wallpaper Engine"];
-          launching.OnGameActionUserRequest(...asked);
           actionWatchers.ask.forEach((cb) => cb(1, ...asked));
+          action.OnGameActionUserRequest(...asked);
         }, 300);
       },
       RegisterForGameActionStart: (cb) => (actionWatchers.start.add(cb), { unregister: () => actionWatchers.start.delete(cb) }),
       RegisterForGameActionUserRequest: (cb) => (actionWatchers.ask.add(cb), { unregister: () => actionWatchers.ask.delete(cb) }),
+      RegisterForGameActionTaskChange: (cb) => (actionWatchers.task.add(cb), { unregister: () => actionWatchers.task.delete(cb) }),
       ContinueGameAction: (a, what) => (toast("ContinueGameAction(" + what + ")"), window.__gameReady()),
       CancelGameAction: () => toast("CancelGameAction()"),
       LoadEula: async () => [{ id: "eula_0", url: "http://preview.invalid/eula/0", version: 1 }],

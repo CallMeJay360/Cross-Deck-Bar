@@ -25,21 +25,29 @@ export const otherSessionText = (starting: string, playing: string): string =>
     .replace("%1$s", () => starting)
     .replace("%2$s", () => playing);
 
+const held = new WeakSet<object>();
+
 /**
- * Has Steam keep that question to itself for the launch `action`, while `take` says it's still wanted here. (To be called
- * as the launch starts: Steam hears of it first, so its object for it is there.)
+ * Has Steam keep that question to itself for the launch `action`, while `take` says it's still wanted here; true if it
+ * will. Steam doesn't tell its listeners in the order they came: the XMB can hear of a launch before Steam has made its
+ * object for it. So this is asked again at each of the launch's steps (and its questions) till the object is there.
  */
-export function holdOtherSession(action: number, take: () => boolean): void {
+export function holdOtherSession(action: number, take: () => boolean): boolean {
   try {
     const at = actions()?.m_mapGameActions.get(action);
-    const own = at?.[HANDLER];
-    if (typeof own !== "function") return;
+    if (!at) return false;
+    if (held.has(at)) return true;
+    const own = at[HANDLER];
+    if (typeof own !== "function") return false;
     at[HANDLER] = function (this: any, ...args: any[]) {
       if (args[2] === OTHER_SESSION && take()) return;
       return own.apply(this, args);
     };
+    held.add(at);
+    return true;
   } catch (e) {
     console.warn("[DeckyXMB] Steam's question about the other session not held", e);
+    return false;
   }
 }
 

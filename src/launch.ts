@@ -294,6 +294,7 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen, start?: () => voi
     giveUp = setTimeout(() => finish(showing), ms);
   };
   const steps = followSteps(screen);
+  const wanted = () => !finished;
 
   // The game's ready: the XMB goes black but for the sparkles, the music fading with them, then the game is shown.
   const show = () => {
@@ -418,7 +419,6 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen, start?: () => voi
       action = id;
       starting = true;
       waitForGame(SILENT_MS);
-      holdOtherSession(id, () => (otherHeld = !finished));
     }),
   );
   on(() =>
@@ -433,6 +433,7 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen, start?: () => voi
       if (id !== action && String(game) !== String(g.gameid)) return;
       if (starting && !finished) waitForGame(SILENT_MS);
       if (asking && task !== asking.request) notAsking(); // (gone on: it answered that itself)
+      if (id === action) holdOtherSession(id, wanted); // (before it asks)
       steps.step(id, task, details ?? "");
     }),
   );
@@ -446,8 +447,9 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen, start?: () => voi
   on(() =>
     SteamClient.Apps.RegisterForGameActionUserRequest((id: number, game: string, _action: string, request: string, details?: string) => {
       if (id !== action && game && String(game) !== String(g.gameid)) return; // (another game's)
-      if (request === OTHER_SESSION && otherHeld && id === action && !finished) {
+      if (request === OTHER_SESSION && id === action && !finished && holdOtherSession(id, wanted)) {
         notAsking();
+        otherHeld = true;
         screen.question({
           text: otherSessionText(g.name, details ?? ""),
           accept: () => {

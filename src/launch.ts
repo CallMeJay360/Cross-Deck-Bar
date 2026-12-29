@@ -176,6 +176,11 @@ export function startGame(g: Game) {
   else launchGame(g);
 }
 
+/** Streams it from the PC that has it, as Steam's own Stream does; the XMB's launch animation round it. */
+export function streamGame(g: Game) {
+  joinGame(g.appid, () => SteamClient.Apps.StreamGame(g.appid, g.streamClient, -1));
+}
+
 /**
  * Takes up an invite to play: Steam starts the game itself (`accept`), so the XMB's animation and startup splash are put
  * round that. A game that isn't installed is offered for install by the XMB (and joined again once it is). With the game

@@ -19,6 +19,9 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 ### PS3-style game labels
 - Under the selected game's title, in place of when you last played: **SSD** (built-in drive) or **EXTERNAL** (SD card or external drive), a cloud if a PC in reach has it installed, and **STEAM** or **NON-STEAM**.
 
+### Stream
+- In a game's △ / Start menu, **Stream** plays it from the PC that has it. A game that's only on the PC shows **Stream** where **Play** was; one that's here as well shows both.
+
 ## 1.0.4
 
 ### Playing on another computer

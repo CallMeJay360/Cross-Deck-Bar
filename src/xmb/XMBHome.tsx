@@ -45,7 +45,7 @@ import { openNativeGameMenu } from "../nativeMenu";
 import { getSettings, Settings, ThemeKey, updateSettings, useSettings } from "../settings";
 import { playSound } from "../sound";
 import { steamText } from "../steamText";
-import { isRunning, LAUNCH_ART_MS, LAUNCH_MENU_DELAY_MS, LAUNCH_MENU_MS, LAUNCH_START_MS, launchBehindXMB, LaunchNotice, joinGame, LaunchQuestion, LaunchStep, runLaunch, setJoinInstaller, setLaunchAnimator, SPLASH_MS, startGame } from "../launch";
+import { isRunning, LAUNCH_ART_MS, LAUNCH_MENU_DELAY_MS, LAUNCH_MENU_MS, LAUNCH_START_MS, launchBehindXMB, LaunchNotice, joinGame, LaunchQuestion, LaunchStep, runLaunch, setJoinInstaller, setLaunchAnimator, SPLASH_MS, startGame, streamGame } from "../launch";
 import splashFont from "../fonts/webslinger-bold.ttf";
 import {
   BASE_CSS,
@@ -3308,10 +3308,14 @@ const GET_READY = { update: "Update", resume: "Resume Download", downloading: "D
 /** The PS3-style options for a game (△): Move Category apart at the top; Play, Trophies, details, Steam's own menu, Delete. */
 function gameOptions(g: Game, nativeMenu: (g: Game, e?: any) => void, install: (g: Game) => void, getReady: (g: Game) => void, pickUp: () => void, remove: (g: Game) => void): PanelEntry[] {
   const out: PanelEntry[] = [{ id: "move", label: "Move Category", icon: "move", head: true, run: pickUp }];
-  const needs = isRunning(g) ? null : gameNeeds(g);
-  if (needs) out.push({ id: "ready", label: GET_READY[needs], icon: needs === "update" ? "update" : "download", run: () => getReady(g) });
+  const needs = isRunning(g) || g.streamed ? null : gameNeeds(g);
+  // (only on the PC: it's streamed, not played; here as well: either)
+  const stream: PanelEntry = { id: "stream", label: "Stream", icon: "play", sound: "launch", run: () => streamGame(g) };
+  if (g.streamed && !isRunning(g)) out.push(stream);
+  else if (needs) out.push({ id: "ready", label: GET_READY[needs], icon: needs === "update" ? "update" : "download", run: () => getReady(g) });
   else if (g.installed) out.push({ id: "play", label: isRunning(g) ? "Resume" : "Play", icon: "play", sound: "launch", run: () => startGame(g) });
   else out.push({ id: "install", label: "Install", icon: "download", run: () => install(g) });
+  if (g.streamable && !g.streamed && !isRunning(g)) out.push(stream);
   if (g.installed) out.push({ id: "controller-settings", label: "Controller Settings", icon: "game", run: () => openControllerSettings(g.appid) });
   if (isRunning(g))
     out.push({

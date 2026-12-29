@@ -249,7 +249,7 @@
   }));
   // Two on the PC only, to be streamed from it: Steam still calls them installed.
   for (const g of games.filter((g) => [620, 292030].includes(g.appid)))
-    Object.assign(g, { installed: true, local_per_client_data: undefined, most_available_per_client_data: { installed: true, client_name: "DESKTOP" } });
+    Object.assign(g, { installed: true, local_per_client_data: undefined, most_available_per_client_data: { clientid: "1", installed: true, client_name: "DESKTOP" } });
   // Hades is on the PC as well as here; Stardew Valley is on the SD card.
   games[0].per_client_data = [{ clientid: "0", installed: true }, { clientid: "1", installed: true }];
   games[0].local_per_client_data = { clientid: "0", installed: true };
@@ -738,6 +738,7 @@
         });
         return { result: 1, data: { rgAchievements } };
       },
+      StreamGame: (appid, client) => toast("Stream " + appid + " from " + client),
       RegisterForAppDetails: (appid, cb) => {
         const t = setTimeout(() => cb({ achievements: appid === 570 ? { nTotal: 0 } : { nAchieved: appid % 37, nTotal: 40 + (appid % 23) } }), 300);
         return { unregister: () => clearTimeout(t) };

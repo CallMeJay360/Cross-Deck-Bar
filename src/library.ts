@@ -31,6 +31,7 @@ export interface Game {
   installed: boolean; // here, or on another PC it can be streamed from
   local: boolean; // installed on this device
   streamed: boolean; // installed on another PC only (Remote Play)
+  streamClient?: string; // that PC, as Steam knows it
   streamable: boolean; // installed on another PC, whether or not it's here too
   icon: string[]; // landscape art candidates (PS3 ICON0 is landscape too)
   logo: string[]; // its logo's candidates, then its landscape art's (if it has no logo)
@@ -79,6 +80,8 @@ function toGame(a: any): Game {
   // (Steam calls a game installed if any PC in reach has it: which one is said apart)
   const streamed = !!a.most_available_per_client_data?.installed && !a.local_per_client_data?.installed;
   const installed = shortcut ? true : !!(a.installed ?? a.local_per_client_data?.installed);
+  const other = a.per_client_data?.find((c: any) => c.installed && c.clientid !== a.local_per_client_data?.clientid);
+  const pc: string | undefined = (streamed ? a.most_available_per_client_data : other)?.clientid;
   return {
     appid: a.appid,
     gameid: String(a.m_gameid ?? a.gameid ?? a.appid),
@@ -88,7 +91,8 @@ function toGame(a: any): Game {
     installed,
     local: installed && !streamed,
     streamed,
-    streamable: streamed || !!a.per_client_data?.some((c: any) => c.installed && c.clientid !== a.local_per_client_data?.clientid),
+    streamClient: pc,
+    streamable: !!pc,
     icon,
     logo: [...logo, ...icon],
     background,

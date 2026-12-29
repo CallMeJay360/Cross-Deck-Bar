@@ -80,6 +80,14 @@ export function mainHistory(): any {
   }
 }
 
+/** The home screen drawn anew (by this copy of the plugin or a newer one): to the Library and back. Not over a game. */
+export function reloadHome() {
+  const history = mainHistory();
+  if (!history || (globalThis as any).SteamUIStore?.RunningApps?.length) return;
+  history.replace("/library");
+  setTimeout(() => history.location.pathname === "/library" && history.replace("/library/home"), 500);
+}
+
 export function userName(): string {
   try {
     const g: any = globalThis;

@@ -76,6 +76,10 @@ The full details are in [CHANGES.md](CHANGES.md).
 1. Install Decky Loader. In Decky settings → General, turn on **Developer mode**.
 2. Copy `Cross-Deck-Bar-x.y.z.zip` to the Deck, then go to Decky → Developer → **Install Plugin from ZIP**.
 
+### Updating
+
+**Settings > Cross-Deck-Bar Update** (under System Update), or **Check for Update** at the bottom of the plugin's Quick Access (…) panel. It shows the release notes, downloads the new version and hands it to Decky, which asks you to confirm. You're also told once when a newer version is out. Version 1.0.0 has no updater, so install the first version that has it from the ZIP, as above.
+
 Turning off "Enable" or uninstalling the plugin brings Steam's normal home back.
 
 PS3 themes, packages and `.rap` files are not included. Use your own.
@@ -95,6 +99,8 @@ PS3 themes, packages and `.rap` files are not included. Use your own.
 ## Your privacy
 
 The plugin has no analytics, no ads and no server of its own. Your settings, themes and saved pictures stay on your device. Friends, chat, accounts and purchases go through the Steam client you're already signed in to.
+
+To look for its own updates, the plugin asks [GitHub](https://github.com/CallMeJay360/Cross-Deck-Bar/releases) for this project's latest release: shortly after Steam starts, every few hours while it's running, and when you check yourself. Nothing about you or your Deck is put in the request, though GitHub sees your IP address, as any website does. An update is downloaded from GitHub only when you choose to install it. With **Enable** off, it only checks when you ask.
 
 Two optional trophy features look things up elsewhere: DLC trophy groups send a game's Steam app ID to [Steam Hunters](https://steamhunters.com), and RetroAchievements uses your own account through Emuchievements.
 

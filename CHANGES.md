@@ -4,6 +4,12 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## 1.0.1
 
+### Cross-Deck-Bar Update
+- **Settings > Cross-Deck-Bar Update**, under System Update: shows whether there's a newer release on GitHub and when it last looked. It shows the release notes (✕ to update, ○ to cancel), a download bar, and once Decky has installed it, **Update complete** and ✕ to restart the home screen.
+- The same check and update at the bottom of the plugin's Quick Access panel.
+- A notification when a newer version is out.
+- The download is checked against GitHub's checksum before Decky is given it, so a damaged one can't remove the plugin.
+
 ### Enable switch
 - **Use XMB as Home** is now **Enable**, and turns the whole plugin off: Steam's own home, sounds, button symbols and pop-ups, nothing over games, and no theme shuffle. The other options are hidden until it's on again, and keep your choices.
 - Fixed: the plugin could be started twice as it was installed, leaving a copy that ignored the switches.

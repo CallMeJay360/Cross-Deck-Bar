@@ -1,6 +1,6 @@
 import { definePlugin, routerHook } from "@decky/api";
-import { DropdownItem, PanelSection, PanelSectionRow, staticClasses, ToggleField, useParams } from "@decky/ui";
-import { ReactNode } from "react";
+import { ButtonItem, DropdownItem, PanelSection, PanelSectionRow, staticClasses, ToggleField, useParams } from "@decky/ui";
+import { ReactNode, useState } from "react";
 import { dropOrder } from "./checkout";
 import { lastTrophyAppid, TROPHY_ROUTE } from "./library";
 import { HOME_ROUTE, IN_GAME_ROUTE, watchSteamButton } from "./ingame";
@@ -8,11 +8,12 @@ import { musicStop } from "./music";
 import { stopSoundtrack } from "./soundtracks";
 import { patchNotifications } from "./notifications";
 import { SafeBoundary } from "./safety";
+import { arrivedAsUpdate, checkSelfUpdate, installSelfUpdate, selfUpdate, updateAvailable, useSelfUpdate, watchSelfUpdate } from "./selfUpdate";
 import { getSettings, initSettings, subscribeSettings, updateSettings, useSettings } from "./settings";
 import { shuffleAtStart, watchThemeShuffle } from "./shuffle";
 import { startControllerGlyphs } from "./glyphs";
 import { patchSteamSounds } from "./sound";
-import { mainHistory } from "./system";
+import { mainHistory, reloadHome } from "./system";
 import { initThemes } from "./themes";
 import { Icon } from "./xmb/icons";
 import { Glyph } from "./xmb/common";
@@ -31,6 +32,43 @@ function HomeSwitch({ original }: { original: ReactNode }) {
         <XMBHome />
       </div>
     </SafeBoundary>
+  );
+}
+
+/** At the panel's foot: the same update as Settings > Cross-Deck-Bar Update, kept when the plugin's off. */
+function UpdateSection() {
+  useSelfUpdate();
+  const u = selfUpdate();
+  const [percent, setPercent] = useState<number | null>(null);
+  const [note, setNote] = useState("");
+  const available = updateAvailable();
+  const press = async () => {
+    setNote("");
+    if (!available) return checkSelfUpdate();
+    setPercent(0);
+    try {
+      await installSelfUpdate(setPercent);
+      setNote("Confirm the update in Decky's box.");
+    } catch (e) {
+      setNote(`The update couldn't be completed: ${e instanceof Error ? e.message : e}.`);
+    }
+    setPercent(null);
+  };
+  const status = u.error
+    ? `The update couldn't be checked for: ${u.error}.`
+    : available
+      ? `Version ${u.latest} is available. You have ${u.current}.`
+      : u.checked
+        ? `Up to date (${u.current}). Last checked ${new Date(u.checked * 1000).toLocaleString()}.`
+        : "Updates Cross-Deck-Bar from its GitHub releases.";
+  return (
+    <PanelSection title="Update">
+      <PanelSectionRow>
+        <ButtonItem layout="below" disabled={u.checking || percent !== null} description={note || status} onClick={() => void press()}>
+          {percent !== null ? `Downloading (${percent}%)…` : u.checking ? "Checking…" : available ? `Update to ${u.latest}` : "Check for Update"}
+        </ButtonItem>
+      </PanelSectionRow>
+    </PanelSection>
   );
 }
 
@@ -150,6 +188,7 @@ function QuickAccessPanel() {
           </div>
         </PanelSectionRow>
       </PanelSection>
+      <UpdateSection />
     </>
   );
 }
@@ -177,10 +216,7 @@ const REDRAW_AFTER_MS = 1500; // (the new copy's settings read and its patches i
  */
 function redrawHome(): () => void {
   const timer = setTimeout(() => {
-    const history = mainHistory();
-    if (history?.location?.pathname !== HOME_ROUTE || (globalThis as any).SteamUIStore?.RunningApps?.length) return;
-    history.replace("/library");
-    setTimeout(() => history.location.pathname === "/library" && history.replace(HOME_ROUTE), 500);
+    if (mainHistory()?.location?.pathname === HOME_ROUTE) reloadHome();
   }, REDRAW_AFTER_MS);
   return () => clearTimeout(timer);
 }
@@ -219,12 +255,15 @@ export default definePlugin(() => {
     return props;
   });
   const unwatchSteamButton = watchSteamButton();
-  const cancelRedraw = replaced ? redrawHome() : undefined;
+  // (updated from the XMB's page: that says it's done, and restarts the home screen when ✕ is pressed)
+  const cancelRedraw = !arrivedAsUpdate() && replaced ? redrawHome() : undefined;
+  const unwatchUpdates = watchSelfUpdate();
   let stopped = false;
   const stop = () => {
     if (stopped) return;
     stopped = true;
     cancelRedraw?.();
+    unwatchUpdates();
     unwatchSteamButton();
     unwatchOff();
     unwatchShuffle();

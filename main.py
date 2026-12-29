@@ -13,6 +13,7 @@ import edat  # py_modules/edat.py: unlocks licence-locked themes with their .rap
 import p3t  # py_modules/p3t.py: reads PS3 theme files
 import pkg  # py_modules/pkg.py: reads the theme out of a PS3 package
 import retro  # py_modules/retro.py: RetroAchievements, for games Emuchievements can't match
+import selfupdate  # py_modules/selfupdate.py: the plugin's own updates, from its GitHub releases
 import soundtracks  # py_modules/soundtracks.py: Steam soundtracks
 import steamhunters  # py_modules/steamhunters.py: which achievements came with which DLC
 
@@ -751,6 +752,27 @@ class Plugin:
     async def trophy_groups(self, appid: int):
         """A Steam game's achievements grouped by the DLC (or update) they came with ([]: none; None: couldn't be asked)."""
         return await asyncio.to_thread(steamhunters.groups, appid)
+
+    async def check_update(self) -> dict:
+        """The version here and the newest released (with "error" instead, when that can't be had)."""
+        current = decky.DECKY_PLUGIN_VERSION
+        try:
+            release = await asyncio.to_thread(selfupdate.latest)
+        except Exception as e:
+            decky.logger.warning(f"update check: {e}")
+            return {"current": current, "error": str(e)}
+        return {"current": current, "version": release["version"], "notes": release["notes"]}
+
+    async def download_update(self) -> dict:
+        """The newest release's ZIP, downloaded and checked, for Decky to install."""
+        try:
+            return await asyncio.to_thread(selfupdate.download, os.path.join(decky.DECKY_PLUGIN_RUNTIME_DIR, "update"))
+        except Exception as e:
+            decky.logger.error(f"update download: {e}")
+            return {"error": str(e)}
+
+    async def update_progress(self) -> int:
+        return selfupdate.percent
 
     async def _migration(self):
         try:

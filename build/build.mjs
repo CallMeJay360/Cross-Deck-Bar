@@ -8,6 +8,7 @@ import { fileURLToPath } from "url";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
 const pluginName = JSON.parse(readFileSync(resolve(root, "plugin.json"), "utf8")).name;
+const { version } = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
 const shim = (f) => resolve(here, "shims", f);
 
 // React, @decky/ui and @decky/api are provided by Steam / Decky at runtime.
@@ -27,7 +28,7 @@ const common = {
   target: "chrome100",
   jsx: "automatic",
   loader: { ".wav": "dataurl", ".png": "dataurl", ".woff2": "dataurl", ".ttf": "dataurl", ".mp3": "dataurl" }, // (the XMB's sound effects, src/sounds; its category icons, src/icons; the Store's and startup splash's fonts, src/fonts)
-  define: { __PLUGIN_NAME__: JSON.stringify(pluginName) },
+  define: { __PLUGIN_NAME__: JSON.stringify(pluginName), __PLUGIN_VERSION__: JSON.stringify(version) },
   plugins: [externals],
   logLevel: "info",
 };

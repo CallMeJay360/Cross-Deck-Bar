@@ -132,6 +132,7 @@ import {
 } from "../systemSettings";
 import { playStartupChime } from "../sound";
 import { updateStatus, UpdateState, updatesSupported } from "../updates";
+import { selfUpdate, updateAvailable } from "../selfUpdate";
 import { applyTheme, browseTheme, deleteTheme, installedThemes, themePreview } from "../themes";
 import { closeInGame, openControllerSettings, otherGames, quitGame } from "../ingame";
 import { IconName } from "./icons";
@@ -157,7 +158,7 @@ export interface Item {
   run?: () => void;
   confirm?: string; // ask before running (power actions)
   confirmScreen?: boolean; // ask it as the PS3 does turning off: the whole screen, not a dialog over the XMB
-  opens?: "cart" | "store" | "update"; // ✕ shows the shopping cart, the Store, or System Update
+  opens?: "cart" | "store" | "update" | "plugin"; // ✕ shows the shopping cart, the Store, System Update or Cross-Deck-Bar Update
   confirmNo?: true; // it starts on No (what's not saved is lost)
   children?: () => Item[]; // a folder: ✕ opens it as a nested column
   byLetter?: true; // (a folder in order of name: L1 R1 go through it a letter at a time)
@@ -1125,21 +1126,33 @@ const videoFolder: Item = {
   ],
 };
 
+/** How long ago an update was looked for. */
+function ago(t: number | null): string {
+  if (!t) return "";
+  const m = Math.max(0, Math.round((Date.now() / 1000 - t) / 60));
+  return m < 1
+    ? " (checked just now)"
+    : m < 60
+      ? ` (checked ${m} min ago)`
+      : m < 1440
+        ? ` (checked ${Math.round(m / 60)} h ago)`
+        : ` (checked ${Math.round(m / 1440)} d ago)`;
+}
+
+/** Cross-Deck-Bar Update, under System Update (✕: PluginUpdateScreen.tsx). */
+export function pluginUpdateItem(): Item {
+  const u = selfUpdate();
+  const base = { id: "s-plugin-update", label: "Cross-Deck-Bar Update", icon: "update" as IconName, opens: "plugin" as const };
+  const err = u.error ? ` Last attempt failed: ${u.error}.` : "";
+  if (u.checking) return { ...base, description: "Checking for updates…" };
+  if (updateAvailable()) return { ...base, description: `Update available: Cross-Deck-Bar ${u.latest}.${err}` };
+  return { ...base, description: `Updates Cross-Deck-Bar on this system.${u.checked ? ` Up to date${ago(u.checked)}.` : ""}${err}` };
+}
+
 /** The PS3 System Update item: how Steam / SteamOS / firmware updates are getting on (✕: UpdateScreen.tsx). */
 export function systemUpdateItem(): Item {
   const u = updateStatus();
   const base = { id: "s-update", label: "System Update", icon: "update" as IconName };
-  const ago = (t: number | null) => {
-    if (!t) return "";
-    const m = Math.max(0, Math.round((Date.now() / 1000 - t) / 60));
-    return m < 1
-      ? " (checked just now)"
-      : m < 60
-        ? ` (checked ${m} min ago)`
-        : m < 1440
-          ? ` (checked ${Math.round(m / 60)} h ago)`
-          : ` (checked ${Math.round(m / 1440)} d ago)`;
-  };
   const err = u.error ? ` Last attempt failed: ${u.error}.` : "";
   const opens = "update" as const;
   switch (u.state) {
@@ -1603,6 +1616,7 @@ export const settingsCategory = (): Category => ({
   icon: "settings",
   items: [
     ...(updatesSupported() ? [systemUpdateItem()] : []),
+    pluginUpdateItem(),
     ...withBadge([
       videoFolder,
       systemFolder,

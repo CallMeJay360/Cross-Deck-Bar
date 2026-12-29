@@ -80,7 +80,9 @@ import { ConfirmScreen, Page, WAIT_RULE_BOTTOM, WAIT_RULE_TOP } from "./pages";
 import messagePng from "../icons/message.png";
 import { useBannerShowing } from "../notifications";
 import onlinePng from "../icons/online.png";
-import { GAME_GROUPS, GAME_SORTS, SHOT_VIEWS, VIDEO_GROUPS, buildCategories, Category, friendsCategory, inGameCategories, inGameId, Item, letterFrom, GAME_COLUMNS, GameColumn, columnOf, screenshotsCategory, settingsCategory, SubOption, systemUpdateItem } from "./model";
+import { justUpdated, useSelfUpdate } from "../selfUpdate";
+import { PluginUpdateScreen } from "./PluginUpdateScreen";
+import { GAME_GROUPS, GAME_SORTS, SHOT_VIEWS, VIDEO_GROUPS, buildCategories, Category, friendsCategory, inGameCategories, inGameId, Item, letterFrom, GAME_COLUMNS, GameColumn, columnOf, screenshotsCategory, settingsCategory, SubOption, systemUpdateItem, pluginUpdateItem } from "./model";
 import { RunMark } from "./RunMark";
 import { useRunningGames } from "../running";
 import { glowColor, rgb, sheetColor, themeColor } from "./theme";
@@ -277,6 +279,11 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     if (updatesVer)
       setCats((cs) => cs.map((c) => (c.id !== "settings" ? c : { ...c, items: c.items.map((it) => (it.id === "s-update" ? systemUpdateItem() : it)) })));
   }, [updatesVer]);
+  const selfVer = useSelfUpdate(); // (and Cross-Deck-Bar Update's, likewise)
+  useEffect(() => {
+    if (selfVer)
+      setCats((cs) => cs.map((c) => (c.id !== "settings" ? c : { ...c, items: c.items.map((it) => (it.id === "s-plugin-update" ? pluginUpdateItem() : it)) })));
+  }, [selfVer]);
 
   // (counted again while the XMB is on screen: not behind a game)
   const [status, setStatus] = useState(barStatus);
@@ -336,6 +343,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   } | null>(null);
   const [info, setInfo] = useState<{ title: string; lines: [string, string][] } | null>(null); // Information
   const [updating, setUpdating] = useState(false); // System Update, in place of the XMB
+  const [pluginUpdating, setPluginUpdating] = useState(() => !!justUpdated()); // (Cross-Deck-Bar Update: back, if it's just been installed)
   const [updateGoing, setUpdateGoing] = useState(false); // (one's being downloaded in it)
   const [viewing, setViewing] = useState(false); // the selected screenshot, full screen
   const [chatting, setChatting] = useState<number | null>(null); // the friend whose messages are shown (their account)
@@ -651,6 +659,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     } else if (it.opens) {
       playSound("open");
       if (it.opens === "update") setUpdating(true);
+      else if (it.opens === "plugin") setPluginUpdating(true);
       else if (it.opens === "cart") openCart();
       else setStoreOpen(true);
     } else if (it.video) {
@@ -1484,11 +1493,12 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const holdMenu = !inGame && homeMenu !== null;
   const menuInput = useRef<MenuInput>();
   const updateInput = useRef<MenuInput>(); // (System Update likewise)
+  const pluginInput = useRef<MenuInput>(); // (and Cross-Deck-Bar Update)
   const chatInput = useRef<MenuInput>(); // (and a friend's messages)
   const addInput = useRef<MenuInput>(); // (and Add Friend)
   const cartInput = useRef<MenuInput>(); // (the shopping cart likewise, while it's open)
   const storeInput = useRef<MenuInput>(); // (and the Store, the cart over it)
-  const passTo = holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : chatting !== null ? chatInput : adding ? addInput : undefined;
+  const passTo = holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : pluginUpdating ? pluginInput : chatting !== null ? chatInput : adding ? addInput : undefined;
   const toMenu = (k: keyof MenuInput) => (passTo ? (e: any) => (storeAway() ? consume : (passTo.current?.[k] ?? consume))(e) : undefined);
   const idle = launching || passTo ? consume : undefined;
 
@@ -1496,9 +1506,9 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   // The background blurs inside Trophy Collection, behind a profile card (yours or a friend's), and while choosing,
   // installing or switching to a theme, and behind System Update.
   const themeBusy = panel?.setting?.id === "th-theme" || !!installing || themeSwitching();
-  const blurred = stack[0]?.folder.id === "achievements" || !!(card && current?.friend) || themeBusy || updating;
+  const blurred = stack[0]?.folder.id === "achievements" || !!(card && current?.friend) || themeBusy || updating || pluginUpdating;
   // The clock's hands wind round again each time it comes back (from a page over it, a photo, a menu), as on the PS3.
-  const clockHidden = !!(panel || screen || card || asking || viewing || switching || cartOpen || storeOpen || (updating && !updateGoing) || chatting !== null || adding);
+  const clockHidden = !!(panel || screen || card || asking || viewing || switching || cartOpen || storeOpen || (updating && !updateGoing) || pluginUpdating || chatting !== null || adding);
   // (and a notification's banner takes the status bar's place while it's up)
   const barHidden = clockHidden || bannerUp;
   const [clockShown, setClockShown] = useState(0);
@@ -1585,8 +1595,8 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
               style={{
                 position: "absolute",
                 inset: 0,
-                opacity: switching || screen || card || asking || updating || chatting !== null || adding ? 0 : 1,
-                transition: switching || screen || card || asking || updating || chatting !== null || adding ? "opacity 200ms ease-out" : "opacity 500ms ease-in",
+                opacity: switching || screen || card || asking || updating || pluginUpdating || chatting !== null || adding ? 0 : 1,
+                transition: switching || screen || card || asking || updating || pluginUpdating || chatting !== null || adding ? "opacity 200ms ease-out" : "opacity 500ms ease-in",
               }}
             >
               {/* (faint behind the column at full size, which runs over it, as on the PS3) */}
@@ -1651,6 +1661,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
             </div>
             {installing ? <InstallScreen p={installing} /> : sync ? <SyncScreen p={sync} /> : switching && <PleaseWait title="Theme" icon="theme" />}
             {updating && <UpdateScreen input={updateInput} close={() => setUpdating(false)} going={setUpdateGoing} />}
+            {pluginUpdating && <PluginUpdateScreen input={pluginInput} close={() => setPluginUpdating(false)} />}
             {adding && <AddFriendScreen input={addInput} close={() => setAdding(false)} />}
             {chatting !== null && (
               <ChatScreen

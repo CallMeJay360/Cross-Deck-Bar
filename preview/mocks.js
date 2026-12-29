@@ -140,6 +140,24 @@
     },
   };
 
+  // Cross-Deck-Bar Update: GitHub and the download made up (?update=available, ?update=error; else up to date).
+  let downloaded = 0;
+  async function mockUpdate(m) {
+    const how = new URLSearchParams(location.search).get("update");
+    const current = window.__xmbInstalled ?? "1.0.1";
+    if (m === "update_progress") return downloaded;
+    await new Promise((done) => setTimeout(done, 1200));
+    if (how === "error") return { current, error: "GitHub couldn't be reached" };
+    if (m === "check_update")
+      return {
+        current,
+        version: how === "available" ? "1.0.2" : current,
+        notes: "## What's new\n\n- **Cross-Deck-Bar Update** (these are made-up notes)\n- Another change\n- And a fix",
+      };
+    for (downloaded = 0; downloaded < 100; downloaded += 5) await new Promise((done) => setTimeout(done, 100));
+    return { version: "1.0.2", path: "/tmp/Cross-Deck-Bar-1.0.2.zip", sha256: "mock" };
+  }
+
   const store = {};
   window.__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit = {
     connect: () => ({
@@ -181,7 +199,9 @@
         ),
       // Settings are kept in memory; other backend methods can be faked with window.__xmbBackend.
       call: async (m, ...args) =>
-        m === "list_chat_images"
+        ["check_update", "download_update", "update_progress"].includes(m)
+          ? mockUpdate(m)
+          : m === "list_chat_images"
           ? Object.keys((window.__saved ||= {})).map((name) => ({ name, saved: window.__saved[name].at }))
           : m === "get_chat_image"
           ? window.__saved?.[args[0]]?.url
@@ -383,6 +403,17 @@
   window.__music = [];
   window.DeckyBackend = {
     call: async (route, plugin, method, ...args) => {
+      // Decky's install box, stood in for: OK installs (the "new copy" says it's started a moment later).
+      if (route === "utilities/install_plugin") {
+        setTimeout(() => {
+          if (!window.confirm("Decky (stand-in): update Cross-Deck-Bar?")) return;
+          setTimeout(() => {
+            window.__xmbInstalled = args[0];
+            if (window.__crossDeckBarUpdate) window.__crossDeckBarUpdate.done = true;
+          }, 1500);
+        }, 300);
+        return;
+      }
       if (route !== "loader/call_plugin_method" || plugin !== "ThemeDeck") throw new Error("Python Exception");
       if (method === "get_tracks")
         return { 1145360: { path: "/music/hades.wav", volume: 1, loop: true }, 1245620: { path: "/music/elden.wav", volume: 0.5, loop: true } };

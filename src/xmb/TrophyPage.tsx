@@ -23,7 +23,7 @@ import { musicFocus, musicLeave } from "../music";
 import { formatDateTime } from "../datetime";
 import { updateSettings, useSettings } from "../settings";
 import { playSound } from "../sound";
-import { BASE_CSS, consume, FallbackImg, FONT, hideFooter, Hint, Marquee, Stage, useGamepadHandlers, useNow, useStageScale } from "./common";
+import { BASE_CSS, consume, FallbackImg, FONT, hideFooter, hideHeader, Hint, IN_GAME_DIM, Marquee, Stage, useGamepadHandlers, useNow, useStageScale } from "./common";
 import { ThemedWave } from "./Wave";
 import { LOCKED_TROPHY } from "./locked";
 
@@ -129,11 +129,13 @@ function TrophyIcon({ row, size, cup }: { row: Row; size: number; cup: number })
   );
 }
 
-export function TrophyPage({ appid }: { appid: number }) {
+/** `onBack`: shown over a game (InGame.tsx), not as a page of Steam's: ○ calls it, and the game's own sound is left alone. */
+export function TrophyPage({ appid, onBack }: { appid: number; onBack?: () => void }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const box = useStageScale(rootRef);
   // Steam's button-hint bar hidden, as on the home: the page shows its own hints where it would be.
   useEffect(() => hideFooter(rootRef.current), []);
+  useEffect(() => hideHeader(rootRef.current), []); // (Steam's clock and search bar, shown over a game)
   const now = useNow(60000, rootRef);
   const game = useMemo(() => trophyGame(appid), [appid]);
 
@@ -148,6 +150,7 @@ export function TrophyPage({ appid }: { appid: number }) {
 
   // Keep this game's music playing (picks up seamlessly from the XMB).
   useEffect(() => {
+    if (onBack) return;
     musicFocus(appid, true);
     return () => musicLeave();
   }, [appid]);
@@ -266,6 +269,7 @@ export function TrophyPage({ appid }: { appid: number }) {
       consume(e);
       playSound("back");
       if (detail) setDetail(false);
+      else if (onBack) onBack();
       else Navigation.NavigateBack();
     },
     sort: (e) => {
@@ -327,11 +331,12 @@ export function TrophyPage({ appid }: { appid: number }) {
       onOptionsButton={switches ? h.xmb : undefined}
       onOptionsActionDescription={switches ? "Show in XMB" : undefined}
       onMenuButton={h.steam} // (Start: not listed in Steam's footer, which has enough in it)
-      style={{ position: "fixed", inset: 0, zIndex: 900, background: "#000", overflow: "hidden" }}
+      style={{ position: "fixed", inset: 0, zIndex: 900, background: onBack ? undefined : "#000", overflow: "hidden" }}
     >
       <div ref={rootRef} style={{ position: "absolute", inset: 0, overflow: "hidden", fontFamily: FONT, color: "#fff" }}>
         <style>{CSS}</style>
-        <ThemedWave now={now} dim={0.8} blur />
+        {/* (over a game it's the game behind, darkened, as behind the XMB there) */}
+        {onBack ? <div style={{ position: "absolute", inset: 0, background: IN_GAME_DIM }} /> : <ThemedWave now={now} dim={0.8} blur />}
         <Stage box={box}>
           {/* Header: game, progress, trophy counts */}
           <div className="xmb-enter" style={{ position: "absolute", left: LIST_X, top: 60, display: "flex", gap: 26, alignItems: "center" }}>

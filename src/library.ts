@@ -238,6 +238,11 @@ export function openTrophy(appid: number, trophy: string) {
   trophyWanted = trophy;
   openAchievements(g);
 }
+/** The same, for a trophy page shown without going to Steam's page for it (over a game). */
+export function wantTrophy(trophy: string) {
+  trophyWanted = trophy;
+  fromCollection = false;
+}
 /** The trophy the page was opened for (once). */
 export function takeWantedTrophy() {
   const t = trophyWanted;

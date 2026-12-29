@@ -8,7 +8,7 @@ import { call } from "@decky/api";
 import { takeView } from "./bannerView";
 import { showChat } from "./chat";
 import { openChat } from "./inbox";
-import { openTrophy } from "./library";
+import { openTrophy, wantTrophy } from "./library";
 import { getSettings, subscribeSettings } from "./settings";
 import { signal } from "./signal";
 import { playSound } from "./sound";
@@ -75,17 +75,44 @@ let openedAt = 0;
 let resumed = false; // opened again where it was left (back from the layout editor), not afresh on the game
 let homePressedAt = 0; // when the Steam button was last pressed
 const changed = signal();
+// A trophy's page shown over the game, in the XMB's place (from its banner); "back": to the XMB, that having been open.
+let trophyOver: { appid: number; back: boolean } | null = null;
 
 function setOpen(win: any, again = false, pad: number | null = null) {
+  if (!win) trophyOver = null;
   if (openIn === win && menuPad === pad) return;
   menuPad = pad;
   resumed = again;
   openIn = win;
   openedAt = Date.now();
   changed.notify();
+  if (win) setTimeout(() => drawAnew(win), DRAWN_MS);
+}
+
+// The plugin loaded with a game already on screen (an update or reload): Steam's page over it was drawn before this copy
+// could put anything on it, so nothing would show. Gone to again (the same page: nothing moves), it's drawn with it.
+const DRAWN_MS = 150; // (the XMB's up well within this, if it's coming)
+let drawn = 0; // how many of what's over a game are on screen
+export function drawnOverGame(): () => void {
+  drawn++;
+  return () => void drawn--;
+}
+function drawAnew(win: any) {
+  if (drawn || openIn !== win || win.m_history?.location?.pathname !== IN_GAME_ROUTE) return;
+  try {
+    win.m_history.replace(IN_GAME_ROUTE);
+  } catch (e) {
+    console.warn("[DeckyXMB] the page over the game not drawn anew", e);
+  }
 }
 
 export const closeInGame = () => setOpen(null);
+/** ○ on the trophy page over the game: back to the XMB if that was open, else the game. */
+export function leaveTrophy() {
+  if (!trophyOver?.back) return closeInGame();
+  trophyOver = null;
+  changed.notify();
+}
 /** What closes it only where it's open now (it can be opened over another game before this one's is taken down). */
 export function inGameCloser(): () => void {
   const win = openIn;
@@ -144,10 +171,10 @@ function atHome(): boolean {
 }
 
 /** The window the XMB is open in (Steam's own object for it), over a game; re-renders as it's opened and closed. */
-export function useInGameWindow(): { browser: Window; appid: number; resumed: boolean; menuPad: number | null } | null {
+export function useInGameWindow(): { browser: Window; appid: number; resumed: boolean; menuPad: number | null; trophy: number | null } | null {
   changed.use();
   const appid = gameOf(openIn);
-  return openIn && appid ? { browser: openIn.BrowserWindow, appid, resumed, menuPad } : null;
+  return openIn && appid ? { browser: openIn.BrowserWindow, appid, resumed, menuPad, trophy: trophyOver?.appid ?? null } : null;
 }
 
 /** Whether the Steam button is the XMB's now: a game's on screen (not still starting), with no menu of Steam's over it. */
@@ -264,11 +291,13 @@ function viewBanner(win: any): boolean {
     else if (showChat(view.account)) return true;
     else mainHistory()?.push(HOME_ROUTE);
     setTimeout(() => chatSoon(view.account), CHAT_AGAIN_MS);
-  } else {
-    const open = () => openTrophy(view.appid, view.trophy);
-    if (overAGame) goHomeThen(open); // (the game left running behind)
-    else open();
-  }
+  } else if (overAGame) {
+    // (drawn over the game, as the XMB is: going to Steam's page for it flashed Steam's own colour first)
+    wantTrophy(view.trophy);
+    trophyOver = { appid: view.appid, back: openIn === win };
+    setOpen(win);
+    changed.notify(); // (the XMB was open already, say)
+  } else openTrophy(view.appid, view.trophy);
   return true;
 }
 

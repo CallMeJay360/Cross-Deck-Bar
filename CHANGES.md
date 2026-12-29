@@ -4,8 +4,9 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## Unreleased
 
+- Fixed: after updating or reloading the plugin with a game running, the Steam button over the game played its sound but showed nothing until the game was restarted.
 - **PS3 Notification Timer** under **Settings > Notification Settings**: how long each kind of PS3 banner stays on screen (friend online, friend starts a game, messages, trophies, downloads and updates, voice chat, system warnings), in steps of 1 second. They start at Steam's own times and are kept through updates.
-- **Press the Steam button to view:** while a trophy or friend message banner is up, the button opens that game's trophy page on the trophy just earned, or the message in the XMB's chat. The banner says so, showing the PlayStation button with the PlayStation or XMB controller symbols.
+- **Press the Steam button to view:** while a trophy or friend message banner is up, the button opens that game's trophy page on the trophy just earned, or the message in the XMB's chat. The trophy page no longer has Steam's top bar over it. The banner says so, showing the PlayStation button with the PlayStation or XMB controller symbols.
 
 ### Installed here, or streamed from your PC
 - **Group Content > Locally Installed** (also a step of □): only the games installed on this device.

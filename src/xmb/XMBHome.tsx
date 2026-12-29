@@ -55,6 +55,7 @@ import {
   FONT,
   Glyph,
   hideFooter,
+  IN_GAME_DIM,
   Hint,
   Marquee,
   onScreen,
@@ -2984,7 +2985,6 @@ function barStatus(): BarStatus {
   };
 }
 
-const IN_GAME_DIM = "rgba(8,8,9,.8)"; // over the game, behind the XMB
 
 const ABORT_HOLD_MS = 1000; // ○ held this long gives up a launch
 const ABORT_HINT_MS = 2000; // that it has to be held is shown once ○'s pressed, and this long after it's let go

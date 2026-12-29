@@ -423,6 +423,16 @@ let footersHidden = 0;
  * (The XMB's home and the trophy page.) Steam can add the footer after the page has mounted (at boot) or re-create the frame, so it's looked for again
  * each second until (and while) it's hidden.
  */
+export function hideHeader(el: HTMLElement | null) {
+  // (the window the screen is in: a game's overlay has its own)
+  const view = el?.ownerDocument.defaultView;
+  const store = (globalThis as any).SteamUIStore?.WindowStore;
+  const header = ([...(store?.SteamUIWindows ?? [])].find((w: any) => w.BrowserWindow === view) ?? store?.GamepadUIMainWindowInstance)?.HeaderStore;
+  if (!header?.IncrementHideHeader) return;
+  header.IncrementHideHeader();
+  return () => void header.DecrementHideHeader?.();
+}
+
 export function hideFooter(el: HTMLElement | null) {
   const footer = footerClasses?.BasicFooter;
   if (!el || !footer) return;
@@ -447,3 +457,5 @@ export function hideFooter(el: HTMLElement | null) {
     style.remove();
   };
 }
+
+export const IN_GAME_DIM = "rgba(8,8,9,.8)"; // over the game, behind the XMB

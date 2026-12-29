@@ -30,7 +30,7 @@ Category bar: **Users · Settings · Screenshots · Soundtracks · Video · Game
 - **Running games** stay at the top of the column with a pulsing light. With [Pause Games](https://github.com/popsUlfr/SDH-PauseGames), a paused game shows a pause sign.
 - **Delete** an installed Steam game from the XMB, with PS3-style confirmation and progress screens. Press △ on the game, then **Delete**.
 - **Install from the XMB**: compatibility warnings, the drive to install to (with **Manage Storage**) and licence agreements, without Steam's pop-ups. Press △ on a game, then **Install**.
-- **Demos and free trials** show in the Game column, with a **Demos** folder under All Games.
+- **Demos and free trials** show in the Game column. There's also an optional **Demos** folder, off to begin with.
 - **Restyled options menu**, closer to the PS3's, in your theme colour.
 
 ### Launching a game

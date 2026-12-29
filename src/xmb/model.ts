@@ -1462,7 +1462,7 @@ export function inGameCategories(cats: Category[], appid: number): Category[] {
   });
 }
 
-export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorites" | "gameInstalled" | "gameCollections" | "movedGames" | "gameSort" | "gameGroup">): Category[] {
+export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorites" | "gameInstalled" | "gameCollections" | "gameDemos" | "movedGames" | "gameSort" | "gameGroup">): Category[] {
   const cols = collections();
   const fav = s.gameFavorites ? cols.find((c) => c.id === "favorite") : undefined;
   const installed = cols.find((c) => c.id === "local-install");
@@ -1507,8 +1507,8 @@ export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorit
         { id: "search", label: "Search for Game", icon: "search" as const, search: true as const, children: () => foundGames().map((g) => gameItem(g, "search")) },
         gamesFolder("all", "All Games", "gamesFolder", allGamesByName),
         ...(fav ? [gamesFolder("favorite", fav.name, "star", fav.games)] : []),
-        // (every demo, installed or not; By Album has its own folder of them, below)
-        ...(s.gameGroup !== "album" && allGamesByName().some(isDemo) ? [gamesFolder("demos", "Demos", "folder", () => allGamesByName().filter(isDemo))] : []),
+        // (every demo, installed or not, if switched on; By Album has its own folder of them, below)
+        ...(s.gameDemos && s.gameGroup !== "album" && allGamesByName().some(isDemo) ? [gamesFolder("demos", "Demos", "folder", () => allGamesByName().filter(isDemo))] : []),
         ...(s.gameInstalled
           ? [
               gamesFolder(

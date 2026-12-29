@@ -30,6 +30,7 @@ export interface Settings {
   addOnsList: boolean; // and a game's add-ons
   gameInstalled: boolean;
   gameCollections: boolean;
+  gameDemos: boolean; // the Demos folder (not used By Album, which has its own)
   movedGames: Record<string, MovedTo>; // games moved to other columns (by app id), out of the Game column
   trophyCollection: "xmb" | "page"; // how a game's trophies were last shown (△ switches): listed in the XMB (as the PS3), or the trophy page
   trophyGroups: boolean; // Group Content (△ on a game's trophies): its trophies by the DLC they came with (Steam Hunters' groups)
@@ -77,6 +78,7 @@ export const DEFAULTS: Settings = {
   addOnsList: false,
   gameInstalled: false,
   gameCollections: false,
+  gameDemos: false,
   movedGames: {},
   trophyCollection: "xmb",
   trophyGroups: true,

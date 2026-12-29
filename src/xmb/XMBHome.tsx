@@ -259,7 +259,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       clearInterval(early);
       doc.removeEventListener("visibilitychange", onVis);
     };
-  }, [s.installedOnly, s.gameFavorites, s.gameInstalled, s.gameCollections, s.movedGames, s.gameSort, s.gameGroup, arriving, uninstalls]);
+  }, [s.installedOnly, s.gameFavorites, s.gameInstalled, s.gameCollections, s.gameDemos, s.movedGames, s.gameSort, s.gameGroup, arriving, uninstalls]);
   useEffect(() => watchAudioVolumes(), []); // (Sound Settings' volumes follow the volume buttons)
   useEffect(() => watchBluetooth(), []); // (Bluetooth's devices, as they connect and disconnect)
   useEffect(() => watchNetwork(), []); // (and the networks, as they come and go)
@@ -3290,7 +3290,7 @@ function gameOptions(g: Game, nativeMenu: (g: Game, e?: any) => void, install: (
 
 /** Which folders the Game column lists besides All Games: each switched on or off with ✕, the panel staying open. */
 function gameColumnOptions(s: Settings): PanelEntry[] {
-  const toggle = (id: string, label: string, icon: IconName, key: "gameFavorites" | "gameInstalled" | "gameCollections"): PanelEntry => ({
+  const toggle = (id: string, label: string, icon: IconName, key: "gameFavorites" | "gameInstalled" | "gameCollections" | "gameDemos"): PanelEntry => ({
     id,
     label,
     value: s[key] ? "On" : "Off",
@@ -3303,6 +3303,7 @@ function gameColumnOptions(s: Settings): PanelEntry[] {
     toggle("favorites", "Favorites", "star", "gameFavorites"),
     toggle("installed", "Locally Installed Games", "download", "gameInstalled"),
     toggle("collections", "Collections", "folder", "gameCollections"),
+    toggle("demos", "Demos", "folder", "gameDemos"),
   ];
 }
 

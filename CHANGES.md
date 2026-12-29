@@ -2,7 +2,7 @@
 
 On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCallum. By CallMeJay, made with help from Claude.
 
-## Not released yet
+## 1.0.2
 
 ### Installing from the XMB
 - **Install** on a game's options no longer brings up Steam's pop-up. If Steam has a compatibility warning for the game, the XMB shows it first, in Steam's own words (✕ to install, ○ to cancel).

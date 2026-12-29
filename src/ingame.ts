@@ -121,6 +121,17 @@ export function inGameCloser(): () => void {
   };
 }
 
+/** Puts an XMB on screen to ask something on (installAsk.ts): returns how to take it down again, or nothing if it can't. */
+export function xmbForAsking(): (() => void) | undefined {
+  if (openIn) return menuPad === null && !trophyOver ? () => {} : undefined;
+  if (atHome()) return () => {};
+  const win = gameWindows().find(canOpen);
+  if (!win) return undefined;
+  setOpen(win);
+  const close = inGameCloser();
+  return close; // (back to the game)
+}
+
 // The menu for the button held, over the home screen's XMB (no game: just the system and the controller).
 let homeReady = false; // (the XMB's there to show it over, not starting a game or the like)
 let homePad: number | null = null; // it's open, for this controller

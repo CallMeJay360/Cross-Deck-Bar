@@ -1,9 +1,10 @@
+import { watchInstallPrompt } from "./installAsk";
 import { definePlugin, routerHook } from "@decky/api";
 import { ButtonItem, DropdownItem, PanelSection, PanelSectionRow, staticClasses, ToggleField, useParams } from "@decky/ui";
 import { ReactNode, useState } from "react";
 import { dropOrder } from "./checkout";
 import { lastTrophyAppid, TROPHY_ROUTE } from "./library";
-import { HOME_ROUTE, IN_GAME_ROUTE, watchSteamButton } from "./ingame";
+import { HOME_ROUTE, IN_GAME_ROUTE, watchSteamButton, xmbForAsking } from "./ingame";
 import { musicStop } from "./music";
 import { stopSoundtrack } from "./soundtracks";
 import { patchNotifications } from "./notifications";
@@ -258,6 +259,7 @@ export default definePlugin(() => {
     return props;
   });
   const unwatchSteamButton = watchSteamButton();
+  const unwatchInstall = watchInstallPrompt(xmbForAsking);
   arrivedAsUpdate(); // (tells an XMB update page still waiting that it's in)
   const cancelRedraw = replaced ? redrawHome() : undefined;
   const unwatchUpdates = watchSelfUpdate();
@@ -267,6 +269,7 @@ export default definePlugin(() => {
     stopped = true;
     cancelRedraw?.();
     unwatchUpdates();
+    unwatchInstall();
     unwatchSteamButton();
     unwatchOff();
     unwatchShuffle();

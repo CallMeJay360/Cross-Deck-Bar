@@ -143,6 +143,7 @@ import { updateStatus, UpdateState, updatesSupported } from "../updates";
 import { selfUpdate, updateAvailable } from "../selfUpdate";
 import { applyTheme, browseTheme, deleteTheme, installedThemes, themePreview } from "../themes";
 import { closeInGame, openControllerSettings, otherGames, quitGame, backOverGame } from "../ingame";
+import { gameWindowList, switchGameWindow } from "../windows";
 import { IconName } from "./icons";
 import { LOCKED_TROPHY } from "./locked";
 import { Tier, tierOf } from "./TrophyPage";
@@ -710,6 +711,17 @@ const systemFolder: Item = {
       "Shows the battery's charge beside its icon, past the clock.",
       () => getSettings().batteryPercent,
       (on) => updateSettings({ batteryPercent: on }),
+    ),
+    steamSetting(
+      "sys-friend-card",
+      "Friend Card",
+      "What the selected friend's card shows: their Steam level in a trophy star, or the art of the game they're playing.",
+      [
+        { value: "level", label: "Level Star" },
+        { value: "art", label: "Game Art" },
+      ],
+      () => getSettings().friendCard,
+      (v) => updateSettings({ friendCard: v as "level" | "art" }),
     ),
     onOffSetting(
       "sys-seamless",
@@ -1677,7 +1689,24 @@ export const inGameId = (appid: number) => `game:${appid}`;
 /** The columns as they are over a running game: it's first of the games, under Controller Settings and Quit Game (as the PS3's). */
 export function inGameCategories(cats: Category[], appid: number): Category[] {
   const g = gameByAppid(appid);
-  const running = g && gameItem(g, "game");
+  // (with more than one window, ✕ on the game lists them to switch between, the one on screen first)
+  const windows = gameWindowList(appid);
+  const running: Item | undefined = !g ? undefined : {
+    ...gameItem(g, "game"),
+    ...(windows.length && {
+      children: () =>
+        gameWindowList(appid).map((w) => ({
+          id: `win:${w.id}`,
+          label: w.title,
+          sub: w.front ? "On screen now" : undefined,
+          icon: "game" as IconName,
+          run: () => {
+            switchGameWindow(appid, w.id);
+            closeInGame();
+          },
+        })),
+    }),
+  };
   const quit: Item = {
     id: "quit",
     label: "Quit Game",

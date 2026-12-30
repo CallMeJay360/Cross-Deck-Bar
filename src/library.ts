@@ -227,6 +227,13 @@ export function launchGame(g: Game): boolean {
   }
 }
 
+/** Whether Decky has the SteamGridDB plugin running (Change Artwork is its page). */
+export const hasSteamGridDB = () => !!(globalThis as any).DeckyPluginLoader?.plugins?.some((p: any) => p?.name === "SteamGridDB");
+/** SteamGridDB's page for a game, where its artwork is picked. */
+export function openArtwork(g: Game) {
+  Navigation.Navigate(`/steamgriddb/${g.appid}`);
+}
+
 export function openGamePage(g: Game) {
   Navigation.Navigate(`/library/app/${g.appid}`);
 }

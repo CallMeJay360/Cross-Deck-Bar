@@ -176,6 +176,18 @@ function asWords(said: string): string {
   return said.replace(/\[[^\]]*\]/g, "").trim();
 }
 
+/** How many messages (invites among them) are waiting, unread, from a Steam friend. */
+export function mailFrom(account: number): number {
+  try {
+    const chat = [...(app()?.ChatStore?.FriendChatStore?.m_rgFriendChats ?? [])].find((c: any) => c.m_unAccountIDFriend === account);
+    const unread = Number(chat?.unread_message_count ?? 0);
+    if (unread) return unread;
+    return (app()?.ChatStore?.GameInviteStore?.GetPendingInvites?.(() => true) ?? []).some((i: any) => i.unAccountIDInviter === account) ? 1 : 0;
+  } catch {
+    return 0;
+  }
+}
+
 export interface ChatEntry {
   account: number;
   from: Friend; // its line under their name: the last thing said, and when

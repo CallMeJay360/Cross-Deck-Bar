@@ -4,13 +4,18 @@
 // the game, waits. Once the game is ready to be seen, the background goes black but for the wave's sparkles, which
 // drift on, spread towards you and fade, the music fading with them; then the game is shown.
 // (With a startup text set, and no other game running, it's the startup splash instead of the sparkles.)
-import { appRunning, closeInGame, otherGames } from "./ingame";
+// In Game Mode the XMB then stays black till the game has a window: Steam has its app running page up as soon as the
+// game's process is, seconds before any window, with its logo, loading bar and bottom bar on it (launchCover.ts covers it
+// between one window and the next).
+import { homeArrives } from "./arrival";
+import { appRunning, closeInGame, openOverStarting, otherGames, takeLaunchPress } from "./ingame";
+import { coverTillGame } from "./launchCover";
 import { Game, gameByAppid, launchGame } from "./library";
 import { musicHold, musicRelease, musicStop } from "./music";
 import { closeSteamNotices, dropSteamNotices, Notice, noticesFor, noticesRead, noticeWaiting } from "./notices";
 import { endOtherSession, holdOtherSession, OTHER_SESSION, otherSessionText } from "./otherSession";
 import { getSettings } from "./settings";
-import { loadStartupSound, muteSteamSounds, playStartupChime } from "./sound";
+import { loadStartupSound, muteSteamSounds, playSound, playStartupChime } from "./sound";
 import { stopSoundtrack } from "./soundtracks";
 import { steamText } from "./steamText";
 import { inGamescope, mainHistory } from "./system";
@@ -38,6 +43,11 @@ const SILENT_MS = 10 * 60000; // (or if Steam, part way through starting it, say
 const WATCH_MS = 250;
 const APP_RUNNING = "/apprunning"; // (in Game Mode, where Steam shows the game: Big Picture goes clear over it)
 const APP_PAGE = "/library/app/";
+const HOME = "/library/home";
+const STEAM_KEY = 0; // (the Steam button, among Steam's system keys)
+const OVER_MS = 10000;
+const SAME_PRESS_MS = 250; // (one press told of both ways)
+const UNSEEN_MS = 8000; // a window there this long with Steam not gone to it: it's brought forward
 
 /** The app whose window is in front (gamescope's focus, as Steam's UI sounds follow it). */
 function focusedApp(): number | undefined {
@@ -68,11 +78,17 @@ const NOTICES = "ShowInterstitials"; // it has something to tell you about the g
 /** Whether a game is running (Steam's running apps). */
 export const isRunning = (g: Game): boolean => appRunning(g.appid);
 
+// While the XMB is up over a game coming in (the Steam button): a game chosen there goes back to the loading screen.
+let backToLoading: (() => boolean) | null = null;
+
 /** Back to a running game, as Steam's Resume does: (in Game Mode) its app running page, and its window raised. */
 function resumeGame(g: Game) {
   try {
     const store = (globalThis as any).SteamUIStore;
-    if (inGamescope()) store.WindowStore.GamepadUIMainWindowInstance?.NavigateToRunningApp();
+    const main = store.WindowStore.GamepadUIMainWindowInstance;
+    // (gone back to before it has a window: black till it has, not Steam's loading screen)
+    if (inGamescope() && (main?.CompositionStateStore?.BHasAnyFocusableWindowsForAppID(g.appid) === false)) coverTillGame(g.appid);
+    if (inGamescope()) main?.NavigateToRunningApp();
     store.SetRunningApp(g.appid);
     store.WindowStore.GetOverlayInstances?.(g.appid)?.forEach((w: any) => w?.NavigateToRunningApp?.());
     SteamClient.Apps.RaiseWindowForGame(g.gameid);
@@ -167,6 +183,7 @@ const animators: ((g: Game, start?: () => void) => void)[] = [];
  * Any other that's running is left running, as Steam does.
  */
 export function startGame(g: Game) {
+  if (backToLoading?.()) return;
   aborts.get(g.appid)?.(); // (wanted after all)
   const animate = animators[animators.length - 1];
   if (isRunning(g)) {
@@ -234,6 +251,9 @@ export function setLaunchAnimator(fn: (g: Game, start?: () => void) => void) {
 /** What the XMB does as the game comes: goes black but for the sparkles, and is put back as it was after. */
 export interface LaunchScreen {
   dark(splash: boolean): void; // (splash: with the startup splash)
+  waiting(): void; // (black, the game's window still to come: ○ held gives it up again)
+  peek(on: boolean): void; // (the XMB itself shown meanwhile, or the black again)
+  handOver(): void; // (that XMB's about to be the one over the game: its place kept)
   done(): void;
   notice(n: LaunchNotice): void;
   question(q: LaunchQuestion): void;
@@ -259,6 +279,14 @@ export interface LaunchNotice {
   notices: Notice[];
   accept(never: boolean): void; // never: not to be told of these for other games either
   refuse(): void;
+}
+
+/** The XMB over the game just come, once Steam's page for it is up. */
+function openOver(appid: number, quiet = false) {
+  const from = Date.now();
+  const id = setInterval(() => {
+    if (openOverStarting(appid, quiet) || Date.now() - from > OVER_MS) clearInterval(id);
+  }, 100);
 }
 
 /**
@@ -294,12 +322,30 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen, start?: () => voi
   const others = otherGames(g.appid).map((o) => o.appid);
   const splash = !!startupText() && !others.length; // (the startup splash: only from nothing running)
   if (splash) void loadStartupSound();
+  const forWindow = inGamescope() && !others.length; // (stays black till the game has a window)
+  let listed = false; // it has one (gamescope's list: not put in front while the app running page is held)
+  let splashOver = false; // black, and only the window still to come
+  const windowUp = () => {
+    const app = focusedApp();
+    return listed || (!!app && app !== STEAM_APPID);
+  };
+  let peeked = false; // the XMB's up over the loading screen: it stays on top, whatever window comes, till it's left
+  const tryFinish = () => {
+    if (!splashOver || (forWindow && !windowUp())) return;
+    if (!peeked) return finish(true);
+    // (its window's there with the XMB up: on to the XMB over it, where it was left, so it's seen behind)
+    if (!getSettings().inGame) return; // (there's none: this one stays, till it's left)
+    screen.handOver();
+    finish(true);
+    openOver(g.appid, true); // (it was up already: no entrance again)
+  };
   const up = () => others.length > 0 && isRunning(g) && Number(g.overview?.local_per_client_data?.display_status) === RUNNING;
   const waitForGame = (ms = GIVE_UP_MS) => {
     clearTimeout(giveUp);
-    giveUp = setTimeout(() => finish(showing), ms);
+    giveUp = setTimeout(() => (peeked && isRunning(g) ? waitForGame(ms) : finish(showing)), ms);
   };
   const steps = followSteps(screen);
+  let unpress = () => {};
   const wanted = () => !finished;
 
   // The game's ready: the XMB goes black but for the sparkles, the music fading with them, then the game is shown.
@@ -307,12 +353,63 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen, start?: () => voi
     if (showing || finished) return;
     showing = true;
     steps.stop();
+    // (the Steam button on the black screen: the XMB over it, and again for the loading screen; the game still comes)
+    const peek = (on: boolean) => {
+      peeked = on;
+      playSound(on ? "options" : "back");
+      screen.peek(on);
+      if (!on) tryFinish(); // (its window came meanwhile: to it now)
+    };
+    let pressedAt = 0;
+    const press = () => {
+      if (!splashOver || finished || Date.now() - pressedAt < SAME_PRESS_MS) return;
+      pressedAt = Date.now();
+      if (history.location?.pathname !== HOME) history.push(HOME);
+      // (Steam done with its steps: on to the XMB over the game there and then, so it's the one XMB till the game's in)
+      if (held && forWindow && !starting && getSettings().inGame) {
+        playSound("options");
+        screen.handOver();
+        finish(true);
+        openOver(g.appid);
+      } else peek(!peeked);
+    };
+    unpress = takeLaunchPress(press);
+    // (with the page held, Steam doesn't pass the press on to Big Picture: only its system key is told of, seen on device
+    // 2026-12; on the app running page it's Big Picture's again, and taken there)
+    on(() =>
+      SteamClient.System.UI.RegisterForSystemKeyEvents((e: any) => {
+        if (e?.eKey === STEAM_KEY && history.location?.pathname !== APP_RUNNING) press();
+      }),
+    );
+    backToLoading = () => {
+      if (!peeked) return false;
+      peek(false);
+      return true;
+    };
     screen.dark(splash);
     musicRelease(LAUNCH_SPARKS_MS);
     if (splash) timers.push(setTimeout(playStartupChime, SPLASH_CHIME_MS));
-    timers.push(setTimeout(() => finish(true), splash ? SPLASH_MS : LAUNCH_SPARKS_MS));
+    timers.push(
+      setTimeout(() => {
+        splashOver = true;
+        tryFinish();
+        if (!finished) screen.waiting();
+      }, splash ? SPLASH_MS : LAUNCH_SPARKS_MS),
+    );
   };
   const unpatch = holdPages(history, (path, go) => {
+    if (splashOver) {
+      // (gone there from Steam's menu while it's black: let through)
+      if (path === APP_RUNNING) {
+        if (peeked) {
+          held = go; // (not over the XMB)
+          return true;
+        }
+        held = null;
+        finish(true);
+      }
+      return false;
+    }
     if (path.startsWith(APP_PAGE)) {
       if (asking) {
         finish(false); // (it's putting its question up there)
@@ -321,7 +418,11 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen, start?: () => voi
       if (noticeDue) void showNotices();
       return true;
     }
-    if (path !== APP_RUNNING) return false;
+    if (path !== APP_RUNNING) {
+      // (gone to another page, a web page an install script opens say: the XMB's off screen, so the launch is Steam's)
+      if (!showing && path !== HOME) finish(false);
+      return false;
+    }
     held = go;
     show();
     return true;
@@ -374,6 +475,8 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen, start?: () => voi
       }
     }
     unpatch();
+    unpress();
+    backToLoading = null;
     muteSteamSounds(false);
     if (!showing) musicRelease();
     // (given up with its question unanswered: nothing else would ever answer it)
@@ -385,6 +488,7 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen, start?: () => voi
         /* past that */
       }
     }
+    if (shown && forWindow && isRunning(g)) coverTillGame(g.appid); // (before the page is let go)
     const go = held;
     held = null;
     go?.();
@@ -396,10 +500,28 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen, start?: () => voi
   // Ready once its window is in front of Big Picture (outside Game Mode, where it comes in front by itself); and if Steam
   // got to its game page anyway, back from it.
   let back = 0;
+  let unseen = 0; // since when it's had a window that Steam hasn't gone to
   const watch = setInterval(() => {
     if (noticeDue && noticeWaiting()) void showNotices();
+    // (an install script's installer, the EA app's say: it waits to be answered behind the XMB, Steam still at its steps
+    // and not putting it in front, seen on device 2026-12)
+    if (inGamescope() && listed && !showing && !held && !asking && !noticeDue) {
+      unseen ||= Date.now();
+      if (Date.now() - unseen > UNSEEN_MS) {
+        finish(true);
+        if (!others.length) resumeGame(g); // (with another running, finish does this itself)
+        return;
+      }
+    } else unseen = 0;
     const app = focusedApp();
     if ((app && app !== STEAM_APPID && !others.includes(app)) || up()) show();
+    if (splashOver) {
+      if (!isRunning(g)) {
+        held = null; // (closed before it was ever in: not to its page)
+        finish(false);
+      } else tryFinish();
+      return;
+    }
     const path: string | undefined = history.location?.pathname;
     if (path?.startsWith(APP_PAGE) && Date.now() - back > 3 * WATCH_MS) {
       back = Date.now();
@@ -449,6 +571,12 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen, start?: () => voi
       if (n?.bRunning) timers.push(setTimeout(show, RUNNING_HOLD_MS));
     }),
   );
+  on(() =>
+    SteamClient.System.UI.RegisterForFocusChangeEvents((e: any) => {
+      listed = !!e?.rgFocusable?.some((w: any) => w?.appid && w.appid !== STEAM_APPID && !others.includes(w.appid));
+      if (splashOver) tryFinish();
+    }),
+  );
   // Steam has something to ask or tell (a launch option, a cloud conflict, an error): it has to be seen.
   on(() =>
     SteamClient.Apps.RegisterForGameActionUserRequest((id: number, game: string, _action: string, request: string, details?: string) => {
@@ -481,9 +609,10 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen, start?: () => voi
   );
   on(() => SteamClient.Apps.RegisterForGameActionShowError(() => finish(false)));
   const abort = () => {
-    if (showing || finished) return;
+    if ((showing && !splashOver) || finished) return;
     held = null; // (not to the game's page)
     otherHeld = false; // (cancelled below)
+    if (splashOver) homeArrives(g.appid); // (on the black screen: it closes into black, and the XMB comes back)
     finish(false);
     abortLaunch(g, action);
   };

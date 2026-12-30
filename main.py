@@ -596,6 +596,15 @@ def _resume(appid: int) -> None:
 class Plugin:
     # Running games, which the Pause Games plugin may have frozen
 
+    async def read_picture(self, path: str):
+        """A picture's bytes (base64), for Game Settings' artwork: pictures only, and not huge ones."""
+        try:
+            if not path.lower().endswith((".png", ".jpg", ".jpeg")) or os.path.getsize(path) > 20 * 1024 * 1024:
+                return None
+        except OSError:
+            return None
+        return _read_b64(path)
+
     async def paused_games(self, appids: list) -> list:
         return await asyncio.to_thread(lambda: [a for a in appids if _paused(a)])
 

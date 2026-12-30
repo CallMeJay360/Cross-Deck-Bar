@@ -541,6 +541,8 @@
   const account = (accountName, personaName, hue) => ({ accountName, personaName, avatarUrl: avatarSvg(hue, personaName[0]), rememberPassword: true, hasPin: false });
   window.loginStore = { m_strAccountName: "cal", m_vecLoginUsers: [account("cal", "Cal", 45), account("second", "Player Two", 280)] };
 
+  // (Alex and Jordan as the accounts with an invite and a message waiting)
+  for (const [at, account] of [[4, 1], [3, 3], [5, 3000]]) window.friendStore.allFriends[at].steamid64 = String(76561197960265728n + BigInt(account));
   // (Riley's Hades is in a lobby, so Join Game is offered on them)
   Object.assign(window.friendStore.allFriends[1].persona, { is_in_joinable_game: true, is_in_valid_lobby: true, m_game_lobby_id: "109775240000000000" });
   // (Notifications: an invite, a friend request and a message waiting; accepting or declining takes one away)
@@ -1355,4 +1357,142 @@
     },
   };
   window.UpdateStore = { m_updater: updater };
+})();
+
+// Game Settings (△ on a game): made-up details for any game, changed as its settings are.
+(() => {
+  const made = new Map();
+  const told = new Map();
+  const when = 1797000000;
+  const details = (appid) => {
+    if (!made.has(appid))
+      made.set(appid, {
+        unAppID: appid,
+        strDisplayName: window.appStore.GetAppOverviewByAppID(appid)?.display_name ?? "",
+        achievements: appid === 570 ? { nTotal: 0 } : { nAchieved: appid % 37, nTotal: 40 + (appid % 23) },
+        bOverlayEnabled: true,
+        vecLanguages: ["english", "french", "german", "japanese", "spanish"].map((s) => ({ strShortName: s })),
+        selectedLanguage: { strShortName: "english" },
+        strResolutionOverride: "Default",
+        bOverrideInternalResolution: false,
+        bCloudAvailable: true,
+        bCloudEnabledForApp: true,
+        bCloudEnabledForAccount: true,
+        strLaunchOptions: "",
+        bIsExcludedFromSharing: true,
+        eAppOwnershipFlags: 1,
+        eAutoUpdateValue: 0,
+        eBackgroundDownloads: 0,
+        nBuildID: 17312050,
+        rtLastUpdated: when,
+        bHasAnyLocalContent: true,
+        lDiskUsageBytes: 86.4 * 2 ** 30,
+        iInstallFolder: 0,
+        bCanMoveInstallFolder: true,
+        strSelectedBeta: "public",
+        vecBetas: [
+          { strName: "public", strDescription: "", rtLastUpdated: when },
+          { strName: "beta", strDescription: "Public Level Editor Beta", rtLastUpdated: when - 9e6 },
+          { strName: "previous", strDescription: "The version before the last update", rtLastUpdated: when - 2e7 },
+        ],
+        bHasLockedPrivateBetas: true,
+        eEnableThirdPartyControllerConfiguration: 1,
+        eSteamInputControllerMask: 3,
+        vecDLC: [
+          { unAppID: 1, strName: "Deluxe Pack", bEnabled: true, lDiskUsageBytes: 0, rtPurchaseDate: when - 8e6 },
+          { unAppID: 2, strName: "Expansion Pass", bEnabled: true, lDiskUsageBytes: 24.6 * 2 ** 30, rtPurchaseDate: when - 1e6 },
+          { unAppID: 3, strName: "Soundtrack Bonus", bEnabled: false, lDiskUsageBytes: 0, rtPurchaseDate: when - 5e6 },
+        ],
+        strShortcutExe: '"/usr/bin/flatpak"',
+        strShortcutStartDir: "/usr/bin/",
+        strShortcutLaunchOptions: "run com.brave.Browser",
+      });
+    return made.get(appid);
+  };
+  const change = (appid, more) => {
+    Object.assign(details(appid), more);
+    told.get(appid)?.forEach((cb) => cb({ ...details(appid) }));
+  };
+  const apps = window.SteamClient.Apps;
+  apps.RegisterForAppDetails = (appid, cb) => {
+    if (!told.has(appid)) told.set(appid, new Set());
+    told.get(appid).add(cb);
+    const t = setTimeout(() => cb({ ...details(appid) }), 300);
+    return { unregister: () => (clearTimeout(t), told.get(appid).delete(cb)) };
+  };
+  Object.assign(apps, {
+    ToggleEnableSteamOverlayForApp: (a) => change(a, { bOverlayEnabled: !details(a).bOverlayEnabled }),
+    SetAppCurrentLanguage: (a, l) => change(a, { selectedLanguage: { strShortName: l } }),
+    SetAppResolutionOverride: (a, v) => change(a, { strResolutionOverride: v }),
+    ToggleOverrideResolutionForInternalDisplay: (a) => change(a, { bOverrideInternalResolution: !details(a).bOverrideInternalResolution }),
+    ToggleAppSteamCloudEnabled: (a) => change(a, { bCloudEnabledForApp: !details(a).bCloudEnabledForApp }),
+    SetAppLaunchOptions: (a, v) => change(a, { strLaunchOptions: v }),
+    SetAppAutoUpdateBehavior: (a, v) => change(a, { eAutoUpdateValue: v }),
+    SetAppBackgroundDownloadsBehavior: (a, v) => change(a, { eBackgroundDownloads: v }),
+    SetThirdPartyControllerConfiguration: (a, v) => change(a, { eEnableThirdPartyControllerConfiguration: v }),
+    SetDLCEnabled: (a, id, on) => change(a, { vecDLC: details(a).vecDLC.map((d) => (d.unAppID === id ? { ...d, bEnabled: on } : d)) }),
+    JoinAppContentBeta: (a, v) => change(a, { strSelectedBeta: v || "public" }),
+    JoinAppContentBetaByPassword: async (a, code) => {
+      if (code !== "open") throw 0;
+      return { strName: "secret" };
+    },
+    VerifyApp: () => {},
+  });
+  window.SteamClient.InstallFolder.RegisterForMoveContentProgress = (cb) => ((window.__moved = cb), { unregister: () => {} });
+  window.SteamClient.InstallFolder.MoveInstallFolderForApp = async (appid, to) => {
+    let share = 0;
+    const t = setInterval(() => {
+      share += 20;
+      if (share < 100) return window.__moved({ appid, eError: 20, flProgress: share });
+      clearInterval(t);
+      change(appid, { iInstallFolder: to });
+      window.__moved({ appid, eError: 0 });
+    }, 700);
+  };
+  const tools = ["GE-Proton11-17", "Proton Experimental", "Proton 11.0-3", "Proton 10.0-4", "Proton 9.0-4", "Proton 6.3-8", "Proton 5.13-6", "Steam Linux Runtime 4.0"].map((n) => ({
+    name: n,
+    display_name: n,
+    is_active: n === "Proton 11.0-3",
+    is_legacy: /6\.3|5\.13/.test(n),
+    is_incompatible: false,
+  }));
+  let chosen = "proton-stable";
+  const own = new Map();
+  // (given as one more of Steam's modules)
+  const services = {
+        compat: {
+          GetCompatTools: async () => ({
+            BSuccess: () => true,
+            Body: () => ({
+              toObject: () => ({ tools, aliases: [{ alias: "proton-stable", display_name: "Proton Stable" }], selected_tool_identifier: chosen, default_tool_identifier: "Steam Linux Runtime 4.0" }),
+            }),
+          }),
+          SpecifyCompatTool: ({ tool_name }) => (chosen = tool_name),
+        },
+        recording: {
+          GetPerGameSettings: async () => ({ GetEResult: () => 1, Body: () => ({ toObject: () => ({ settings: [...own.values()] }) }) }),
+          SetPerGameSettings: async ({ game_settings }) => own.set(game_settings.gameid, game_settings),
+          DeletePerGameSettings: async ({ gameid }) => own.delete(gameid),
+        },
+  };
+  let req;
+  window.webpackChunksteamui.push([[0], {}, (r) => (req = r)]);
+  const wrapped = (id) => (id === "gamesettings" ? services : req(id));
+  wrapped.m = { ...req.m, gamesettings: () => "GetCompatTools GetPerGameSettings ToggleAppPrivacy" };
+  window.webpackChunksteamui = { push: ([, , run]) => run(wrapped) };
+  const hidden = new Set();
+  window.collectionStore.BIsHidden = (a) => hidden.has(a);
+  window.collectionStore.SetAppsAsHidden = async (ids, on) => ids.forEach((a) => (on ? hidden.add(a) : hidden.delete(a)));
+  window.appStore.BIsAppPrivate = () => false;
+  window.appStore.SetCustomSortAs = (a, name) => {
+    const o = window.appStore.GetAppOverviewByAppID(a);
+    if (o) o.custom_sort_as_display = name;
+  };
+  window.settingsStore.clientSettings = Object.assign(window.settingsStore.m_ClientSettings, {
+    enable_overlay: true,
+    default_app_update_behavior: 3,
+    download_while_app_running: false,
+    gamerecording_background_mode: Number(new URLSearchParams(location.search).get("recording") ?? 0),
+    gamerecording_background_max_keep: "120min",
+  });
 })();

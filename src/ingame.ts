@@ -4,6 +4,7 @@
 // to show that page over the game and give it the controller, as it does for its own pages over one (its composition state).
 // Steam's button is taken only then, on that page: anywhere else, or with a menu of Steam's open, it does what it always did.
 // (Names confirmed on device 2026-12.)
+import { homeArrives } from "./arrival";
 import { call } from "@decky/api";
 import { takeView } from "./bannerView";
 import { showChat, wantChat } from "./chat";
@@ -28,10 +29,11 @@ const SHORTCUT = 1073741824; // (a non-Steam game's app type)
 const GAME = 1;
 const DEMO = 8;
 const STEAM_APPID = 769; // (what's focused while Big Picture's in front)
+const STEAM_KEY = 0; // (the Steam button, among Steam's system keys)
 const MAIN_MENU = 1; // Steam's side menus: its main menu, and Quick Access (2)
 const WATCH_MS = 1000;
 const TWICE_MS = 350; // (one press told of twice, as with Remote Play Together's second controller: it opened and shut at once)
-const OPENING_MS = 500; // (Steam's cursor sound for the XMB taking the focus comes within this)
+const OPENING_MS = 900; // (Steam's cursor sound for the XMB taking the focus comes within this: after 400 ms and more over a game, seen on device 2026-12)
 const JUST_OPENED_MS = 700; // (Steam opening its menu as its overlay comes up, for the same press: not over the XMB)
 const HOME_IN_MS = 700; // (gone there with the game still running: the XMB to have come up)
 
@@ -81,11 +83,20 @@ const changed = signal();
 // A trophy's page shown over the game, in the XMB's place (from its banner); "back": to the XMB, that having been open.
 let trophyOver: { appid: number; back: boolean } | null = null;
 
-function setOpen(win: any, again = false, pad: number | null = null) {
-  if (!win) trophyOver = null;
+// Whether what's opening is the XMB coming back to where it was with nobody asking for it (from the layout editor, say):
+// it doesn't play its entrance again then.
+let cameBack = false;
+export const openedBack = (): boolean => cameBack;
+
+function setOpen(win: any, again = false, pad: number | null = null, back = again) {
+  if (!win) {
+    trophyOver = null;
+    loadingView = false;
+  }
   if (openIn === win && menuPad === pad) return;
   menuPad = pad;
   resumed = again;
+  cameBack = back;
   openIn = win;
   openedAt = Date.now();
   if (win) hushSteamMoves(OPENING_MS);
@@ -101,6 +112,7 @@ export function drawnOverGame(): () => void {
   drawn++;
   return () => void drawn--;
 }
+export const drawnNow = (): boolean => drawn > 0;
 function drawAnew(win: any) {
   if (drawn || openIn !== win || win.m_history?.location?.pathname !== IN_GAME_ROUTE) return;
   try {
@@ -111,10 +123,119 @@ function drawAnew(win: any) {
 }
 
 export const closeInGame = () => setOpen(null);
+
+/**
+ * The XMB over a game that's only just started (the Steam button was for it while it came: launch.ts, launchCover.ts),
+ * where it was left, window or no window. False if it can't be there (yet). Till it's in (endStarting), the button with
+ * no window there goes between the XMB and the loading screen, in the same place; with one, to the game.
+ */
+export function openOverStarting(appid: number, quiet = false): boolean {
+  try {
+    const win = steamUI().WindowStore.GamepadUIMainWindowInstance;
+    const s = getSettings();
+    // (the loading screen's up: the XMB over it)
+    if (openIn === win && loadingView && startingGame === appid) {
+      loadingView = false;
+      cameBack = quiet;
+      toggledAt = Date.now();
+      changed.notify();
+      return true;
+    }
+    if (openIn || !s.enabled || !s.inGame || gameOf(win) !== appid) return false;
+    if (win.m_history?.location?.pathname !== IN_GAME_ROUTE || win.MenuStore.GetOpenSideMenu() !== 0) return false;
+    startingGame = appid;
+    loadingView = false;
+    toggledAt = Date.now();
+    setOpen(win, true, null, quiet);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+let startingGame = 0; // the game still coming that the XMB was opened over
+let loadingView = false; // the loading screen in the XMB's place
+/**
+ * A game's still coming (launchCover.ts), however the XMB over it is opened: Steam's loading page isn't drawn behind it
+ * (one built as the launcher's window goes flashes the whole XMB, seen on device 2026-12).
+ */
+export function beginStarting(appid: number) {
+  if (startingGame === appid) return;
+  startingGame = appid;
+  changed.notify();
+}
+
+export function endStarting(appid: number) {
+  if (startingGame !== appid) return;
+  startingGame = 0;
+  if (loadingView) closeInGame();
+}
+
+/** A game still coming with no window (between its launcher's and its own): the loading screen, till one's there. */
+export function showStarting(appid: number) {
+  try {
+    const win = steamUI().WindowStore.GamepadUIMainWindowInstance;
+    const s = getSettings();
+    if (openIn || !s.enabled || !s.inGame || gameOf(win) !== appid || hasWindow(appid)) return;
+    if (win.m_history?.location?.pathname !== IN_GAME_ROUTE || win.MenuStore.GetOpenSideMenu() !== 0) return;
+    startingGame = appid;
+    loadingView = true;
+    setOpen(win);
+  } catch {
+    /* the cover's there */
+  }
+}
+
+/** Whether what's open over the game is just its loading screen. */
+export const loadingOpen = (): boolean => !!openIn && loadingView;
+
+// The XMB left over a game with no window yet: the loading screen takes its place (closed, Steam's own loading page
+// would be seen before the cover was back over it).
+function toLoading(win: any): boolean {
+  if (!startingGame || loadingView || menuPad !== null || openIn !== win || gameOf(win) !== startingGame || hasWindow(startingGame)) return false;
+  loadingView = true;
+  hushSteamMoves(OPENING_MS); // (the controller going to it: not heard on top of the sound for it)
+  changed.notify();
+  return true;
+}
+
+// Whether what's open there is for a game still coming, with no window: the XMB or its loading screen.
+const stillComing = (win: any): boolean =>
+  !!startingGame && openIn === win && menuPad === null && gameOf(win) === startingGame && !hasWindow(startingGame);
+
+// The Steam button then: from the one to the other.
+function swapLoading(win: any) {
+  if (Date.now() - toggledAt < TWICE_MS) return; // (one press, told of both ways)
+  toggledAt = Date.now();
+  playSound(loadingView ? "options" : "back");
+  if (toLoading(win)) return;
+  loadingView = false;
+  cameBack = false;
+  hushSteamMoves(OPENING_MS);
+  changed.notify();
+}
+
+/** ○ on the XMB over a game, with nothing to back out of: to the game, or to its loading screen if it's still to come. */
+export function backToGame() {
+  if (!toLoading(openIn)) closeInGame();
+}
+
+/** Whether a game has a window to be seen behind the XMB. */
+export function hasWindow(appid: number): boolean {
+  try {
+    return steamUI().WindowStore.GamepadUIMainWindowInstance.CompositionStateStore.BHasAnyFocusableWindowsForAppID(appid) !== false;
+  } catch {
+    return true;
+  }
+}
+
+/** Whether the XMB (or its menu) is open over a game. */
+export const inGameOpen = (): boolean => !!openIn;
 /** ○ on the trophy page over the game: back to the XMB if that was open, else the game. */
 export function leaveTrophy() {
   if (!trophyOver?.back) return closeInGame();
   trophyOver = null;
+  cameBack = true;
   changed.notify();
 }
 /** What closes it only where it's open now (it can be opened over another game before this one's is taken down). */
@@ -179,6 +300,28 @@ export function takeHomePress(press: () => boolean): () => void {
   };
 }
 
+// The Steam button pressed while a game's still coming in, the screen black (launch.ts, launchCover.ts): the XMB, not
+// Steam's menu.
+let launchPress: (() => void) | null = null;
+/** Returns what gives it back. */
+export function takeLaunchPress(press: () => void): () => void {
+  launchPress = press;
+  return () => {
+    if (launchPress === press) launchPress = null;
+  };
+}
+
+// One of Steam's side menus about to open: the launch cover's out of the way first, or it's a black flash over the game
+// (seen on device 2026-12).
+let menuOpening: (() => void) | null = null;
+/** Returns what gives it back. */
+export function watchMenuOpening(f: () => void): () => void {
+  menuOpening = f;
+  return () => {
+    if (menuOpening === f) menuOpening = null;
+  };
+}
+
 /** Whether the home screen's XMB is what's in front (not a game over it, nor one of Steam's menus). */
 function atHome(): boolean {
   try {
@@ -198,10 +341,10 @@ function atHome(): boolean {
 }
 
 /** The window the XMB is open in (Steam's own object for it), over a game; re-renders as it's opened and closed. */
-export function useInGameWindow(): { browser: Window; appid: number; resumed: boolean; menuPad: number | null; trophy: number | null } | null {
+export function useInGameWindow(): { browser: Window; appid: number; resumed: boolean; menuPad: number | null; trophy: number | null; loading: boolean; starting: boolean } | null {
   changed.use();
   const appid = gameOf(openIn);
-  return openIn && appid ? { browser: openIn.BrowserWindow, appid, resumed, menuPad, trophy: trophyOver?.appid ?? null } : null;
+  return openIn && appid ? { browser: openIn.BrowserWindow, appid, resumed, menuPad, trophy: trophyOver?.appid ?? null, loading: loadingView, starting: startingGame === appid } : null;
 }
 
 /** Whether the Steam button is the XMB's now: a game's on screen (not still starting), with no menu of Steam's over it. */
@@ -353,6 +496,10 @@ function hook(win: any, used: () => boolean, moused: () => boolean): () => void 
             return closeHomeMenu();
           }
           if (pressed && menu === MAIN_MENU && !openIn && homePress && atHome() && (used() || homePress())) return;
+          if (pressed && menu === MAIN_MENU && !openIn && launchPress && getSettings().enabled && (getSettings().inGame || win.m_history?.location?.pathname !== IN_GAME_ROUTE) && win.MenuStore.GetOpenSideMenu() === 0 && !canOpen(win)) {
+            return launchPress();
+          }
+          if (pressed && menu === MAIN_MENU && ours && stillComing(win)) return swapLoading(win);
           if (pressed && menu === MAIN_MENU && (ours || canOpen(win))) {
             if (Date.now() - toggledAt < TWICE_MS) return;
             toggledAt = Date.now();
@@ -374,6 +521,7 @@ function hook(win: any, used: () => boolean, moused: () => boolean): () => void 
             if (Date.now() - openedAt < JUST_OPENED_MS) return;
             closeInGame();
           }
+          menuOpening?.();
           return next.call(this, menu, ...rest);
         },
     ),
@@ -420,6 +568,15 @@ export function watchSteamButton(): () => void {
   };
   look();
   const id = setInterval(look, WATCH_MS);
+  // (with no window Steam doesn't pass the press on to Big Picture: only its system key is told of, seen on device 2026-12)
+  let keys: { unregister?: () => void } | undefined;
+  try {
+    keys = SteamClient.System.UI.RegisterForSystemKeyEvents((e: any) => {
+      if (e?.eKey === STEAM_KEY && openIn && stillComing(openIn)) swapLoading(openIn);
+    });
+  } catch {
+    /* not there */
+  }
   // (the plugin turned off: nothing of it left over a game, or the home screen)
   const unsub = subscribeSettings(() => {
     if (getSettings().enabled) return;
@@ -430,6 +587,7 @@ export function watchSteamButton(): () => void {
   return () => {
     unsub();
     clearInterval(id);
+    keys?.unregister?.();
     hold.stop();
     hooked.forEach((unhook) => unhook());
     stopReturn?.();
@@ -507,17 +665,32 @@ export function goHomeThen(then: () => void) {
   setTimeout(then, HOME_IN_MS);
 }
 
+let quitting = false; // (a quit asked for here, not by Steam's own loading page: launchCover.ts)
+export const quittingGame = (): boolean => quitting;
+
 /** Quits a game, as Steam's Exit Game does (one that Pause Games has frozen resumed first, or it couldn't close). */
 export async function quitGame(appid: number) {
+  homeArrives(appid);
   try {
     await call<[number], void>("resume_game", appid);
   } catch (e) {
     console.warn("[DeckyXMB] game not resumed", e);
   }
+  // (home first, or Steam's own pages are seen in the moment before Steam takes you there)
+  try {
+    const history = mainHistory();
+    if (history && history.location?.pathname !== HOME_ROUTE) history.push(HOME_ROUTE);
+  } catch (e) {
+    console.warn("[DeckyXMB] not gone home", e);
+  }
+  closeInGame();
   try {
     const gameid = steamUI().RunningApps.find((a: any) => a?.appid === appid)?.gameid;
+    quitting = true;
     if (gameid) SteamClient.Apps.TerminateApp(String(gameid), false);
   } catch (e) {
     console.warn("[DeckyXMB] game not quit", e);
+  } finally {
+    quitting = false;
   }
 }

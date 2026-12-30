@@ -1,3 +1,4 @@
+import { ARRIVE_MS, arrival, artWait, comingBack } from "../arrival";
 import { useInstallAsk } from "../installAsk";
 import { InstallAskScreen } from "./InstallAskScreen";
 import { usePairing } from "../pairing";
@@ -9,7 +10,7 @@ import { RenameField } from "./RenameField";
 import { createCollection, deleteCollection, onNewCollection, renameCollection, setInCollection } from "../collectionActions";
 import { Focusable, GamepadButton } from "@decky/ui";
 import { ComponentProps, CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Friend, friendGameArt, loadFriends, loadMe, openProfile, Presence, useMyStatus } from "../friends";
+import { Friend, friendGameArt, friendMiniProfile, loadFriends, loadMe, myMiniProfile, openProfile, Presence, useMyStatus } from "../friends";
 import { onShowAddFriend } from "../addFriend";
 import { canPlayTogether, onPlace, onSay, onShowParty } from "../party";
 import { FRIEND_SORTS, hasDiscordFriends, refreshDiscordFriends, useDiscordFriends } from "../discordFriends";
@@ -20,7 +21,7 @@ import { copyMedia } from "../clipboard";
 import { refreshChatImages, useChatImages } from "../chatImages";
 import { Attachment, onShowChat, takeWantedChat } from "../chat";
 import { AddFriendScreen } from "./AddFriendScreen";
-import { inboxChanged, loadInbox, useInbox } from "../inbox";
+import { inboxChanged, loadInbox, mailFrom, useInbox } from "../inbox";
 import { ChatScreen } from "./ChatScreen";
 import { discordPath } from "../discord";
 import { PROFILE_COLOURS, refreshFriendProfile, refreshProfile, useFriendProfile, useProfile } from "../profile";
@@ -33,7 +34,7 @@ import {
   takeTrophyListRequest,
   useAchievementSync,
   cancelSync,
-  openGamePage,
+  hasSteamGridDB, openArtwork, openGamePage,
   trophiesEarned,
   useAchievementProgress,
   achievementsScrolled,
@@ -52,7 +53,8 @@ import { refreshCart, useCart } from "../cart";
 import { isBuying } from "../checkout";
 import { backToStore, closedStore, keepStorePlace, storeAway, storePlace } from "../store";
 import { inGamescope } from "../system";
-import { openControllerSettings, closeInGame, goHomeThen, quitGame, setHomeReady, takeHomePress, useHomeMenu } from "../ingame";
+import { openControllerSettings, backToGame, closeInGame, goHomeThen, quitGame, setHomeReady, takeHomePress, useHomeMenu, openedBack } from "../ingame";
+import { watchGameWindows, windowsChanged } from "../windows";
 import { downloadingApps, followProgress, progressNote, listUninstalled, progressOf, resumeDownload, useDownloads, useProgress, useUninstalls, watchDownloads } from "../downloads";
 import { openNativeGameMenu } from "../nativeMenu";
 import { getSettings, Settings, ThemeKey, updateSettings, useSettings } from "../settings";
@@ -92,6 +94,8 @@ import { forgetStorePage } from "./storePage";
 import { StoreScreen } from "./StoreScreen";
 import { Icon, IconName } from "./icons";
 import { GameDeleteScreen, GameInstallScreen, GameTile, manageButton, INSTALL_BAR, INSTALL_ICON, INSTALL_TEXT_X, ProgressBar } from "./installing";
+import { toaster } from "@decky/api";
+import { GameSettingsScreen } from "./GameSettingsScreen";
 import { InstallSetup } from "./InstallSetup";
 import { ConfirmScreen, Page, QuestionScreen, WAIT_RULE_BOTTOM, WAIT_RULE_TOP } from "./pages";
 import messagePng from "../icons/message.png";
@@ -204,11 +208,14 @@ function openLevel(memory: Memory, catId: string, above: Level[], folder: Item, 
   };
 }
 
+const QUICK_FRAME_MS = 50; // (opening over a game: a frame this short, and it's done being made)
+const MOST_WAIT_MS = 600;
+
 /**
  * The XMB. `inGame` (a running game's app id): over that game, as the PS3 shows it in one: clear, the game dark behind it,
  * starting on it each time, with Quit Game over it; `resumed`: where it was left instead (back from the layout editor).
  */
-export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolean }) {
+export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed?: boolean; loading?: boolean }) {
   const bannerUp = useBannerShowing();
   const [s] = useSettings();
   const [memory] = useState<Memory>(() => {
@@ -297,6 +304,9 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const videosVer = useVideos();
   useEffect(() => void (videosVer && setCats(build(getSettings()))), [videosVer]);
   useEffect(() => rebuild("game", () => build(getSettings()).find((c) => c.id === "game")!), [running]);
+  const windowsVer = windowsChanged.use(); // (the windows of the game it's over)
+  useEffect(() => (inGame ? watchGameWindows(inGame) : undefined), [inGame]);
+  useEffect(() => rebuild("game", () => build(getSettings()).find((c) => c.id === "game")!), [windowsVer]);
   const systemVer = useSystemSettings();
   useEffect(() => void (systemVer && rebuild("settings", settingsCategory)), [systemVer]);
   // (and as a system update is checked for, downloads and installs: only System Update's own item, as often as each
@@ -370,6 +380,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   } | null>(null);
   const [info, setInfo] = useState<{ title: string; lines: [string, string][] } | null>(null); // Information
   const [setup, setSetup] = useState<Game | null>(null); // a game about to be installed: its warning, and where to
+  const [tuning, setTuning] = useState<Game | null>(null); // a game whose settings are open (△ > Game Settings)
   const [updating, setUpdating] = useState(false); // System Update, in place of the XMB
   const [pluginUpdating, setPluginUpdating] = useState(false); // (Cross-Deck-Bar Update)
   const [updateGoing, setUpdateGoing] = useState(false); // (one's being downloaded in it)
@@ -553,7 +564,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   placeRef.current = current?.id;
   useEffect(() => onPlace(() => (onScreen(rootRef.current) ? placeRef.current : undefined)), []);
   // △ on a folder in the Game column (All Games and those listed after it) chooses which folders it lists.
-  const columnMenu = cat.id === "game" && !level && !!current?.children && !current.search;
+  const columnMenu = cat.id === "game" && !level && !!current?.children && !current.search && !current.game; // (a game with windows to list is still a game)
   const collectionMenu = level?.folder.id === "collections" && !!current?.folderView; // (a collection's own Sort By and Group Content)
   // Search: its text box's words, typed on Steam's keyboard (put away with ○, to go through what's found).
   const [words, setWords] = useState(() => ({ text: searchQuery(), at: [...searchQuery()].length }));
@@ -628,6 +639,11 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     const t = setTimeout(() => refreshFriendProfile(friendId), card ? 0 : 500);
     return () => clearTimeout(t);
   }, [friendId, !!card]);
+  // (the levels of those around you in the list asked for ahead, so the selected card has its own at once)
+  useEffect(() => {
+    if (!current?.friend || !level) return;
+    for (const it of level.items.slice(Math.max(0, level.sel - 6), level.sel + 9)) if (it.friend && !it.me && !it.friend.discord) friendMiniProfile(it.friend.steamid);
+  }, [level?.sel, level?.items]);
   // (a profile closed if its friend is gone from the list under it: Steam's friends not read, say)
   const cardId = current?.friend?.steamid;
   useEffect(() => void (card && !cardId && setCard(null)), [card, cardId]);
@@ -652,15 +668,18 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     return true;
   };
 
+  const arrivals = arrival.use(); // (a game quit: arrival.ts)
   // game background (PIC1)
   const [bgGame, setBgGame] = useState<Item | undefined>();
   const [bgLoaded, setBgLoaded] = useState<string | null>(null);
   useEffect(() => {
     setBgGame(undefined);
+    setBgLoaded(null); // (or the wave would go before the picture, shown again, has faded back in)
+    const wait = inGame ? 0 : artWait(current?.game?.appid); // (longer for a game just quit)
     if (!current?.game || !s.backgrounds || inGame) return;
-    const t = setTimeout(() => setBgGame(current), BG_DELAY_MS);
+    const t = setTimeout(() => setBgGame(current), Math.max(BG_DELAY_MS, wait));
     return () => clearTimeout(t);
-  }, [current?.game?.appid ?? current?.id, s.backgrounds]); // (by the game: carried from column to column it's the same one)
+  }, [current?.game?.appid ?? current?.id, s.backgrounds, arrivals]); // (by the game: carried from column to column it's the same one)
 
   // game music (ThemeDeck tracks)
   const hoverAppid = inGame ? null : (current?.game?.appid ?? null); // (not over a game's own)
@@ -828,6 +847,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     setViewing(false);
     setAdding(false);
     setCalling(false);
+    setTuning(null);
     if (chatting !== null) {
       setChatting(null);
       inboxChanged();
@@ -1107,7 +1127,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     : panel?.column
       ? [...folderRows(current?.folderView), ...(level ? [] : current?.collection ? collectionRows(current.collection) : gameColumnOptions(s))]
       : panel?.game
-        ? [...gameOptions(panel.game, nativeMenu, install, getReady, () => current && pickUp(current), deleteGame)].flatMap((e, i) => (i === 0 && sortable ? [e, ...gameRows(true)] : [e]))
+        ? [...gameOptions(panel.game, nativeMenu, install, getReady, () => current && pickUp(current), deleteGame, setTuning)].flatMap((e, i) => (i === 0 && sortable ? [e, ...gameRows(true)] : [e]))
         : panel?.setting
           ? settingOptions(panel.setting, activate)
           : [];
@@ -1410,7 +1430,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
           return;
         }
         if (entry?.keepOpen) {
-          playSound("move");
+          playSound(entry.sound ?? "move");
           entry.run(e);
           return;
         }
@@ -1470,7 +1490,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
           // (back to the game, as the Steam button does)
           consume(e);
           playSound("back");
-          return closeInGame();
+          return backToGame();
         }
         // (on the XMB itself, nothing open: ○ ○ ○ goes to the Game column)
         const now = Date.now();
@@ -1591,19 +1611,54 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const [launching, setLaunching] = useState<Game | null>(null);
   const [dark, setDark] = useState<number>();
   const [splash, setSplash] = useState(false); // (with the startup splash over it)
+  const [waiting, setWaiting] = useState(false); // (black, for the game's window)
+  const [peek, setPeek] = useState(false); // (the Steam button meanwhile: the XMB as ever, the game still coming)
+  const covered = peek ? null : launching; // (the game whose loading screen is up)
+  // Coming back from quitting a game that was still starting (arrival.ts).
+  const come = !inGame && comingBack();
+  // Opened over a game, as a PS3's is (timed from a video of it): the game darkens, then the menu comes in from a little
+  // larger, the clock just after. (Settled as it's made: a class put on later would play it again.)
+  const [opening] = useState(() => !!inGame && !openedBack());
+  // Making the XMB takes a few hundred ms over some games: its entrance waits, unseen, till frames come quickly again.
+  // (Run through those, it stood part-way in, then jumped to its place, as if resizing: seen on device 2026-12.)
+  const [unmade, setUnmade] = useState(opening);
+  useEffect(() => {
+    if (!opening) return;
+    const win = rootRef.current?.ownerDocument.defaultView;
+    if (!win) return setUnmade(false);
+    let last = 0;
+    let frame = 0;
+    const next = (at: number) => {
+      if (last && at - last < QUICK_FRAME_MS) return setUnmade(false);
+      last = at;
+      frame = win.requestAnimationFrame(next);
+    };
+    frame = win.requestAnimationFrame(next);
+    const most = setTimeout(() => setUnmade(false), MOST_WAIT_MS);
+    return () => {
+      win.cancelAnimationFrame(frame);
+      clearTimeout(most);
+    };
+  }, []);
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    if (!come) return;
+    const t = setTimeout(() => redraw((n) => n + 1), ARRIVE_MS);
+    return () => clearTimeout(t);
+  }, [come]);
   // (○ held gives it up, as Steam's own loading screen can be)
   const abortLaunch = useRef<() => void>();
   const [aborting, setAborting] = useState(false);
   useEffect(() => {
     if (!aborting) return;
-    if (!launching || dark) return setAborting(false);
+    if (!launching || (dark && !waiting)) return setAborting(false);
     const t = setTimeout(() => {
       setAborting(false);
       playSound("back");
       abortLaunch.current?.();
     }, ABORT_HOLD_MS);
     return () => clearTimeout(t);
-  }, [aborting, launching, dark]);
+  }, [aborting, launching, dark, waiting]);
   // What Steam has to say about the game first (its text is small, say): ✕ goes on, ○ doesn't, □ isn't told for others.
   const [notice, setNotice] = useState<{ of: LaunchNotice; never: boolean } | null>(null);
   const [step, setStep] = useState<LaunchStep | null>(null); // (and what it's doing, if it takes a while)
@@ -1670,10 +1725,18 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
           setSplash(withSplash);
           setDark(Date.now());
         },
+        waiting: () => setWaiting(true),
+        peek: setPeek,
+        handOver: () => {
+          inGameMemory = { cat: homeMemory.cat, sel: { ...homeMemory.sel }, open: [...homeMemory.open], folderSel: { ...homeMemory.folderSel } };
+          inGameOf = launching.appid;
+        },
         done: () => {
           // (the XMB back as it was: behind the game, or for Steam's question)
           setLaunching(null);
           setDark(undefined);
+          setWaiting(false);
+          setPeek(false);
           setNotice(null);
           setQuestion(null);
           setStep(null);
@@ -1723,11 +1786,12 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const pairingInput = useRef<MenuInput>(); // (and the Remote Play PIN)
   const chooseInput = useRef<MenuInput>(); // (and Play or Stream)
   const setupInput = useRef<MenuInput>(); // (and a game about to be installed)
+  const tuningInput = useRef<MenuInput>(); // (and a game's settings)
   const cartInput = useRef<MenuInput>(); // (the shopping cart likewise, while it's open)
   const storeInput = useRef<MenuInput>(); // (and the Store, the cart over it)
-  const passTo = pairing ? pairingInput : installAsk ? askInput : choosing ? chooseInput : holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : pluginUpdating ? pluginInput : chatting !== null ? chatInput : adding ? addInput : renaming ? renameInput : calling ? partyInput : setup ? setupInput : undefined;
+  const passTo = pairing ? pairingInput : installAsk ? askInput : choosing ? chooseInput : holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : pluginUpdating ? pluginInput : chatting !== null ? chatInput : adding ? addInput : renaming ? renameInput : calling ? partyInput : setup ? setupInput : tuning ? tuningInput : undefined;
   const toMenu = (k: keyof MenuInput) => (passTo ? (e: any) => (storeAway() ? consume : (passTo.current?.[k] ?? consume))(e) : undefined);
-  const idle = launching || passTo ? consume : undefined;
+  const idle = covered || passTo ? consume : undefined;
 
   const inFolder = stack.length > 0;
   // The background blurs inside Trophy Collection, behind a profile card (yours or a friend's), and while choosing,
@@ -1735,7 +1799,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const themeBusy = panel?.setting?.id === "th-theme" || !!installing || themeSwitching();
   const blurred = stack[0]?.folder.id === "achievements" || !!(card && current?.friend) || themeBusy || updating || pluginUpdating;
   // The clock's hands wind round again each time it comes back (from a page over it, a photo, a menu), as on the PS3.
-  const clockHidden = !!(panel || screen || card || asking || viewing || switching || cartOpen || storeOpen || (updating && !updateGoing) || pluginUpdating || chatting !== null || adding || renaming || calling || setup || installAsk || pairing || choosing);
+  const clockHidden = !!(panel || screen || card || asking || viewing || switching || cartOpen || storeOpen || (updating && !updateGoing) || pluginUpdating || chatting !== null || adding || renaming || calling || setup || tuning || installAsk || pairing || choosing);
   // (and a notification's banner takes the status bar's place while it's up)
   const barHidden = clockHidden || bannerUp;
   const [clockShown, setClockShown] = useState(0);
@@ -1751,18 +1815,18 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       autoFocus
       noFocusRing
       onGamepadDirection={toMenu("dir") ?? idle ?? h.dir}
-      onButtonDown={launching && !pairing ? holdAbort(true) : passTo ? (e: any) => passTo.current?.down?.(e) : h.down}
-      onButtonUp={launching && !pairing ? holdAbort(false) : passTo ? undefined : h.up}
+      onButtonDown={covered && !pairing ? holdAbort(true) : passTo ? (e: any) => passTo.current?.down?.(e) : h.down}
+      onButtonUp={covered && !pairing ? holdAbort(false) : passTo ? undefined : h.up}
       onOKButton={toMenu("ok") ?? idle ?? h.ok}
       onOKActionDescription={
         onBox && !panel ? "Type" : panel || !current?.game ? "Select" : s.gameConfirm === "launch" && current.game.installed ? (isRunning(current.game) ? "Resume" : current.game.streamed ? "Stream" : "Play") : "Open"
       }
       onCancelButton={toMenu("back") ?? idle ?? h.back}
-      onCancelActionDescription={inFolder || confirm || panel || screen || card || chatting !== null || adding || calling || setup ? "Back" : undefined}
+      onCancelActionDescription={inFolder || confirm || panel || screen || card || chatting !== null || adding || calling || setup || tuning ? "Back" : undefined}
       onOptionsButton={toMenu("options") ?? idle ?? h.options}
       onOptionsActionDescription={card ? undefined : (current?.options?.label ?? (current?.game || current?.picture || columnMenu || collectionMenu || shotMenu || cat.id === "video" ? "Options" : undefined))}
       onMenuButton={toMenu("options") ?? idle ?? h.options}
-      onSecondaryButton={toMenu("secondary") ?? (launching ? consume : h.secondary)}
+      onSecondaryButton={toMenu("secondary") ?? (covered ? consume : h.secondary)}
       onSecondaryActionDescription={current?.dismiss && !panel ? "Dismiss" : searching && !panel ? "Filter" : current?.collection && !panel ? "Group Content" : level || panel ? undefined : cat.id === "game" ? "Group Content" : cat.id === "photo" ? "Change View" : cat.id === "video" ? "Group Content" : undefined}
       style={{ position: "absolute", inset: 0, overflow: "hidden", background: inGame ? undefined : "#000" }}
     >
@@ -1770,7 +1834,8 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         ref={rootRef}
         data-cdb-xmb={inGame ? undefined : true}
         data-cdb-ingame={inGame ? true : undefined}
-        className={inGame ? "xmb-enter" : undefined}
+        data-cdb-waiting={unmade || undefined}
+        className={inGame && !opening ? "xmb-enter" : undefined}
         style={{
           position: "absolute",
           inset: 0,
@@ -1785,24 +1850,24 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         <GlassDefs />
         {/* The wave fades away once a game's art has loaded over it; blurred (above), as behind the PS3's Trophy Collection. */}
         {inGame ? (
-          <div style={{ position: "absolute", inset: 0, background: IN_GAME_DIM }} />
+          <div className={opening ? "xmb-open-dim" : undefined} style={{ position: "absolute", inset: 0, background: IN_GAME_DIM }} />
         ) : (
           <ThemedWave
             now={now}
-            hidden={!launching && !setup && !choosing && !pairing && !screen?.install && !screen?.remove && !confirm?.game && !!bgGame?.game && bgLoaded === bgGame.id}
+            hidden={!covered && !setup && !tuning && !choosing && !pairing && !screen?.install && !screen?.remove && !confirm?.game && !!bgGame?.game && bgLoaded === bgGame.id}
             covered={cartOpen || storeOpen}
-            blur={blurred && !launching}
+            blur={blurred && !covered}
             theme={previewTheme}
             brightness={previewBrightness}
-            dark={dark}
+            dark={peek ? undefined : dark}
           />
         )}
         {/* (not behind a game installing, nor Delete's question: those are over the wave, as the PS3's) */}
-        {bgGame?.game && !setup && !choosing && !pairing && !screen?.install && !screen?.remove && (
+        {bgGame?.game && !setup && !tuning && !choosing && !pairing && !screen?.install && !screen?.remove && (
           <div
             key={bgGame.id}
             className="xmb-bg"
-            style={launching ? { opacity: 0, transition: `opacity ${LAUNCH_ART_MS}ms ease-out` } : { opacity: confirm?.game ? 0 : undefined, transition: "opacity 300ms ease-out" }}
+            style={covered ? { opacity: 0, transition: `opacity ${LAUNCH_ART_MS}ms ease-out` } : { opacity: confirm?.game ? 0 : undefined, transition: "opacity 300ms ease-out" }}
           >
             <FallbackImg srcs={bgGame.game.background} style={{ width: "100%", height: "100%", objectFit: "cover" }} onLoad={() => setBgLoaded(bgGame.id)} />
             <div
@@ -1810,13 +1875,24 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
             />
           </div>
         )}
+        {come && <div className="xmb-arrive-veil" style={{ position: "absolute", inset: 0, background: "#000", pointerEvents: "none" }} />}
         {/* (nor is any of it drawn, or moved on, behind the Store) */}
-        <div className={launching ? "xmb-launch" : undefined} style={{ position: "absolute", inset: 0, contentVisibility: cartOpen || storeOpen ? "hidden" : undefined }}>
+        {/* (the XMB up while a game comes: the loading screen behind it, dimmed, as a game is) */}
+        {peek && (
+          <div style={{ position: "absolute", inset: 0, background: "#000" }}>
+            <div style={{ position: "absolute", inset: 0, opacity: 0.45 }}>
+              <Stage box={box}>
+                <LaunchWait now={now} aborting={false} under noClock={s.clock} />
+              </Stage>
+            </div>
+          </div>
+        )}
+        <div className={covered ? "xmb-launch" : come ? "xmb-arrive-menu" : opening || peek ? "xmb-open-menu" : undefined} style={{ position: "absolute", inset: 0, contentVisibility: cartOpen || storeOpen ? "hidden" : undefined }}>
           <Stage box={box}>
             {banner && <GroupBanner key={banner.n} label={banner.label} icon={banner.icon} options={banner.options} />}
             {s.clock && (
-              <div style={{ opacity: barHidden ? 0 : 1, transition: "opacity 200ms" }}>
-                <StatusBar now={now} status={status} shown={clockShown} />
+              <div className={opening || peek ? "xmb-open-clock" : undefined} style={{ opacity: barHidden ? 0 : 1, transition: "opacity 200ms" }}>
+                <StatusBar now={now} status={status} shown={clockShown} loading={peek || loading} />
               </div>
             )}
             {/* Switching theme, the XMB gives way to "Please wait..." and comes back with the new theme. */}
@@ -1824,8 +1900,8 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
               style={{
                 position: "absolute",
                 inset: 0,
-                opacity: switching || screen || card || asking || updating || pluginUpdating || chatting !== null || adding || calling || setup || installAsk || pairing || choosing ? 0 : 1,
-                transition: switching || screen || card || asking || updating || pluginUpdating || chatting !== null || adding || calling || setup || installAsk || pairing || choosing ? "opacity 200ms ease-out" : "opacity 500ms ease-in",
+                opacity: switching || screen || card || asking || updating || pluginUpdating || chatting !== null || adding || calling || setup || tuning || installAsk || pairing || choosing ? 0 : 1,
+                transition: switching || screen || card || asking || updating || pluginUpdating || chatting !== null || adding || calling || setup || tuning || installAsk || pairing || choosing ? "opacity 200ms ease-out" : "opacity 500ms ease-in",
               }}
             >
               {/* (faint behind the column at full size, which runs over it, as on the PS3) */}
@@ -1843,7 +1919,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
               )}
               {/* While choosing a setting the list dims and its values hide, as on the PS3. */}
               <div
-                className="xmb-anim"
+                className={come ? "xmb-anim xmb-arrive-column" : "xmb-anim"}
                 style={{
                   position: "absolute",
                   inset: 0,
@@ -1921,6 +1997,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
             )}
             {calling === "steam" && <PartyScreen input={partyInput} close={() => setCalling(false)} />}
             {calling === "discord" && <DiscordCallScreen input={partyInput} close={() => setCalling(false)} say={(label) => showBanner(label, "discord")} />}
+            {tuning && <GameSettingsScreen key={tuning.appid} input={tuningInput} game={tuning} close={() => setTuning(null)} />}
             {setup && <InstallSetup key={setup.appid} input={setupInput} appid={setup.appid} title={setup.name} art={setup.icon} go={() => showInstalling(setup)} close={() => setSetup(null)} />}
             {chatting !== null && (
               <ChatScreen
@@ -1962,10 +2039,10 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
             <PairingScreen input={pairingInput} pairing={pairing} />
           </Stage>
         )}
-        {launching && !pairing && (
+        {covered && !pairing && (
           <Stage box={box}>
             {notice ? (
-              <NoticeScreen title={launching.name} notice={notice.of} never={notice.never} />
+              <NoticeScreen title={covered.name} notice={notice.of} never={notice.never} />
             ) : question ? (
               <QuestionScreen text={question.text} />
             ) : (
@@ -1973,7 +2050,15 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
             )}
           </Stage>
         )}
-        {dark && splash && <StartupSplash text={s.startupText.trim()} box={box} />}
+        {dark && splash && !waiting && <StartupSplash text={s.startupText.trim()} box={box} />}
+        {waiting && (
+          // (hidden, not taken down, under the XMB: its clock is as it was on coming back)
+          <div style={{ position: "absolute", inset: 0, background: "#000", display: peek ? "none" : undefined }}>
+            <Stage box={box}>
+              <LaunchWait now={now} aborting={aborting} />
+            </Stage>
+          </div>
+        )}
         {confirm && !asking && <Confirm text={confirm.item.confirm!} yes={confirm.yes} />}
         {info && <InfoDialog title={info.title} lines={info.lines} />}
         {playing && <VideoPlayer video={player} src={playing.url} label={playing.label} cut={playing.cut} />}
@@ -2633,7 +2718,7 @@ function Row({
   // animation over: the fade-in, the whole column blinking); once played it's dropped, so it can't be played again.
   const [entered, setEntered] = useState(motion === "open" ? "xmb-enter-late" : motion === "close" ? "xmb-travel" : sliding ? "" : "xmb-enter");
   const from = useRef<Record<string, string | number>>();
-  if (item.friend) return <FriendRow friend={item.friend} me={!!item.me} d={d} x={x} inFolder={inFolder} hideExtras={!!hideValue} />;
+  if (item.friend) return <FriendRow friend={item.friend} me={!!item.me} notice={!!item.notice} d={d} x={x} inFolder={inFolder} hideExtras={!!hideValue} />;
   const on = d === 0;
   const logos = logoOf(item);
   const art = logos ?? item.game?.icon ?? item.art; // (artOf, the logo setting read once)
@@ -2913,8 +2998,9 @@ function TrophyProgress({ p, on, height, late }: { p: AchievementProgress; on: b
 // A friend's row: unselected avatars all but touching (as the PS3's), their name and status just past them; the selected
 // one bigger on its card, its name and status bigger too. The status lines up with the name, a game's controller under the dot.
 const AVATAR = 50; // friend avatars (unselected / selected)
-const AVATAR_SEL = 92;
-const CARD_W = 660;
+const AVATAR_SEL = 100;
+const CARD_W = 540; // (the card as the PS3's: about 4.7 times as long as it is tall)
+const MAIL_W = 30; // messages waiting from them, left of the avatar
 const CARD_PAD = 8;
 const FRIEND_DROP = 6; // (the selected friend a little lower, so its card clears the category label above)
 const FRIEND_LIFT = 4; // the selected name and status, raised a little off the card's middle line
@@ -2924,9 +3010,20 @@ const FRIEND_PAD = 22; // a game's controller, under the dot
 const PRESENCE_COLOUR: Record<Presence, string> = { ingame: "#7b73f0", online: "#7b73f0", away: "#e8a33a", offline: "#9a9a9a" };
 
 /** The status line under a friend: their game (and what they're doing in it), or Steam's status text. */
-const friendStatus = (f: Friend) => (f.presence === "ingame" ? [f.game, f.detail].filter(Boolean).join("  ") : f.detail);
+const friendStatus = (f: Friend) => (f.presence === "ingame" ? [f.game, f.detail].filter(Boolean).join("  ") : f.presence === "offline" ? lastSignIn(f.detail) : f.detail);
+
+/** Steam's "Last online 3 days ago" said as the PS3 does; anything else it says (just "Offline", with no time) as it is. */
+const lastSignIn = (said: string) => said.replace(/^Last online (.+)$/i, (_, ago: string) => `Last Sign-In: ${ago.replace(/\b(?!and\b)[a-z]/g, (c) => c.toUpperCase())}`);
 
 function PresenceDot({ presence, size }: { presence: Presence; size: number }) {
+  // (offline, as the PS3's: red with a white cross)
+  if (presence === "offline")
+    return (
+      <svg width={size} height={size} viewBox="0 0 20 20" style={{ flex: "none", filter: "drop-shadow(0 1px 2px rgba(0,0,0,.5))" }}>
+        <circle cx="10" cy="10" r="10" fill="#c4232b" />
+        <path d="M6.2 6.2l7.6 7.6M13.8 6.2l-7.6 7.6" stroke="#fff" strokeWidth="2.8" strokeLinecap="round" />
+      </svg>
+    );
   return <span className="xmb-dot" style={{ width: size, height: size, background: PRESENCE_COLOUR[presence] }} />;
 }
 
@@ -3006,16 +3103,26 @@ function useAvatarColour(src: string) {
   return rgb;
 }
 
+/** A friend's (or your) Steam level, as known right now: Steam's own, else as last read. */
+function useLevel(f: Friend, me: boolean) {
+  const mine = useProfile();
+  const theirs = useFriendProfile(f.steamid).profile;
+  if (me) return myMiniProfile()?.level ?? mine.level;
+  return friendMiniProfile(f.steamid)?.level ?? theirs?.level ?? null;
+}
+
 /**
  * A Steam friend, drawn like the PS3's friends list: avatar, presence dot and name,
  * with their game or status underneath. The selected friend sits on a card in their
  * colour (their avatar's, or the theme's for a grey one) with a bigger avatar and their
- * game's art on the right. Selected and unselected are the same elements (just resized
+ * Steam level at the top right (or their game's art: System Settings > Friend Card).
+ * A mail mark left of the avatar says messages are waiting from them. Selected and unselected are the same elements (just resized
  * and faded), and images fade in as they load, so nothing pops in or reloads.
  */
 function FriendRow({
   friend: f,
   me,
+  notice,
   d,
   x,
   inFolder,
@@ -3023,6 +3130,7 @@ function FriendRow({
 }: {
   friend: Friend;
   me: boolean;
+  notice: boolean; // (a line of Notifications or Chats, not of the friends list)
   d: number;
   x: number;
   inFolder: boolean;
@@ -3040,6 +3148,11 @@ function FriendRow({
   const avatarRgb = useAvatarColour(f.avatar || f.avatarFull);
   const [s] = useSettings();
   const chosen = me && s.profileColour; // (yours: the colour you've chosen, if you have, near solid as the PS3's)
+  const level = useLevel(f, me);
+  useInbox(); // (redrawn as messages come and are read)
+  const listed = !notice && !f.discord;
+  const mail = listed && !me ? mailFrom(Number(BigInt.asUintN(32, BigInt(f.steamid)))) : 0;
+  const star = listed && s.friendCard === "level";
 
   return (
     <div className="xmb-anim xmb-enter" style={{ position: "absolute", left: 0, top: 0, transform: `translateY(${top}px)`, opacity }}>
@@ -3068,7 +3181,7 @@ function FriendRow({
           flexDirection: "column",
           justifyContent: "center",
           whiteSpace: "nowrap",
-          maxWidth: CARD_W - (textLeft - cardLeft) - 150,
+          maxWidth: CARD_W - (textLeft - cardLeft) - (on && star ? 24 : 140),
         }}
       >
         {/* (neither line shrinks to fit the small avatar's height: the status, clipped for its ellipsis, lost its bottom) */}
@@ -3115,8 +3228,39 @@ function FriendRow({
           </div>
         )}
       </div>
+      {mail > 0 && (
+        <div
+          style={{
+            position: "absolute",
+            left: (on ? cardLeft : x - av / 2) - MAIL_W - 4,
+            top: drop,
+            width: MAIL_W,
+            height: av,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Icon name="mail" size={on ? 30 : 20} />
+          {on && (
+            <span className="xmb-text" style={{ fontSize: 18 }}>
+              {mail}
+            </span>
+          )}
+        </div>
+      )}
+      {/* Their level: on the selected card only, as the PS3 shows it, and there at once. */}
+      {on && star && !hideExtras && level !== null && (
+        <div style={{ position: "absolute", left: cardLeft, width: CARD_W - 18, top: drop + 2, display: "flex", justifyContent: "flex-end", pointerEvents: "none" }}>
+          <div className="xmb-text" style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 34, lineHeight: "34px" }}>
+            <LevelStar size={32} />
+            {level}
+          </div>
+        </div>
+      )}
       {/* Their game's art, faded in and out with the selection (always there, so it never pops). */}
-      {f.presence === "ingame" && f.appid > 0 && (
+      {!star && f.presence === "ingame" && f.appid > 0 && (
         <div
           style={{
             position: "absolute",
@@ -3217,6 +3361,7 @@ function barStatus(): BarStatus {
 
 const ABORT_HOLD_MS = 1000; // ○ held this long gives up a launch
 const ABORT_HINT_MS = 2000; // that it has to be held is shown once ○'s pressed, and this long after it's let go
+const WAIT_CLOCK_MS = 3000; // black this long, waiting for the game's window, before the clock shows
 
 /** A game starting: just the clock, where the status bar's is, its hands going round, and what Steam's doing if it takes a while; ○ held gives it up. */
 /** The PS3's startup splash: the screen goes plain black, the text fades in, holds, and goes as it grows towards you. */
@@ -3288,26 +3433,96 @@ function LaunchStatus({ now, step, aborting, gone }: { now: Date; step: LaunchSt
           )}
         </div>
       )}
-      <CornerHint style={{ opacity: hint || aborting ? 1 : 0, transition: "opacity 150ms ease-out" }}>
-        {/* (filling as ○'s held) */}
-        <span
-          style={{
-            position: "absolute",
-            inset: 0,
-            background: "rgba(255,255,255,.28)",
-            transformOrigin: "0 50%",
-            transform: `scaleX(${aborting ? 1 : 0})`,
-            transition: `transform ${aborting ? ABORT_HOLD_MS : 150}ms linear`,
-          }}
-        />
-        <span style={{ position: "relative", display: "flex", alignItems: "center", gap: 7 }}>
-          <Glyph b="face-rt" size={20} />
-          <span>: Hold to abort</span>
-        </span>
-      </CornerHint>
+      <AbortHint aborting={aborting} shown={hint || aborting} />
     </div>
   );
 }
+
+/** The loading screen again, the XMB having been over it (ingame.ts): the game still to come, ○ held quits it. */
+export function StartingScreen({ appid }: { appid: number }) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const box = useStageScale(rootRef);
+  const now = useNow(15000, rootRef);
+  const [aborting, setAborting] = useState(false);
+  useEffect(() => hideFooter(rootRef.current), []);
+  useEffect(() => {
+    if (!aborting) return;
+    const t = setTimeout(() => {
+      playSound("back");
+      void quitGame(appid);
+    }, ABORT_HOLD_MS);
+    return () => clearTimeout(t);
+  }, [aborting]);
+  const hold = (down: boolean) => (e: any) => {
+    consume(e);
+    if (e?.detail?.button === GamepadButton.CANCEL) setAborting(down);
+  };
+  return (
+    <Focusable
+      // @ts-ignore autoFocus exists at runtime
+      autoFocus
+      noFocusRing
+      onButtonDown={hold(true)}
+      onButtonUp={hold(false)}
+      onCancelButton={consume}
+      onOKButton={consume}
+      style={{ position: "absolute", inset: 0, overflow: "hidden", background: "#000" }}
+    >
+      <style>{CSS}</style> {/* (the clock's turning: the XMB, whose styles these are, isn't there) */}
+      <div ref={rootRef} style={{ position: "absolute", inset: 0 }}>
+        <Stage box={box}>
+          <LaunchWait now={now} aborting={aborting} under />
+        </Stage>
+      </div>
+    </Focusable>
+  );
+}
+
+/** Black, the game's window still to come: nothing, unless it's a while, then the clock going round and how to give up. */
+function LaunchWait({ now, aborting, under, noClock }: { now: Date; aborting: boolean; under?: boolean; noClock?: boolean }) {
+  const [late, setLate] = useState(!!under); // (under the XMB: there already, its clock the XMB's own, in the same place)
+  useEffect(() => {
+    const t = setTimeout(() => setLate(true), WAIT_CLOCK_MS);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <>
+      <div
+        style={{
+          position: "absolute",
+          right: `calc(${BAR.right}px - var(--xmb-edge, 0px))`,
+          top: BAR.top + (BAR.height - CLOCK) / 2,
+          opacity: late && !noClock ? 1 : 0,
+          transition: "opacity 400ms ease-out",
+        }}
+      >
+        <ClockFace now={now} size={CLOCK} spin />
+      </div>
+      <AbortHint aborting={aborting} shown={late || aborting} />
+    </>
+  );
+}
+
+/** At the bottom right of a game starting: ○ held gives it up. */
+const AbortHint = ({ aborting, shown }: { aborting: boolean; shown: boolean }) => (
+  <CornerHint style={{ opacity: shown ? 1 : 0, transition: "opacity 150ms ease-out" }}>
+    {/* (filling as ○'s held) */}
+    <span
+      style={{
+        position: "absolute",
+        inset: 0,
+        background: "rgba(255,255,255,.28)",
+        transformOrigin: "0 50%",
+        transform: `scaleX(${aborting ? 1 : 0})`,
+        transition: `transform ${aborting ? ABORT_HOLD_MS : 150}ms linear`,
+      }}
+    />
+    <span style={{ position: "relative", display: "flex", alignItems: "center", gap: 7 }}>
+      <Glyph b="face-rt" size={20} />
+      <span>: Hold to abort</span>
+    </span>
+  </CornerHint>
+);
 
 /** Over a game, at the bottom right: what the Steam button does (the PS3's was the PS button). */
 const BackToGame = () => (
@@ -3413,7 +3628,7 @@ function BarSlot({ x, children }: { x: number; children: any }) {
 }
 
 /** The PS3 status bar: your avatar, friends online and a message waiting; then the date, time and clock. */
-function StatusBar({ now, status, shown }: { now: Date; status: BarStatus; shown: number }) {
+function StatusBar({ now, status, shown, loading }: { now: Date; status: BarStatus; shown: number; loading?: boolean }) {
   const short = (s: string) => s.replace(/\b0(?=\d)/g, ""); // (5/3, not 05/03, as the PS3's)
   const icon = (src: string, size: number) => <img src={src} width={size} height={size} style={{ display: "block", objectFit: "contain" }} />;
   return (
@@ -3456,7 +3671,8 @@ function StatusBar({ now, status, shown }: { now: Date; status: BarStatus; shown
         <span>{short(formatDate(now, false))}</span>
         <span>{formatTime(now).replace(/^0(?=\d)/, "")}</span>
       </div>
-      <ClockFace key={shown} now={now} size={CLOCK} />
+      {/* (going round for the game coming behind the XMB) */}
+      <ClockFace key={`${shown}${loading}`} now={now} size={CLOCK} spin={loading} />
       {/* (in the room past the clock, so nothing else moves) */}
       <div style={{ position: "absolute", left: `calc(100% - ${BAR.right - 8}px)`, top: "50%", transform: "translateY(-50%)", filter: BAR_SHADOW }}>
         <BatteryStatus />
@@ -3499,7 +3715,7 @@ interface PanelEntry {
   label: string;
   sub?: string;
   icon: IconName;
-  sound?: "open" | "launch";
+  sound?: "open" | "launch" | "error";
   disabled?: boolean; // shown greyed out
   keepOpen?: boolean; // runs without closing the panel
   confirm?: string; // asked first (Forget)
@@ -3521,7 +3737,7 @@ interface PanelEntry {
 const GET_READY = { update: "Update", resume: "Resume Download", downloading: "Download Status" }; // (what a game not ready to play is offered instead)
 
 /** The PS3-style options for a game (△): Move Category apart at the top; Play, Trophies, details, Steam's own menu, Delete. */
-function gameOptions(g: Game, nativeMenu: (g: Game, e?: any) => void, install: (g: Game) => void, getReady: (g: Game) => void, pickUp: () => void, remove: (g: Game) => void): PanelEntry[] {
+function gameOptions(g: Game, nativeMenu: (g: Game, e?: any) => void, install: (g: Game) => void, getReady: (g: Game) => void, pickUp: () => void, remove: (g: Game) => void, settings: (g: Game) => void): PanelEntry[] {
   const out: PanelEntry[] = [{ id: "move", label: "Move Category", icon: "move", head: true, run: pickUp }];
   // (the collections it can be in, ticked where it is: after Sort By and Group Content, where those are listed)
   const holding = collections().filter((c) => c.holds);
@@ -3556,8 +3772,12 @@ function gameOptions(g: Game, nativeMenu: (g: Game, e?: any) => void, install: (
     });
   // (the trophy list says if there are none)
   out.push({ id: "ach", label: "Trophies", icon: "trophy", run: () => openAchievements(g) });
-  out.push({ id: "page", label: "Game Details", icon: "info", run: () => openGamePage(g) });
+  out.push({ id: "settings", label: "Game Settings", icon: "setting", run: () => settings(g) });
+  // (SteamGridDB's page for it; without that plugin, the error sound and a notice to install it)
+  const art = hasSteamGridDB();
+  out.push({ id: "artwork", label: "Change Artwork", icon: "photo", sound: art ? "open" : "error", keepOpen: !art, run: () => (art ? openArtwork(g) : toaster.toast({ title: "Decky", body: "Install SteamGridDB" })) });
   out.push({ id: "menu", label: "Game Properties", icon: "quick", run: (e) => nativeMenu(g, e) });
+  out.push({ id: "page", label: "Game Details", icon: "info", run: () => openGamePage(g) });
   if (g.local && !isShortcut(g) && !isRunning(g))
     out.push({
       id: "delete",
@@ -4335,6 +4555,19 @@ const CSS = `${BASE_CSS}
 /* Starting a game: the menu zooms towards you and fades, once the art has gone (launch.ts). */
 .xmb-launch { transform-origin: 50% 45%; animation: xmbLaunch ${LAUNCH_MENU_MS}ms ease-in ${LAUNCH_MENU_DELAY_MS}ms forwards; }
 @keyframes xmbLaunch { to { opacity: 0; transform: scale(1.3); } }
+/* Coming back from a game quit while starting (arrival.ts): the background out of black, the categories and clock, then
+   the column down into place. */
+.xmb-arrive-veil { animation: xmbFade 1300ms ease-in reverse both; }
+.xmb-arrive-menu { animation: xmbFade 350ms ease-out 900ms backwards; }
+.xmb-arrive-column { animation: xmbArriveColumn 800ms cubic-bezier(.15,.7,.3,1) 1200ms backwards; }
+@keyframes xmbArriveColumn { from { opacity: 0; transform: translateY(-110px); } }
+/* Opened over a game: the menu settles in as the game darkens, never after (the dim alone reads as a flash of black,
+   seen on device 2026-12). */
+.xmb-open-dim { animation: xmbFade 200ms linear backwards; }
+.xmb-open-menu { transform-origin: 50% 40%; animation: xmbFade 120ms linear backwards, xmbOpenMenu 250ms cubic-bezier(.1,.7,.3,1) backwards; }
+@keyframes xmbOpenMenu { from { transform: scale(1.07); } }
+.xmb-open-clock { animation: xmbFade 130ms linear 100ms backwards; }
+[data-cdb-waiting] :is(.xmb-open-dim, .xmb-open-menu, .xmb-open-clock) { animation-play-state: paused; }
 @keyframes xmbSlide { from { opacity: 0; transform: translateX(40px); } }
 /* Folders: an item travels from where it was (--from, set on it) to where it's drawn, as the PS3's column slides into
    the strip beside an open folder and back out; the folder's contents fade in once it has. (Held only until they've

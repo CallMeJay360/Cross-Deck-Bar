@@ -4,6 +4,10 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## Unreleased
 
+- The **Friends** list is more like the PS3's:
+  - The selected card is shorter and taller, and has your or your friend's **Steam level** by a trophy star at the top right. **Settings > System Settings > Friend Card** shows the art of the game being played there instead.
+  - An offline friend has a red dot with a white ✕ and **Last Sign-In**, when Steam says how long it's been.
+  - A friend who has sent you a message or an invite you haven't read has a mail mark left of their picture, with how many on the selected one.
 - **Create Collection** in the Collections folder makes a new collection in Steam.
 - The **Collections** folder is on to start with. Switched off (△ on All Games), it stays off.
 - △ on a game has **Collection Settings**: tick the collections it belongs in, untick to take it out. Saved as you tick.
@@ -11,9 +15,17 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
   - **□** switches between **All**, **Games**, **Software** and **Tools**. The box says which you're in, and what's listed changes with it, keeping what you've typed.
   - It opens with the keyboard down: press ✕ on the box to type. ○ puts the keyboard away, and up from the first result goes back to the box.
   - ✕ on a result opens its options, to play or install it.
-
 - The menu for the Steam button held has **Suspend System** under **Turn Off the System**, over the XMB and over a game. It asks first, then puts the system to sleep.
+- Quitting a game from the XMB, starting or already playing, goes to black, then the XMB comes back as a PS3's does: the background first, then the categories and clock, then the column sliding down. The game's own artwork waits a few seconds, the theme seen first.
+- The XMB opened over a game (or while one is still coming) comes in as a PS3's does: the menu settles in from a little larger, the clock just after.
+- In Game Mode, a game that takes a while to show its window no longer shows Steam's loading logo and bottom bar after the XMB: the screen stays black till the game is in, with the clock turning in the corner if it's more than a few seconds. The same goes for the gap after Ubisoft Connect closes. Hold ○ to give the launch up, or press the Steam button for the XMB while it loads: it stays on top, the launcher and game seen behind it as their windows come, till you press it again. A tap of ○ no longer quits the game by way of Steam's hidden loading page.
+- A game that opens a web page before it starts (a first-time set-up) no longer leaves the launch running unseen, with the chime playing later by itself.
+- In Game Mode, a first-time installer that waits for input (the EA app's, say) is no longer left hidden behind the XMB: after a few seconds it's brought forward.
+- A game with more than one window (a launcher and the game, say): ✕ on it in the XMB over it lists them, the one on screen first, to switch to another.
 - **Collections**: switched on, the Game column has one **Collections** folder, not a row per collection. Inside, **Collection Settings** sets which of them get a folder of their own, with a game's art in it, under Group Content > By Album. Those stay with the Collections folder switched off. △ on one has **Open**, **Rename**, **Hide** and **Delete** (rename and delete change the collection in Steam), and □ groups what's in it.
+- **Game Settings**: △ on a game has it, under Trophies: Steam's Properties for the game as a PS3 page. Its categories are on the left, their settings on the right, and choices come up in the XMB's side panel: General (overlay, language, maximum resolution, Steam Cloud, launch options), Compatibility, Updates, Installed Files, Game Versions & Betas, Controller, DLC, Game Recording, Privacy and Customization. A non-Steam game has Shortcut (name, target, start in, launch options), Compatibility, Controller, Game Recording and Customization. Game Properties (Steam's own menu) and Game Details are under it.
+- **Change Artwork** on △, under Game Settings, opens SteamGridDB's page for the game or app. It needs the SteamGridDB plugin from Decky: without it, you hear the error sound and are told to install it.
+- Tip: with **XMB in games** on, the Steam button in a game is the XMB's. For Steam's own menu there, open Quick Access first (the **⋯** button), then press the Steam button.
 
 ## 1.0.7
 

@@ -385,3 +385,22 @@ def logs(folder: str) -> str:
     except (OSError, subprocess.SubprocessError) as e:
         out.append(f"journal: {type(e).__name__}")
     return "\n".join(line[:300] for line in out if "enter" not in line or "apple_music" not in line)
+
+
+_INSPECT = r"""(async () => {""" + _PAGES + r"""
+  const list = (await all('/v1/me/library/playlists'))[0];
+  const songs = (await all(`/v1/me/library/playlists/${list.id}/tracks`)).slice(0, 10);
+  const ids = songs.map(x => x.attributes?.playParams?.catalogId).filter(Boolean);
+  let shop = [], error = '';
+  try { shop = (await k.api.music(`/v1/catalog/${k.storefrontId}/songs`, { ids: ids.join(',') })).data.data || []; }
+  catch (e) { error = String(e).slice(0, 200); }
+  return JSON.stringify({ storefront: k.storefrontId, error, songs: songs.map((x, i) => {
+    const c = shop.find(y => y.id === String(x.attributes?.playParams?.catalogId));
+    return { n: i + 1, name: x.attributes?.name, mine: x.attributes?.playParams, found: !!c, shop: c?.attributes?.playParams || null,
+      keys: Object.keys(x.attributes || {}).join(' '), shopKeys: i < 2 ? Object.keys(c?.attributes || {}).join(' ') : '' }; }) });
+})()"""
+
+
+def inspect():
+    """For finding out what marks a greyed-out song: the first playlist's first ten, as the library and catalogue tell it."""
+    return _read(_INSPECT)

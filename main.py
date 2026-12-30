@@ -8,6 +8,7 @@ import signal
 import subprocess
 import tempfile
 import threading
+import time
 
 import decky
 import edat  # py_modules/edat.py: unlocks licence-locked themes with their .rap
@@ -804,7 +805,7 @@ class Plugin:
                  "uninstall": applemusic.uninstall, "close": applemusic.quit, "start": applemusic.start,
                  "signin": applemusic.open_signin, "signed_in": applemusic.signed_in,
                  "library": applemusic.library, "tracks": applemusic.tracks, "play": applemusic.play, "control": applemusic.control,
-                 "logs": lambda: applemusic.logs(decky.DECKY_PLUGIN_LOG_DIR), "screen": applemusic.screen, "enter": applemusic.enter, "probe": applemusic.probe}
+                 "logs": lambda: applemusic.logs(decky.DECKY_PLUGIN_LOG_DIR), "screen": applemusic.screen, "enter": applemusic.enter, "probe": applemusic.probe, "inspect": applemusic.inspect}
         if what not in calls:
             return None
         try:
@@ -927,13 +928,21 @@ class Plugin:
         wallpapers.stop()
         if getattr(self, "_leaving", None):
             self._leaving.set()
-        for name, leave in (("spotify", spotify.leave), ("apple music", applemusic.leave)):
-            decky.logger.info(f"unload: closing {name}")
+        # (Decky kills a plugin that takes 5 s, and closing Spotify through asyncio.to_thread got stuck here on an update:
+        # threads of their own, not waited for beyond 3 s between them)
+        def close(name, leave):
             try:
-                closed = await asyncio.wait_for(asyncio.to_thread(leave), 8)
-                decky.logger.info(f"unload: {name} done (was running: {closed})")
+                decky.logger.info(f"unload: {name} done (was running: {leave()})")
             except Exception as e:
                 decky.logger.warning(f"unload: {name} not closed: {type(e).__name__}")
+
+        closing = [threading.Thread(target=close, args=app, daemon=True)
+                   for app in (("spotify", spotify.leave), ("apple music", applemusic.leave))]
+        for t in closing:
+            t.start()
+        until = time.monotonic() + 3
+        for t in closing:
+            t.join(max(0, until - time.monotonic()))
         decky.logger.info("unload: finished")
 
     # No _uninstall: Decky runs it on every update too (it uninstalls the old version first), so anything

@@ -400,6 +400,13 @@
       { id: "emu", displayName: "Emulation", allApps: [] },
     ],
   };
+  // (the user's collections can be renamed and deleted)
+  for (const c of window.collectionStore.userCollections.slice(1)) {
+    Object.assign(c, { bIsEditable: true, bIsDeletable: true, Save: async () => {} });
+    c.Delete = async () => void window.collectionStore.userCollections.splice(window.collectionStore.userCollections.indexOf(c), 1);
+  }
+  const named = window.collectionStore.GetCollection;
+  window.collectionStore.GetCollection = (id) => window.collectionStore.userCollections.slice(1).find((c) => c.id === id) ?? named(id);
   // ThemeDeck's backend, reached through Decky (a short tone stands in for a track).
   function toneWav(freq) {
     const rate = 8000,

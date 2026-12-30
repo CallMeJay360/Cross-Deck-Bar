@@ -44,6 +44,8 @@ export interface Collection {
   id: string;
   name: string;
   games: () => Game[];
+  renames?: boolean;
+  deletes?: boolean;
 }
 
 const APP_TYPE_GAME = 1;
@@ -191,6 +193,9 @@ export const soundtracks = () =>
       .sort(byName);
   }, []);
 
+/** A collection was renamed or deleted from the XMB: the columns are made again. */
+export const collectionsChanged = signal();
+
 export function collections(): Collection[] {
   return safe(() => {
     const out: Collection[] = [];
@@ -199,7 +204,8 @@ export function collections(): Collection[] {
     if (fav) out.push({ id: "favorite", name: fav.displayName || "Favorites", games: gamesOf(fav) });
     for (const c of collectionStore?.userCollections ?? []) {
       if (!c?.id || c.id === "favorite" || c.id === "hidden") continue;
-      out.push({ id: String(c.id), name: c.displayName || String(c.id), games: gamesOf(c) });
+      // (Uncategorized is Steam's own: it can't be renamed or deleted)
+      out.push({ id: String(c.id), name: c.displayName || String(c.id), games: gamesOf(c), renames: !!c.bIsEditable, deletes: !!c.bIsDeletable });
     }
     return out;
   }, []);

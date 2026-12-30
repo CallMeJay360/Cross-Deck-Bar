@@ -163,6 +163,7 @@ export interface Item {
   dot?: true; // the running game's blue mark on its icon (Party Chat with a call on)
   folderView?: string; // a Game column folder with a Sort By and Group Content of its own (△): its id
   folderArt?: true; // (in a folder's shape: a group of games, its first one's art in it)
+  collection?: Collection; // one of Steam's collections' folders: △ can rename, hide or delete it, □ groups what's in it
   logo?: string[]; // (in place of art, with Game Icons: Logo) a game's logo, then its art
   cover?: string[]; // square art in place of the icon (a soundtrack's album cover)
   run?: () => void;
@@ -1593,13 +1594,13 @@ function gamesFolder(id: string, label: string, icon: IconName, load: () => Game
 /** Steam's collections that have no folder of their own: yours, and Uncategorized. */
 const otherCollections = (cols = collections()) => cols.filter((c) => !NOT_COLLECTIONS.includes(c.id));
 
-/** A collection's folder: a game's art in it, as By Album's folders have (empty: a plain folder). */
+/** A collection's folder, as By Album's are: a game's art in it (empty: the controller). */
 function collectionFolder(c: Collection): Item {
   const id = `col-${c.id}`;
   const games = inOrder(unmoved(c.games()), folderView(id).sort);
   const folder = gamesFolder(id, c.name, "folder", c.games);
   const sub = `${games.length} ${games.length === 1 ? "Title" : "Titles"}`;
-  return games.length ? { ...folder, sub, art: games[0].icon, folderArt: true } : { ...folder, sub };
+  return { ...folder, icon: undefined, sub, art: games[0]?.icon ?? [], folderArt: true, collection: c };
 }
 
 /** The Collections folder: Collection Settings (which have a folder in the Game column), then every collection. */

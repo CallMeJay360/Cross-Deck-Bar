@@ -10,7 +10,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
   - ✕ on a result opens its options, to play or install it.
 
 - The menu for the Steam button held has **Suspend System** under **Turn Off the System**, over the XMB and over a game. It asks first, then puts the system to sleep.
-- **Collections**: switched on, the Game column has one **Collections** folder, not a row per collection. Inside, **Collection Settings** sets which of them get a folder of their own, with a game's art in it, under Group Content > By Album. Those stay with the Collections folder switched off.
+- **Collections**: switched on, the Game column has one **Collections** folder, not a row per collection. Inside, **Collection Settings** sets which of them get a folder of their own, with a game's art in it, under Group Content > By Album. Those stay with the Collections folder switched off. △ on one has **Open**, **Rename**, **Hide** and **Delete** (rename and delete change the collection in Steam), and □ groups what's in it.
 
 ## 1.0.7
 

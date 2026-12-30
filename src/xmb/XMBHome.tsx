@@ -5,6 +5,8 @@ import { PairingScreen, StartChoiceScreen } from "./RemotePlayScreens";
 import { openKeyboard, typeInto } from "../keyboard";
 import { newSearch, nextSearchKind, searchKind, searchQuery, setSearchQuery } from "../search";
 import { FIELD, SearchField } from "./SearchField";
+import { RenameField } from "./RenameField";
+import { deleteCollection, renameCollection } from "../collectionActions";
 import { Focusable, GamepadButton } from "@decky/ui";
 import { ComponentProps, CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Friend, friendGameArt, loadFriends, loadMe, openProfile, Presence, useMyStatus } from "../friends";
@@ -38,6 +40,8 @@ import {
   AchievementProgress,
   useAchievementProgressChanges,
   useTrophyLists,
+  Collection,
+  collectionsChanged,
 } from "../library";
 import { Cup } from "./TrophyPage";
 import { formatDate, formatTime } from "../datetime";
@@ -386,6 +390,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     [],
   );
   const [adding, setAdding] = useState(false); // Add Friend
+  const [renaming, setRenaming] = useState<Collection | null>(null); // a collection being renamed (△ > Rename)
   const [calling, setCalling] = useState<false | "steam" | "discord">(false); // Party Chat's call screens
   useEffect(
     () =>
@@ -478,6 +483,8 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const trophiesVer = useTrophyLists();
   const downloadsVer = useDownloads();
   const inboxVer = useInbox();
+  const collectionsVer = collectionsChanged.use(); // (one renamed or deleted from △)
+  useEffect(() => void (collectionsVer && setCats(build(getSettings()))), [collectionsVer]);
   const openIn = cats[Math.min(catIdx, cats.length - 1)].id;
   const folderVer: Record<string, unknown> = {
     game: `${s.shownCollections.join()}|${JSON.stringify(s.gameFolderViews)}`, // (Collection Settings, and a collection sorted in the Collections folder)
@@ -1050,14 +1057,53 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     const choose = (change: Partial<typeof view>) => updateSettings({ gameFolderViews: { ...getSettings().gameFolderViews, [id]: { ...view, ...change } } });
     return [
       { id: "sort", label: "Sort By", icon: "setting", head: true, zoom: true, more: GAME_SORTS.map(([sort, label]) => ({ id: sort, label, checked: view.sort === sort, run: () => choose({ sort }) })), run: () => {} },
-      { id: "group", label: "Group Content", icon: "setting", head: true, zoom: true, more: GAME_GROUPS.map(([group, label]) => ({ id: group, label, checked: view.group === group, run: () => choose({ group }) })), run: () => {} },
+      { id: "group", label: "Group Content", icon: "setting", head: true, zoom: true, square: !!current?.collection, more: GAME_GROUPS.map(([group, label]) => ({ id: group, label, checked: view.group === group, run: () => choose({ group }) })), run: () => {} },
+    ];
+  };
+
+  // □ on a collection's folder: its own grouping stepped through (the column's would leave By Album, and the folder with it).
+  const nextFolderGroup = (id: string) => {
+    const view = folderView(id);
+    const [group, label] = GAME_GROUPS[(GAME_GROUPS.findIndex(([g]) => g === view.group) + 1) % GAME_GROUPS.length];
+    updateSettings({ gameFolderViews: { ...getSettings().gameFolderViews, [id]: { ...view, group } } });
+    showBanner(label, "game");
+  };
+  // △ on a collection set On, below Sort By and Group Content.
+  const collectionRows = (c: Collection): PanelEntry[] => {
+    const failed = (what: string) => (e?: unknown) => {
+      console.warn(`[DeckyXMB] ${what}`, e);
+      showBanner(what, "game");
+    };
+    const hide = () => updateSettings({ shownCollections: getSettings().shownCollections.filter((id) => id !== c.id) });
+    // (it goes from the column: you're left on the one above it)
+    const leave = () => setSelIds((ids) => ({ ...ids, game: items[sel - 1]?.id ?? items[sel + 1]?.id }));
+    return [
+      { id: "open", label: "Open", icon: "folder", select: true, run: () => {} },
+      ...(c.renames ? [{ id: "rename", label: "Rename", icon: "setting" as const, run: () => setRenaming(c) }] : []),
+      { id: "hide", label: "Hide", icon: "folder", run: () => (leave(), hide()) },
+      ...(c.deletes
+        ? [
+            {
+              id: "delete",
+              label: "Delete",
+              icon: "quit" as const,
+              confirm: `This will delete the collection "${c.name}" from Steam. Its games stay in your library.\nAre you sure you want to continue?`,
+              confirmScreen: true,
+              confirmNo: true as const,
+              run: () => {
+                leave();
+                void deleteCollection(c.id).then(hide, failed("Couldn't delete it"));
+              },
+            },
+          ]
+        : []),
     ];
   };
 
   const panelItems: PanelEntry[] = panel?.actions
     ? panel.actions
     : panel?.column
-      ? [...folderRows(current?.folderView), ...(level ? [] : gameColumnOptions(s))]
+      ? [...folderRows(current?.folderView), ...(level ? [] : current?.collection ? collectionRows(current.collection) : gameColumnOptions(s))]
       : panel?.game
         ? [...gameOptions(panel.game, nativeMenu, install, getReady, () => current && pickUp(current), deleteGame)].flatMap((e, i) => (i === 0 && sortable ? [e, ...gameRows(true)] : [e]))
         : panel?.setting
@@ -1174,6 +1220,10 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       if (cat.id === "friends" && !level && hasDiscordFriends() && !(e?.detail?.is_repeat || playing || carry || panel || switching || info || confirm || viewing || screen || card)) {
         playSound("options");
         return chooseFriendSort();
+      }
+      if (current?.collection && !(e?.detail?.is_repeat || playing || carry || panel || switching || info || confirm || viewing || screen || card)) {
+        playSound("options");
+        return nextFolderGroup(current.folderView!);
       }
       if (playing || e?.detail?.is_repeat || (cat.id !== "game" && cat.id !== "photo" && cat.id !== "video") || level || carry || panel || switching || info || confirm || viewing || screen || card) return;
       playSound("options");
@@ -1500,7 +1550,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       }
       if (columnMenu || collectionMenu) {
         playSound("options");
-        return setPanel({ column: true, sel: 0 });
+        return setPanel({ column: true, sel: !level && current?.collection ? 2 : 0 }); // (on Open, below the two listed apart)
       }
       if (!current?.game) return playSound("error");
       // (a game's options: Play, Trophies, details…, Steam's own menu under More Options; △ held: that menu at once)
@@ -1661,6 +1711,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const pluginInput = useRef<MenuInput>(); // (and Cross-Deck-Bar Update)
   const chatInput = useRef<MenuInput>(); // (and a friend's messages)
   const addInput = useRef<MenuInput>(); // (and Add Friend)
+  const renameInput = useRef<MenuInput>(); // (and a collection's new name)
   const partyInput = useRef<MenuInput>(); // (and Voice Chat)
   const askInput = useRef<MenuInput>(); // (and Decky's install question)
   const pairingInput = useRef<MenuInput>(); // (and the Remote Play PIN)
@@ -1668,7 +1719,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const setupInput = useRef<MenuInput>(); // (and a game about to be installed)
   const cartInput = useRef<MenuInput>(); // (the shopping cart likewise, while it's open)
   const storeInput = useRef<MenuInput>(); // (and the Store, the cart over it)
-  const passTo = pairing ? pairingInput : installAsk ? askInput : choosing ? chooseInput : holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : pluginUpdating ? pluginInput : chatting !== null ? chatInput : adding ? addInput : calling ? partyInput : setup ? setupInput : undefined;
+  const passTo = pairing ? pairingInput : installAsk ? askInput : choosing ? chooseInput : holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : pluginUpdating ? pluginInput : chatting !== null ? chatInput : adding ? addInput : renaming ? renameInput : calling ? partyInput : setup ? setupInput : undefined;
   const toMenu = (k: keyof MenuInput) => (passTo ? (e: any) => (storeAway() ? consume : (passTo.current?.[k] ?? consume))(e) : undefined);
   const idle = launching || passTo ? consume : undefined;
 
@@ -1678,7 +1729,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const themeBusy = panel?.setting?.id === "th-theme" || !!installing || themeSwitching();
   const blurred = stack[0]?.folder.id === "achievements" || !!(card && current?.friend) || themeBusy || updating || pluginUpdating;
   // The clock's hands wind round again each time it comes back (from a page over it, a photo, a menu), as on the PS3.
-  const clockHidden = !!(panel || screen || card || asking || viewing || switching || cartOpen || storeOpen || (updating && !updateGoing) || pluginUpdating || chatting !== null || adding || calling || setup || installAsk || pairing || choosing);
+  const clockHidden = !!(panel || screen || card || asking || viewing || switching || cartOpen || storeOpen || (updating && !updateGoing) || pluginUpdating || chatting !== null || adding || renaming || calling || setup || installAsk || pairing || choosing);
   // (and a notification's banner takes the status bar's place while it's up)
   const barHidden = clockHidden || bannerUp;
   const [clockShown, setClockShown] = useState(0);
@@ -1706,7 +1757,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       onOptionsActionDescription={card ? undefined : (current?.options?.label ?? (current?.game || current?.picture || columnMenu || collectionMenu || shotMenu || cat.id === "video" ? "Options" : undefined))}
       onMenuButton={toMenu("options") ?? idle ?? h.options}
       onSecondaryButton={toMenu("secondary") ?? (launching ? consume : h.secondary)}
-      onSecondaryActionDescription={current?.dismiss && !panel ? "Dismiss" : searching && !panel ? "Filter" : level || panel ? undefined : cat.id === "game" ? "Group Content" : cat.id === "photo" ? "Change View" : cat.id === "video" ? "Group Content" : undefined}
+      onSecondaryActionDescription={current?.dismiss && !panel ? "Dismiss" : searching && !panel ? "Filter" : current?.collection && !panel ? "Group Content" : level || panel ? undefined : cat.id === "game" ? "Group Content" : cat.id === "photo" ? "Change View" : cat.id === "video" ? "Group Content" : undefined}
       style={{ position: "absolute", inset: 0, overflow: "hidden", background: inGame ? undefined : "#000" }}
     >
       <div
@@ -1849,6 +1900,14 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
               />
             )}
             {adding && <AddFriendScreen input={addInput} close={() => setAdding(false)} />}
+            {renaming && (
+              <RenameField
+                name={renaming.name}
+                input={renameInput}
+                accept={(name) => void renameCollection(renaming.id, name).catch((e) => (console.warn("[DeckyXMB] Couldn't rename it", e), showBanner("Couldn't rename it", "game")))}
+                close={() => setRenaming(null)}
+              />
+            )}
             {calling === "steam" && <PartyScreen input={partyInput} close={() => setCalling(false)} />}
             {calling === "discord" && <DiscordCallScreen input={partyInput} close={() => setCalling(false)} say={(label) => showBanner(label, "discord")} />}
             {setup && <InstallSetup key={setup.appid} input={setupInput} appid={setup.appid} title={setup.name} art={setup.icon} go={() => showInstalling(setup)} close={() => setSetup(null)} />}

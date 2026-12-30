@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react";
 import { Glyph } from "./common";
 
-const CSS = `
+export const CSS = `
 .xmb-find-cursor { display: inline-block; width: 2px; height: 24px; vertical-align: -5px; background: #fff; animation: xmbFindCursor 1s steps(1) infinite; }
 @keyframes xmbFindCursor { 50% { opacity: 0; } }
 `;

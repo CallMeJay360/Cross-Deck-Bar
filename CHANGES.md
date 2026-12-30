@@ -11,6 +11,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 - △ on a music folder, as on the PS3: **Sort By** (A to Z, Z to A) and **Group Content** (Name, Artist, Album, Genre; □ goes through them) above **Play**, **Delete** and **Information**. △ on a song: **Delete Multiple** above **Play**, **Delete** and **Information**.
 - **Information** is the PS3's page. A song shows its track, album, artist, genre, release, disc and track numbers, size, length, codec, sampling frequency, last played and times played; ✕ changes the first seven. A folder shows its album, artist, tracks, size and length; changing the album of a folder renames it. A selected song shows its cover large (a grey note if it has none), with the artist and album, title and length, as on the PS3.
 - Music keeps playing when you start a game. Open the XMB to pause or stop it.
+- The PS3's spinning orb marks the running game (in place of the blue dot) and the playing song, with the folders it's in.
 - **Wallpaper Engine backgrounds:** Video and Web wallpapers downloaded through Steam are listed in **Theme Settings > Theme**, and take the theme's place. **Wallpaper Engine Settings**, under Install, switches either kind off or picks which to list. **Theme Shuffle** picks from the listed wallpapers too. Scene wallpapers can't be shown. They may affect performance and battery life.
 - With a side panel open, the description under the selected item is hidden, so it no longer runs into the panel.
 - The **Friends** list is more like the PS3's:

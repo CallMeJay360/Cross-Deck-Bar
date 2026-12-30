@@ -7,6 +7,7 @@ import { getSettings, updateSettings } from "./settings";
 import { signal } from "./signal";
 
 export interface Entry {
+  appid?: number; // the soundtrack it is from
   path: string;
   title: string; // till its tags are read, or if it has none
   album: string; // likewise
@@ -53,7 +54,7 @@ export function nowPlaying() {
   if (!playing) return null;
   const e = playing.queue[playing.order[playing.at]];
   const t = tagsOf(e.path);
-  return { path: e.path, title: t?.title || e.title, artist: t?.artist ?? "", album: t?.album || e.album, paused: playing.paused };
+  return { path: e.path, appid: e.appid, title: t?.title || e.title, artist: t?.artist ?? "", album: t?.album || e.album, paused: playing.paused };
 }
 
 /** How far into the song, and how long it is (seconds; 0 while it loads). */

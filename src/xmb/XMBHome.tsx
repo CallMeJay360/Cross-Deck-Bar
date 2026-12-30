@@ -108,8 +108,9 @@ import { useBannerShowing } from "../notifications";
 import onlinePng from "../icons/online.png";
 import { useSelfUpdate } from "../selfUpdate";
 import { PluginUpdateScreen } from "./PluginUpdateScreen";
-import { GAME_GROUPS, GAME_SORTS, SHOT_VIEWS, VIDEO_GROUPS, buildCategories, callFriend, Category, friendsCategory, inGameCategories, inGameId, Item, letterFrom, GAME_COLUMNS, GameColumn, columnOf, folderView, screenshotsCategory, musicCategory, MUSIC_GROUPS, MUSIC_SORTS, musicView, settingsCategory, SubOption, systemUpdateItem, pluginUpdateItem } from "./model";
+import { GAME_GROUPS, GAME_SORTS, SHOT_VIEWS, VIDEO_GROUPS, buildCategories, callFriend, Category, friendsCategory, inGameCategories, inGameId, Item, letterFrom, GAME_COLUMNS, GameColumn, columnOf, folderView, screenshotsCategory, musicCategory, MUSIC_GROUPS, MUSIC_SORTS, musicView, settingsCategory, SubOption, systemUpdateItem, pluginUpdateItem, hasOrb } from "./model";
 import { LiveMark, RunMark } from "./RunMark";
+import { Orb, orbAt } from "./Orb";
 import { GameBadges } from "./GameBadges";
 import { useRunningGames } from "../running";
 import { glowColor, rgb, sheetColor, themeColor } from "./theme";
@@ -2521,6 +2522,7 @@ function ParentColumn({ items, sel, inFolder, from: origin }: { items: Item[]; s
               <div className="xmb-glow">
                 <ItemIcon item={it} size={box.h} />
               </div>
+              {hasOrb(it) && <Orb x={box.w / 2 + orbAt(box.h).x} y={box.h / 2 + orbAt(box.h).y} />}
               {/* The arrow: the list on the right is inside this item */}
               <div
                 style={{
@@ -3061,9 +3063,10 @@ function Row({
             {item.folderCover ? <MusicFolderArt srcs={item.folderCover} size={glyphSel} /> : item.playing ? <NowPlayingRing size={glyphSel} paused={item.playing === "paused"} /> : <Icon name={item.icon ?? "info"} size={glyphSel} badge={item.badge} />}
           </div>
         )}
-        {item.game && <RunMark appid={item.game.appid} scale={scale} />}
+        {item.game && <RunMark appid={item.game.appid} scale={scale} height={hgt} />}
         {item.dot && <LiveMark scale={scale} />}
       </div>
+      {hasOrb(item) && <Orb x={x + orbAt(w).x} y={hgt / 2 + orbAt(w).y} />}
       {/* Same timing as the icon (xmb-anim), so the text moves and resizes in step with the art. A game's title shows
           only while it's selected, as on the PS3 (its art says which it is). */}
       <div

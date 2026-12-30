@@ -176,6 +176,8 @@ export interface Item {
   folderCover?: string[]; // a music folder's: the first cover among its songs, shown in the folder
   musicFolder?: { key: string; groups: boolean; songs?: Song[]; dir?: string; loose?: boolean }; // △: Sort By, Group Content, then Play, Delete (your songs) and Information
   file?: string; // one of your own songs' file (△ > Delete)
+  trackPath?: string; // a soundtrack track's
+  soundtrack?: number | "all"; // a soundtrack's folder, or the folder of them all
   song?: string; // one of your own songs: its "artist / album", over its title, its cover large while selected
   player?: true; // a song to play here: ✕ brings up the music's control panel with it
   playing?: "on" | "paused"; // what's playing: the broken ring, its album over its title (✕: the small control panel)
@@ -1198,6 +1200,17 @@ const STEAM_MUSIC = "steam"; // (the Steam Soundtracks folder's view)
 const byFolderName = (way: "az" | "za") => (a: [string, string], b: [string, string]) =>
   a[0] === UNCATEGORIZED ? -1 : b[0] === UNCATEGORIZED ? 1 : (way === "az" ? 1 : -1) * a[1].localeCompare(b[1]);
 
+/** Whether the PS3's orb turns by this: what's playing now (paused too), and the folders it's in. */
+export function hasOrb(item: Item): boolean {
+  const now = nowPlaying();
+  if (!now) return false;
+  if (item.playing) return true;
+  const own = item.file ?? item.trackPath;
+  if (own) return own === now.path;
+  if (item.musicFolder?.songs) return item.musicFolder.songs.some((s) => s.path === now.path);
+  return item.soundtrack !== undefined && now.appid !== undefined && (item.soundtrack === "all" || item.soundtrack === now.appid);
+}
+
 /** A folder of songs: "1 Track  3'36''" under its name, as the PS3 said it (the length once every song's is known), a song's cover in it. */
 function folderOf(id: string, label: string, list: Song[], children: () => Item[]): Item {
   const total = list.every((s) => tagsOf(s.path)) ? list.reduce((t, s) => t + (tagsOf(s.path)!.seconds || 0), 0) : 0;
@@ -1266,7 +1279,7 @@ function steamFolder(): Item[] {
   if (!list.length) return [];
   const sub = `${list.length} ${list.length === 1 ? "Soundtrack" : "Soundtracks"}`;
   const cover = list.find((g) => g.cover?.length)?.cover;
-  return [{ id: "muf:steam", label: "Steam Soundtracks", sub, icon: "musicFolder", folderCover: cover, musicFolder: { key: STEAM_MUSIC, groups: false }, children: soundtrackItems }];
+  return [{ id: "muf:steam", label: "Steam Soundtracks", sub, icon: "musicFolder", folderCover: cover, soundtrack: "all", musicFolder: { key: STEAM_MUSIC, groups: false }, children: soundtrackItems }];
 }
 
 /** Each soundtrack as its own folder (with its album cover), downloaded or not. */
@@ -1280,6 +1293,7 @@ function soundtrackItems(): Item[] {
       label: g.name,
       ...(g.cover?.length ? { cover: [...g.cover, ...g.icon] } : { art: g.icon }),
       sub: "Soundtrack",
+      soundtrack: g.appid,
       children: () => albumItems(g),
     }));
 }
@@ -1293,7 +1307,7 @@ function albumItems(g: Game): Item[] {
   const now = nowPlaying();
   // (the downloaded ones are what plays on from whichever's picked)
   const here_ = (t: Track) => t.path !== null;
-  const queue = album.tracks.filter(here_).map((t) => ({ path: t.path!, title: t.title, album: g.name }));
+  const queue = album.tracks.filter(here_).map((t) => ({ path: t.path!, title: t.title, album: g.name, appid: g.appid }));
   return album.tracks.map((t, i) => {
     const here = !!t.path && now?.path === t.path;
     const state = here
@@ -1306,6 +1320,7 @@ function albumItems(g: Game): Item[] {
     return {
       id: `stt:${g.appid}:${i}`,
       label: t.title,
+      trackPath: t.path ?? undefined,
       icon: here && !now!.paused ? "play" : "music",
       description: state || undefined,
       player: t.path ? (true as const) : undefined,

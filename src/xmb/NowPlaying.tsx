@@ -35,12 +35,11 @@ const REPEAT = (
     <path d="M15 3.5L8.500 7l6.500 3.500zM17 13.500l6.500 3.500-6.500 3.500z" />
   </>
 );
+// (two arrows crossing)
 const SHUFFLE = (
   <>
-    <rect x="1" y="5.5" width="30" height="13" rx="6.5" />
-    <text x="16" y="15.6" textAnchor="middle" fontSize="10.5" fontWeight="bold" fontFamily="Arial, sans-serif" fill="#111">
-      SHUF
-    </text>
+    <path d="M4 7h4c6 0 9 10 15 10h2M4 17h4c6 0 9-10 15-10h2" fill="none" stroke="#fff" strokeWidth="2.4" />
+    <path d="M23 3l7 4-7 4zM23 13l7 4-7 4z" />
   </>
 );
 const SPEAKER = (
@@ -115,7 +114,7 @@ export function NowPlayingPanel({ left, top, input, close }: { left: number; top
   return (
     <div
       className="xmb-enter xmb-text"
-      style={{ position: "absolute", left, top, width: 520, height: 110, boxSizing: "border-box", borderRadius: 16, background: "rgba(8,8,8,.82)", border: "1px solid rgba(255,255,255,.16)", boxShadow: "inset 0 0 14px rgba(255,255,255,.1)" }}
+      style={{ position: "absolute", left, top, width: 520, height: 110, boxSizing: "border-box", borderRadius: 16, background: "rgba(70,70,70,.5)", border: "1px solid rgba(255,255,255,.28)", boxShadow: "inset 0 0 14px rgba(255,255,255,.14)" }}
     >
       <div style={{ position: "absolute", right: 18, top: 9, fontSize: 15 }}>
         {time(at)} / {time(of)}

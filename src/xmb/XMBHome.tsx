@@ -591,8 +591,9 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   useEffect(() => void (cat.id === "friends" && canPlayTogether()), [cat.id]);
   useEffect(() => (cat.id === "friends" ? watchCalls() : undefined), [cat.id]);
   const picked = cat.items.findIndex((it) => it.id === (carry ? `${carry.to}:${carry.item.game!.appid}` : selIds[cat.id]));
-  // (nothing picked yet: the first, or in the Game column the one under Search)
-  const rootSel = picked >= 0 ? picked : cat.items[0]?.search && cat.items.length > 1 ? 1 : 0;
+  // (nothing picked yet, or what was is gone: the first; in the Game column the one under Search, and in Music's,
+  // Spotify rather than the song playing above it, where □ would stop it)
+  const rootSel = picked >= 0 ? picked : (cat.items[0]?.search || cat.items[0]?.playing) && cat.items.length > 1 ? 1 : 0;
   const level = stack[stack.length - 1];
   const items = level ? level.items : cat.items;
   // A folder of screenshots shows them as the PS3's grid of pictures, three to a row.
@@ -1158,7 +1159,17 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
     const now = nowPlaying()?.path;
     if (now === path || now?.startsWith(`${path}/`)) stopPlayer();
   };
-  const chooseMusicView = (change: Partial<Pick<Settings, "musicSort" | "musicGroup">>) => updateSettings(change);
+  // Grouped or sorted again: what you were on stays selected, or if it's gone (an album, now by artist) you stay at its
+  // place in the column, rather than going back to the top.
+  const chooseMusicView = (change: Partial<Pick<Settings, "musicSort" | "musicGroup">>) => {
+    updateSettings(change);
+    if (cat.id !== "music" || level || !current) return;
+    const now = musicCategory().items;
+    if (now.some((it) => it.id === current.id)) return;
+    const own = Math.max(0, now.findIndex((it) => !it.playing && !it.spotify));
+    const at = now[Math.max(own, Math.min(sel, now.length - 1))];
+    if (at) setSelIds((ids) => ({ ...ids, music: at.id }));
+  };
   const nextMusicGroup = () => {
     const [group, label] = MUSIC_GROUPS[(MUSIC_GROUPS.findIndex(([g]) => g === musicView().group) + 1) % MUSIC_GROUPS.length];
     chooseMusicView({ musicGroup: group });
@@ -1261,6 +1272,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   const spotifyRows = (): PanelEntry[] => {
     const st = spotifyState();
     return [
+      ...viewRows(), // (the column is sorted and grouped from here too)
       { id: "choose", label: "Choose Executable", icon: "folder", run: () => void chooseSpotify() },
       ...(st?.chosen ? [{ id: "default", label: "Use Default", icon: "setting" as const, run: () => void useSpotifyAt("") }] : []),
       ...(st?.removable ? [deleteEntry("This will delete Spotify from your Steam Deck.", () => void uninstallSpotify().then((ok) => !ok && showBanner("Couldn't delete Spotify", "music")))] : []),
@@ -1405,7 +1417,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
         playSound("back");
         return stopPlayer();
       }
-      if ((current?.musicFolder || current?.library) && !(e?.detail?.is_repeat || playing || carry || panel || switching || info || confirm || viewing || screen || card)) {
+      if ((current?.musicFolder || current?.library || current?.spotify) && !(e?.detail?.is_repeat || playing || carry || panel || switching || info || confirm || viewing || screen || card)) {
         playSound("options");
         return nextMusicGroup();
       }
@@ -1758,7 +1770,8 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
       }
       if (current?.spotify) {
         playSound("options");
-        return setPanel({ actions: spotifyRows(), plain: true, sel: 0 });
+        const rows = spotifyRows();
+        return setPanel({ actions: rows, plain: true, sel: rows.findIndex((r) => !r.head) });
       }
       if (current?.player) {
         playSound("options");
@@ -2163,6 +2176,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
                     zoom={zoom}
                     motion={motion}
                     held={carry && !carry.landing ? items[sel]?.id : undefined}
+                    solo={controls === "song"}
                   />
                   </div>
                 )}
@@ -2778,9 +2792,11 @@ function Column({
   motion,
   held,
   raised = false,
+  solo = false,
   empty = "There are no items",
 }: {
   raised?: boolean; // the selected one stands out (a little larger), the others faded back
+  solo?: boolean; // only the selected row shows (the music player's over its song)
   empty?: string;
   items: Item[];
   sel: number;
@@ -2822,7 +2838,7 @@ function Column({
       {rows.map(
         ({ i, d }) =>
           items[i].id !== held && (
-            <div key={items[i].id} style={{ opacity: !raised || d === 0 ? 1 : items[i].friend ? 0.65 : 0.25, transition: "opacity 220ms ease-out" }}>
+            <div key={items[i].id} style={{ opacity: solo && d !== 0 ? 0 : !raised || d === 0 ? 1 : items[i].friend ? 0.65 : 0.25, transition: "opacity 220ms ease-out" }}>
               <Row item={items[i]} d={d} x={x} room={roomFor(items[sel])} inFolder={inFolder} hideValue={hideValues} hideText={hideText} zoom={zoom} games={games} motion={motion} sliding={jumping} raised={raised && d === 0} bare={raised && d !== 0} />
             </div>
           ),

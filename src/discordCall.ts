@@ -1,5 +1,7 @@
 // Party Chat's Discord Call, through the Steamcord plugin: its own backend is asked for your Discord friends and to
 // start the call (the methods its own friend list and Call button use). Its call screen is its own.
+import { pauseMusic } from "./player";
+
 export const ask = <T>(method: string, ...args: unknown[]): Promise<T> => (globalThis as any).DeckyBackend.call("loader/call_plugin_method", "Steamcord", method, ...args);
 
 export interface DiscordFriend {
@@ -47,5 +49,6 @@ export const leaveDiscordCall = (): Promise<unknown> => ask("disconnect_vc");
 export async function callDiscordFriend(id: string): Promise<void> {
   const dm = await ask<any>("open_dm", id);
   if (!dm?.id) throw new Error("no conversation");
+  pauseMusic(); // (it rings now)
   await ask("dm_call", String(dm.id), false);
 }

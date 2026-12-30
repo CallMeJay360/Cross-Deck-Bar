@@ -126,10 +126,7 @@ export function onShowParty(open: (which: Party) => boolean) {
   openers.add(open);
   return () => void openers.delete(open);
 }
-export const showParty = (which: Party) => {
-  pauseMusic();
-  [...openers].some((open) => open(which));
-};
+export const showParty = (which: Party) => void [...openers].some((open) => open(which));
 
 // (the row the XMB is on, if it's on screen: for what opens after a wait, and shouldn't once you've moved on)
 const places = new Set<() => string | undefined>();

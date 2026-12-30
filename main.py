@@ -805,7 +805,7 @@ class Plugin:
                  "uninstall": applemusic.uninstall, "close": applemusic.quit, "start": applemusic.start,
                  "signin": applemusic.open_signin, "signed_in": applemusic.signed_in,
                  "library": applemusic.library, "tracks": applemusic.tracks, "play": applemusic.play, "control": applemusic.control,
-                 "logs": lambda: applemusic.logs(decky.DECKY_PLUGIN_LOG_DIR), "screen": applemusic.screen, "enter": applemusic.enter, "probe": applemusic.probe, "inspect": applemusic.inspect}
+                 "logs": lambda: applemusic.logs(decky.DECKY_PLUGIN_LOG_DIR), "screen": applemusic.screen, "enter": applemusic.enter, "probe": applemusic.probe}
         if what not in calls:
             return None
         try:

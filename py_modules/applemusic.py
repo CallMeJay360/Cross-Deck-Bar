@@ -297,22 +297,13 @@ _LIBRARY = r"""(async () => {""" + _PAGES + r"""
   return JSON.stringify([...lists.map(x => row('playlist', x)), ...albums.map(x => row('album', x))]);
 })()"""
 
-# Greyed out on Apple Music (not offered in your country, or taken down): a library song still says it can be played, so
-# the country's catalogue is asked for each. (Your own uploads have no catalogue id, and are left as playable.)
+# Greyed out on Apple Music: explicit songs while its player is restricting them (Apple's own flag, which signing in or
+# the website's Parental Controls can set). Such a song still says it can be played, and is left out of the queue.
 _TRACKS = r"""(async (kind, id) => {""" + _PAGES + r"""
-  const songs = await all(`/v1/me/library/${kind}s/${id}/tracks`);
-  const inShop = (x) => x.attributes?.playParams?.catalogId;
-  const ids = songs.map(inShop).filter(Boolean), offered = new Set();
-  let asked = true;
-  try {
-    for (let i = 0; i < ids.length; i += 100)
-      for (const c of (await k.api.music(`/v1/catalog/${k.storefrontId}/songs`, { ids: ids.slice(i, i + 100).join(',') })).data.data || [])
-        if (c.attributes?.playParams) offered.add(c.id);
-  } catch (e) { asked = false; }  // (not known: none dimmed)
-  return JSON.stringify(songs.map(x => ({ uri: 'apple:track:' + x.id, uid: '',
+  return JSON.stringify((await all(`/v1/me/library/${kind}s/${id}/tracks`)).map(x => ({ uri: 'apple:track:' + x.id, uid: '',
     name: x.attributes?.name || '', artist: x.attributes?.artistName || '', album: x.attributes?.albumName || '',
     ms: x.attributes?.durationInMillis || 0, img: img(x.attributes?.artwork),
-    playable: !!x.attributes?.playParams && (!asked || !inShop(x) || offered.has(String(inShop(x)))) })));
+    playable: !!x.attributes?.playParams && !(k.restrictedEnabled === true && x.attributes?.contentRating === 'explicit') })));
 })"""
 
 _LIST = r"apple:(playlist|album):([A-Za-z0-9._-]+)"
@@ -385,22 +376,3 @@ def logs(folder: str) -> str:
     except (OSError, subprocess.SubprocessError) as e:
         out.append(f"journal: {type(e).__name__}")
     return "\n".join(line[:300] for line in out if "enter" not in line or "apple_music" not in line)
-
-
-_INSPECT = r"""(async () => {""" + _PAGES + r"""
-  const list = (await all('/v1/me/library/playlists'))[0];
-  const songs = (await all(`/v1/me/library/playlists/${list.id}/tracks`)).slice(0, 10);
-  const ids = songs.map(x => x.attributes?.playParams?.catalogId).filter(Boolean);
-  let shop = [], error = '';
-  try { shop = (await k.api.music(`/v1/catalog/${k.storefrontId}/songs`, { ids: ids.join(',') })).data.data || []; }
-  catch (e) { error = String(e).slice(0, 200); }
-  return JSON.stringify({ storefront: k.storefrontId, error, songs: songs.map((x, i) => {
-    const c = shop.find(y => y.id === String(x.attributes?.playParams?.catalogId));
-    return { n: i + 1, name: x.attributes?.name, mine: x.attributes?.playParams, found: !!c, shop: c?.attributes?.playParams || null,
-      keys: Object.keys(x.attributes || {}).join(' '), shopKeys: i < 2 ? Object.keys(c?.attributes || {}).join(' ') : '' }; }) });
-})()"""
-
-
-def inspect():
-    """For finding out what marks a greyed-out song: the first playlist's first ten, as the library and catalogue tell it."""
-    return _read(_INSPECT)

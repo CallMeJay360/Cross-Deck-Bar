@@ -140,6 +140,8 @@ export async function appleCode(code: string): Promise<SignInResult> {
 
 export async function closeApple() {
   started = 0;
+  lists.clear(); // (read again next time: what Apple allows may have changed)
+  unplayable.clear();
   askingFor = null;
   if (state) state = { ...state, running: false, starting: false, status: "Stopped", title: "" };
   changes.notify();
@@ -223,7 +225,7 @@ export interface AppleTrack {
   album: string;
   ms: number;
   img: string;
-  playable: boolean; // (false: greyed out on Apple Music)
+  playable: boolean; // (false: greyed out on Apple Music, such as explicit ones while restricted)
 }
 type Read<T> = T[] | null | "failed";
 const lists = new Map<string, { at: number; value: Read<unknown> }>();

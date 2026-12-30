@@ -1276,7 +1276,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
         return;
       }
       if (card) {
-        // ◀ opens the colours; then the arrows move through them (five to a row), each shown on the card as it's selected.
+        // ◀ opens the colours (on the first page only); then the arrows move through them (five to a row), each shown on the card as it's selected.
         if (card.pick === undefined) {
           // (a friend's: ◀ ▶ along the buttons under it)
           if (!current?.me && (b === GamepadButton.DIR_LEFT || b === GamepadButton.DIR_RIGHT)) {
@@ -1286,7 +1286,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
               playSound("move");
             }
           }
-          if (b === GamepadButton.DIR_LEFT && current?.me) {
+          if (b === GamepadButton.DIR_LEFT && current?.me && !card.page) {
             setCard({ pick: Math.max(0, PROFILE_COLOURS.indexOf(s.profileColour)) });
             playSound("open");
           }
@@ -4383,50 +4383,50 @@ function ProfileCard({
             ))}
             {page < 1 && <b style={{ right: 10 }}>R1 ▸</b>}
           </div>
-          {page === 0 ? (
-            <>
-              <div
-                style={{ position: "absolute", left: 0, right: 0, top: 19, height: 84, display: "flex", alignItems: "center", justifyContent: "center", gap: 7 }}
-              >
-                {recent.length ? (
-                  recent.map((t, i) => (
-                    <FadeImg
-                      key={`${i}:${t.image}`} // (a new trophy in a place: a new image, faded in)
-                      srcs={[t.image]}
-                      style={{ width: PROF_ICON, height: PROF_ICON, borderRadius: 6, border: "1px solid rgba(255,255,255,.25)", display: "block" }}
-                    />
-                  ))
-                ) : loading ? (
-                  <Busy size={44} />
-                ) : (
-                  <Icon name="cup" size={50} plain />
-                )}
-              </div>
-              <div className="xmb-profile-heads">
-                <span style={{ left: 19 }}>Level</span>
-                <span style={{ left: 301 }}>Trophies</span>
-              </div>
-              <div className="xmb-text xmb-profile-value" style={{ left: 19, gap: 11 }}>
-                <LevelStar size={33} />
-                {level ?? "–"}
-              </div>
-              {percent !== null && (
-                <>
-                  <div className="xmb-text" style={{ position: "absolute", right: 576 - 267, top: 160, fontSize: 19 }}>
-                    {percent}%
-                  </div>
-                  <div className="xmb-profile-bar">
-                    <div style={{ width: `${percent}%` }} />
-                  </div>
-                </>
+          {/* (both pages are there, side by side, and slide across together) */}
+          <div className="xmb-profile-page" style={{ transform: `translateX(${-page * 100}%)` }}>
+            <div
+              style={{ position: "absolute", left: 0, right: 0, top: 19, height: 84, display: "flex", alignItems: "center", justifyContent: "center", gap: 7 }}
+            >
+              {recent.length ? (
+                recent.map((t, i) => (
+                  <FadeImg
+                    key={`${i}:${t.image}`} // (a new trophy in a place: a new image, faded in)
+                    srcs={[t.image]}
+                    style={{ width: PROF_ICON, height: PROF_ICON, borderRadius: 6, border: "1px solid rgba(255,255,255,.25)", display: "block" }}
+                  />
+                ))
+              ) : loading ? (
+                <Busy size={44} />
+              ) : (
+                <Icon name="cup" size={50} plain />
               )}
-              <div className="xmb-text xmb-profile-value" style={{ left: 303 }}>
-                {total ?? "–"}
-              </div>
-            </>
-          ) : (
+            </div>
+            <div className="xmb-profile-heads">
+              <span style={{ left: 19 }}>Level</span>
+              <span style={{ left: 301 }}>Trophies</span>
+            </div>
+            <div className="xmb-text xmb-profile-value" style={{ left: 19, gap: 11 }}>
+              <LevelStar size={33} />
+              {level ?? "–"}
+            </div>
+            {percent !== null && (
+              <>
+                <div className="xmb-text" style={{ position: "absolute", right: 576 - 267, top: 160, fontSize: 19 }}>
+                  {percent}%
+                </div>
+                <div className="xmb-profile-bar">
+                  <div style={{ width: `${percent}%` }} />
+                </div>
+              </>
+            )}
+            <div className="xmb-text xmb-profile-value" style={{ left: 303 }}>
+              {total ?? "–"}
+            </div>
+          </div>
+          <div className="xmb-profile-page" style={{ transform: `translateX(${(1 - page) * 100}%)` }}>
             <TrophyGrades tiers={tiers ?? null} total={total} loading={statsLoading} />
-          )}
+          </div>
         </div>
       </div>
       {buttons && (
@@ -4762,6 +4762,7 @@ const CSS = `${BASE_CSS}
 /* Your profile (the PS3's card): a glossy frame in your colour, a dark panel in it with a silver bar of headings. */
 .xmb-profile { position: absolute; border-radius: 12px; overflow: hidden; box-shadow: 0 6px 22px rgba(0,0,0,.55), 0 2px 6px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.18); transition: background-color 200ms ease-out; }
 .xmb-profile-panel { position: absolute; left: 6px; right: 6px; bottom: 6px; border-radius: 6px; background: #1c1c1c; box-shadow: 0 0 0 1px rgba(0,0,0,.5); overflow: hidden; }
+.xmb-profile-page { position: absolute; inset: 0; transition: transform 320ms cubic-bezier(.3,.1,.2,1); }
 .xmb-profile-dots { position: absolute; left: 0; right: 0; top: 0; height: 19px; background: linear-gradient(180deg, #6c6c6c, #464646); display: flex; align-items: center; justify-content: center; gap: 14px; }
 .xmb-profile-dots span { width: 11px; height: 11px; border-radius: 50%; background: #252525; box-shadow: inset 0 1px 2px rgba(0,0,0,.6); }
 .xmb-profile-dots span.xmb-profile-dot-on { background: #4a8fee; box-shadow: 0 0 4px rgba(74,143,238,.8); }

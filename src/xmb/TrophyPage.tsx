@@ -466,7 +466,7 @@ export function TrophyPage({ appid, onBack }: { appid: number; onBack?: () => vo
   );
 }
 
-function TrophyDetail({ row }: { row: Row }) {
+export function TrophyDetail({ row }: { row: Row }) {
   const secret = isSecret(row);
   return (
     <div

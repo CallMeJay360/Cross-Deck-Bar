@@ -13,6 +13,7 @@ import edat  # py_modules/edat.py: unlocks licence-locked themes with their .rap
 import p3t  # py_modules/p3t.py: reads PS3 theme files
 import pkg  # py_modules/pkg.py: reads the theme out of a PS3 package
 import retro  # py_modules/retro.py: RetroAchievements, for games Emuchievements can't match
+import friendtrophies  # py_modules/friendtrophies.py: when a friend unlocked each achievement, from their public page
 import badges  # py_modules/badges.py: level progress, from an account's public badges page
 import selfupdate  # py_modules/selfupdate.py: the plugin's own updates, from its GitHub releases
 import soundtracks  # py_modules/soundtracks.py: Steam soundtracks
@@ -656,6 +657,14 @@ class Plugin:
             return await asyncio.to_thread(badges.progress, str(steamid))
         except Exception as e:
             decky.logger.warning(f"level progress not read: {e}")
+            return None
+
+    async def get_friend_trophies(self, steamid: str, appid: int):
+        # (None: not read; {}: their page doesn't show it)
+        try:
+            return await asyncio.to_thread(friendtrophies.unlocked, str(steamid), int(appid))
+        except Exception as e:
+            decky.logger.warning(f"friend's trophies not read: {e}")
             return None
 
     async def get_settings(self):

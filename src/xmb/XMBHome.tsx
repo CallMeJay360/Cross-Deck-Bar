@@ -25,6 +25,7 @@ import { inboxChanged, loadInbox, mailFrom, openChat, useInbox } from "../inbox"
 import { CardStats, refreshCardStats, useCardStats } from "../cardStats";
 import { accountOf, waitingFrom } from "../discordInbox";
 import { ChatScreen } from "./ChatScreen";
+import { CompareScreen } from "./CompareScreen";
 import { discordPath } from "../discord";
 import { PROFILE_COLOURS, refreshFriendProfile, refreshProfile, useFriendProfile, useProfile } from "../profile";
 import {
@@ -404,6 +405,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
     [],
   );
   const [adding, setAdding] = useState(false); // Add Friend
+  const [comparing, setComparing] = useState<{ me: Friend; friend: Friend } | null>(null); // Compare Trophies, over a friend's card
   const [renaming, setRenaming] = useState<Collection | "new" | null>(null); // a collection being named: renamed (△ > Rename), or a new one
   useEffect(() => onNewCollection(() => onScreen(rootRef.current) && setRenaming("new")), []);
   const [calling, setCalling] = useState<false | "steam" | "discord">(false); // Party Chat's call screens
@@ -851,6 +853,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
     setCard(null);
     setViewing(false);
     setAdding(false);
+    setComparing(null);
     setCalling(false);
     setTuning(null);
     if (chatting !== null) {
@@ -1430,7 +1433,12 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
           const f = current?.friend;
           if (!f || current.me) return;
           const button = CARD_BUTTONS[card.btn ?? 0].id;
-          if (button === "trophies") return playSound("error"); // (to come)
+          if (button === "trophies") {
+            const mine = loadMe();
+            if (!mine) return playSound("error");
+            playSound("open");
+            return setComparing({ me: mine, friend: f }); // (the card stays, to come back to)
+          }
           playSound("open");
           setCard(null);
           if (button === "message") openChat(Number(BigInt.asUintN(32, BigInt(f.steamid))));
@@ -1813,6 +1821,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   const pluginInput = useRef<MenuInput>(); // (and Cross-Deck-Bar Update)
   const chatInput = useRef<MenuInput>(); // (and a friend's messages)
   const addInput = useRef<MenuInput>(); // (and Add Friend)
+  const compareInput = useRef<MenuInput>(); // (and Compare Trophies)
   const renameInput = useRef<MenuInput>(); // (and a collection's new name)
   const partyInput = useRef<MenuInput>(); // (and Voice Chat)
   const askInput = useRef<MenuInput>(); // (and Decky's install question)
@@ -1822,7 +1831,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   const tuningInput = useRef<MenuInput>(); // (and a game's settings)
   const cartInput = useRef<MenuInput>(); // (the shopping cart likewise, while it's open)
   const storeInput = useRef<MenuInput>(); // (and the Store, the cart over it)
-  const passTo = pairing ? pairingInput : installAsk ? askInput : choosing ? chooseInput : holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : pluginUpdating ? pluginInput : chatting !== null ? chatInput : adding ? addInput : renaming ? renameInput : calling ? partyInput : setup ? setupInput : tuning ? tuningInput : undefined;
+  const passTo = pairing ? pairingInput : installAsk ? askInput : choosing ? chooseInput : holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : pluginUpdating ? pluginInput : chatting !== null ? chatInput : adding ? addInput : comparing ? compareInput : renaming ? renameInput : calling ? partyInput : setup ? setupInput : tuning ? tuningInput : undefined;
   const toMenu = (k: keyof MenuInput) => (passTo ? (e: any) => (storeAway() ? consume : (passTo.current?.[k] ?? consume))(e) : undefined);
   const idle = covered || passTo ? consume : undefined;
 
@@ -1830,9 +1839,9 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   // The background blurs inside Trophy Collection, behind a profile card (yours or a friend's), and while choosing,
   // installing or switching to a theme, and behind System Update.
   const themeBusy = panel?.setting?.id === "th-theme" || !!installing || themeSwitching();
-  const blurred = stack[0]?.folder.id === "achievements" || !!(card && current?.friend) || themeBusy || updating || pluginUpdating;
+  const blurred = stack[0]?.folder.id === "achievements" || !!comparing || !!(card && current?.friend) || themeBusy || updating || pluginUpdating;
   // The clock's hands wind round again each time it comes back (from a page over it, a photo, a menu), as on the PS3.
-  const clockHidden = !!(panel || screen || card || asking || viewing || switching || cartOpen || storeOpen || (updating && !updateGoing) || pluginUpdating || chatting !== null || adding || renaming || calling || setup || tuning || installAsk || pairing || choosing);
+  const clockHidden = !!(comparing || panel || screen || card || asking || viewing || switching || cartOpen || storeOpen || (updating && !updateGoing) || pluginUpdating || chatting !== null || adding || renaming || calling || setup || tuning || installAsk || pairing || choosing);
   // (and a notification's banner takes the status bar's place while it's up)
   const barHidden = clockHidden || bannerUp;
   const [clockShown, setClockShown] = useState(0);
@@ -1855,7 +1864,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
         onBox && !panel ? "Type" : panel || !current?.game ? "Select" : s.gameConfirm === "launch" && current.game.installed ? (isRunning(current.game) ? "Resume" : current.game.streamed ? "Stream" : "Play") : "Open"
       }
       onCancelButton={toMenu("back") ?? idle ?? h.back}
-      onCancelActionDescription={inFolder || confirm || panel || screen || card || chatting !== null || adding || calling || setup || tuning ? "Back" : undefined}
+      onCancelActionDescription={inFolder || confirm || panel || screen || card || chatting !== null || adding || comparing || calling || setup || tuning ? "Back" : undefined}
       onOptionsButton={toMenu("options") ?? idle ?? h.options}
       onOptionsActionDescription={card ? undefined : (current?.options?.label ?? (current?.game || current?.picture || columnMenu || collectionMenu || shotMenu || cat.id === "video" ? "Options" : undefined))}
       onMenuButton={toMenu("options") ?? idle ?? h.options}
@@ -1933,8 +1942,8 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
               style={{
                 position: "absolute",
                 inset: 0,
-                opacity: switching || screen || card || asking || updating || pluginUpdating || chatting !== null || adding || calling || setup || tuning || installAsk || pairing || choosing ? 0 : 1,
-                transition: switching || screen || card || asking || updating || pluginUpdating || chatting !== null || adding || calling || setup || tuning || installAsk || pairing || choosing ? "opacity 200ms ease-out" : "opacity 500ms ease-in",
+                opacity: switching || screen || comparing || card || asking || updating || pluginUpdating || chatting !== null || adding || calling || setup || tuning || installAsk || pairing || choosing ? 0 : 1,
+                transition: switching || screen || comparing || card || asking || updating || pluginUpdating || chatting !== null || adding || calling || setup || tuning || installAsk || pairing || choosing ? "opacity 200ms ease-out" : "opacity 500ms ease-in",
               }}
             >
               {/* (faint behind the column at full size, which runs over it, as on the PS3) */}
@@ -2015,6 +2024,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
               />
             )}
             {adding && <AddFriendScreen input={addInput} close={() => setAdding(false)} />}
+            {comparing && <CompareScreen me={comparing.me} friend={comparing.friend} input={compareInput} close={() => setComparing(null)} />}
             {renaming && (
               <RenameField
                 title={renaming === "new" ? "Create Collection" : "Rename Collection"}
@@ -2056,6 +2066,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
                 <InfoScreen {...screen} />
               ))}
             {card &&
+              !comparing &&
               current?.friend &&
               (current.me ? (
                 <ProfileScreen me={current.friend} colour={card.pick !== undefined ? PROFILE_COLOURS[card.pick] : s.profileColour} pick={card.pick} page={card.page ?? 0} />

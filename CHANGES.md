@@ -12,7 +12,8 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
   - Your colour, or your friend's, on the top and around the edge, greys inside, and a new level star.
   - How far the level is to the next, as a bar with a percentage, for public profiles.
   - **R1** and **L1** slide smoothly to a second page: **Platinum**, **Gold**, **Silver** and **Bronze** trophies, by the same rarity as the trophy page; a platinum is a game with every achievement.
-  - A friend's has **Message**, **Trophies** (not working yet) and **Call** buttons under it.
+  - A friend's has **Message**, **Trophies** and **Call** buttons under it.
+  - **Trophies** compares yours with theirs: the games you both own, then each game's trophies side by side, with the dates for friends whose profile is public.
   - The level bar and the trophy counts are saved, and read again after 12 hours when you open the profile.
   - **Settings > System Settings > Profile Background** turns the animated background off.
 - **Create Collection** in the Collections folder makes a new collection in Steam.

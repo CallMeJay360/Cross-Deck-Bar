@@ -708,6 +708,11 @@
   }
   mockBackend.paused_games = (ids) => ids.filter((id) => listOf("paused").includes(id));
   mockBackend.resume_game = () => null;
+  // Compare Trophies with Alex: the games you both own (as if just read), and what they've unlocked in each.
+  const shared = games.filter((g) => g.appid < 0x80000000).slice(0, 12).map((g, i) => ({ appid: g.appid, name: g.display_name, mine: { got: i === 1 ? 18 : (i * 5) % 17, total: 18 }, theirs: { got: i === 2 ? 18 : (i * 7) % 13, total: 18 }, played: 1000 - i }));
+  localStorage.setItem("DeckyXMB.compare", JSON.stringify({ [String(76561197960265728n + 1n)]: { at: Date.now(), data: shared } }));
+  localStorage.removeItem("DeckyXMB.compareUnlocks");
+  mockBackend.get_friend_trophies = () => ({ unlocked: Object.fromEntries([0, 1, 2, 4, 6, 9, 12].map((n) => ["ACH_" + n, 1750000000 + n * 86400])) });
 
   // Each game's details: here only the room it takes (Delete's question says how much).
   window.appDetailsStore ??= { RequestAppDetails: async (id) => ({ lDiskUsageBytes: (2 + (id % 40)) * 2 ** 30 }) };

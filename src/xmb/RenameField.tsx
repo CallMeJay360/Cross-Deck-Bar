@@ -1,4 +1,4 @@
-// Renaming a collection: a bar in Search's style at the top with the name it has in it; ✕ brings up Steam's keyboard.
+// Naming a collection, new or renamed: a bar in Search's style at the top with the name it has in it; ✕ brings up Steam's keyboard.
 import { useEffect, useRef, useState } from "react";
 import { openKeyboard, typeInto } from "../keyboard";
 import { playSound } from "../sound";
@@ -8,7 +8,7 @@ import { CSS, FIELD } from "./SearchField";
 
 const LONGEST = 64;
 
-export function RenameField({ name, input, accept, close }: { name: string; input: { current: MenuInput | undefined }; accept: (name: string) => void; close: () => void }) {
+export function RenameField({ title, enterLabel, name, input, accept, close }: { title: string; enterLabel: string; name: string; input: { current: MenuInput | undefined }; accept: (name: string) => void; close: () => void }) {
   const root = useRef<HTMLDivElement>(null);
   const [words, setWords] = useState(() => ({ text: name, at: [...name].length }));
   const now = useRef(words); // (keys can come quicker than it's drawn)
@@ -28,7 +28,7 @@ export function RenameField({ name, input, accept, close }: { name: string; inpu
   // Accepted from the keyboard; put away without that, the bar stays (✕ types again, ○ leaves the name as it was).
   const open = () => {
     if (hideKeys.current) return;
-    hideKeys.current = openKeyboard({ typed, enter: () => finish(true), enterLabel: "Rename", closed: () => (hideKeys.current = null) });
+    hideKeys.current = openKeyboard({ typed, enter: () => finish(true), enterLabel, closed: () => (hideKeys.current = null) });
   };
   useEffect(() => () => hideKeys.current?.(), []);
   useEffect(() => {
@@ -56,7 +56,7 @@ export function RenameField({ name, input, accept, close }: { name: string; inpu
       <div style={{ position: "absolute", left: 600, top: 600 }}>
       <style>{CSS}</style>
       <div style={{ position: "absolute", left: (STAGE_W - FIELD.width) / 2, top: FIELD.top - 34, fontSize: 18, whiteSpace: "nowrap" }} className="xmb-text">
-        Rename Collection
+        {title}
       </div>
       <div style={{ position: "absolute", left: (STAGE_W - FIELD.width) / 2, top: FIELD.top, width: FIELD.width, height: FIELD.height, boxSizing: "border-box", display: "flex", alignItems: "center", padding: "0 14px", borderRadius: 5, border: "2px solid rgba(255,255,255,.9)", background: "rgba(0,0,0,.3)", fontSize: 22, boxShadow: "0 0 10px rgba(255,255,255,.4)" }}>
         <span style={{ whiteSpace: "pre", overflow: "hidden" }}>

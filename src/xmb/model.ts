@@ -9,6 +9,7 @@ import { callAccount, call as ringSteam, canInviteToGame, inviteToGame, leaveRoo
 import { allFriends, discordOn, discordReady, discordStarting, FRIEND_SORTS, hasDiscordFriends, openCallView, openDiscordChat, refreshDiscordFriends, turnDiscord } from "../discordFriends";
 import { isLive, leaveCall, onDiscordCallWith, ringDiscord, watchCalls } from "../partyCalls";
 import { ChatEntry, clearInbox, dismissNotice, InboxEntry, loadChats, loadInbox, openChat } from "../inbox";
+import { askNewCollection } from "../collectionActions";
 import { Friend, loadMe, MY_STATUSES, myStatus, friendJoin, openFriendGame, openProfile, setMyStatus } from "../friends";
 import {
   allGameIds,
@@ -1604,7 +1605,7 @@ function collectionFolder(c: Collection): Item {
   return { ...folder, icon: undefined, sub, art: games[0]?.icon ?? [], folderArt: true, collection: c };
 }
 
-/** The Collections folder: Collection Settings (which have a folder in the Game column), then every collection. */
+/** The Collections folder: Create Collection, Collection Settings (which have a folder in the Game column; it opens on these), then every collection. */
 function collectionsFolder(): Item {
   const note = "Collections set to On stay in the Game column By Album, even with the Collections folder hidden.";
   const toggles = () =>
@@ -1627,7 +1628,8 @@ function collectionsFolder(): Item {
     label: "Collections",
     icon: "folder",
     sub: "Folder",
-    children: () => [{ id: "collection-settings", label: "Collection Settings", icon: "setting", description: note, children: toggles }, ...otherCollections().map(collectionFolder)],
+    startAt: () => "collection-settings",
+    children: () => [{ id: "collection-create", label: "Create Collection", icon: "folder", run: askNewCollection }, { id: "collection-settings", label: "Collection Settings", icon: "setting", description: note, children: toggles }, ...otherCollections().map(collectionFolder)],
   };
 }
 
@@ -1765,7 +1767,7 @@ export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorit
               ),
             ]
           : []),
-        ...(s.gameCollections && otherCollections(cols).length ? [collectionsFolder()] : []),
+        ...(s.gameCollections ? [collectionsFolder()] : []),
         ...pinned,
         // (games on their way for the first time come first, as the PS3 put them)
         ...groupGames(() => {

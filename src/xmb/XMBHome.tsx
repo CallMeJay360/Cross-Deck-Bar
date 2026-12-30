@@ -6,7 +6,7 @@ import { openKeyboard, typeInto } from "../keyboard";
 import { newSearch, nextSearchKind, searchKind, searchQuery, setSearchQuery } from "../search";
 import { FIELD, SearchField } from "./SearchField";
 import { RenameField } from "./RenameField";
-import { deleteCollection, renameCollection, setInCollection } from "../collectionActions";
+import { createCollection, deleteCollection, onNewCollection, renameCollection, setInCollection } from "../collectionActions";
 import { Focusable, GamepadButton } from "@decky/ui";
 import { ComponentProps, CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Friend, friendGameArt, loadFriends, loadMe, openProfile, Presence, useMyStatus } from "../friends";
@@ -391,7 +391,8 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     [],
   );
   const [adding, setAdding] = useState(false); // Add Friend
-  const [renaming, setRenaming] = useState<Collection | null>(null); // a collection being renamed (△ > Rename)
+  const [renaming, setRenaming] = useState<Collection | "new" | null>(null); // a collection being named: renamed (△ > Rename), or a new one
+  useEffect(() => onNewCollection(() => onScreen(rootRef.current) && setRenaming("new")), []);
   const [calling, setCalling] = useState<false | "steam" | "discord">(false); // Party Chat's call screens
   useEffect(
     () =>
@@ -1907,9 +1908,14 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
             {adding && <AddFriendScreen input={addInput} close={() => setAdding(false)} />}
             {renaming && (
               <RenameField
-                name={renaming.name}
+                title={renaming === "new" ? "Create Collection" : "Rename Collection"}
+                enterLabel={renaming === "new" ? "Create" : "Rename"}
+                name={renaming === "new" ? "" : renaming.name}
                 input={renameInput}
-                accept={(name) => void renameCollection(renaming.id, name).catch((e) => (console.warn("[DeckyXMB] Couldn't rename it", e), showBanner("Couldn't rename it", "game")))}
+                accept={(name) => {
+                  const failed = renaming === "new" ? "Couldn't create it" : "Couldn't rename it";
+                  void (renaming === "new" ? createCollection(name) : renameCollection(renaming.id, name)).catch((e) => (console.warn(`[DeckyXMB] ${failed}`, e), showBanner(failed, "game")));
+                }}
                 close={() => setRenaming(null)}
               />
             )}

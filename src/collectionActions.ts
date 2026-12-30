@@ -10,6 +10,20 @@ export async function renameCollection(id: string, name: string) {
   collectionsChanged.notify();
 }
 
+/** A new, empty collection in Steam. */
+export async function createCollection(name: string) {
+  await collectionStore.NewUnsavedCollection(name, undefined, []).Save();
+  collectionsChanged.notify();
+}
+
+// Its name is asked on the XMB (XMBHome): the menu says so here.
+const openers = new Set<() => void>();
+export function onNewCollection(open: () => void) {
+  openers.add(open);
+  return () => void openers.delete(open);
+}
+export const askNewCollection = () => void openers.forEach((open) => open());
+
 /** Puts a game in it or takes it out (Steam's own call, which saves it). */
 export function setInCollection(id: string, appid: number, on: boolean) {
   collectionStore.AddOrRemoveApp([appid], on, id);

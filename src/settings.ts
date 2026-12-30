@@ -32,6 +32,7 @@ export interface Settings {
   addOnsList: boolean; // and a game's add-ons
   gameInstalled: boolean;
   gameCollections: boolean; // the Collections folder: every collection, and Collection Settings
+  collectionsByDefault: boolean; // saved since the Collections folder has been on to start with: without it, off was no one's choice
   shownCollections: string[]; // collections (by id) set On there: a folder each in the Game column By Album, with or without that one
   inGameReopen: boolean; // over a game, the XMB opens where it was left, not on the game (System Settings)
   seamlessRefresh: boolean; // a still of the XMB held while the plugin is updated or reloaded (cover.ts)
@@ -89,7 +90,8 @@ export const DEFAULTS: Settings = {
   storeList: false,
   addOnsList: false,
   gameInstalled: false,
-  gameCollections: false,
+  gameCollections: true,
+  collectionsByDefault: true,
   shownCollections: [],
   seamlessRefresh: true,
   inGameReopen: false,
@@ -141,6 +143,8 @@ function readSaved(): Promise<void> {
       const { videoGames, ...rest } = (saved ?? {}) as Partial<Settings> & { videoGames?: number[] };
       const next = { ...DEFAULTS, ...rest };
       if (videoGames?.length && !rest.movedGames) next.movedGames = Object.fromEntries(videoGames.map((id) => [id, "video" as const]));
+      // (saved while it was off to start with: on now, and what's chosen from here is kept)
+      if (!rest.collectionsByDefault) next.gameCollections = true;
       current = { ...next, ...held };
       read = true;
       if (Object.keys(held).length) save();

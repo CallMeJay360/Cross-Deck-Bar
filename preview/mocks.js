@@ -405,6 +405,12 @@
     Object.assign(c, { bIsEditable: true, bIsDeletable: true, Save: async () => {} });
     c.Delete = async () => void window.collectionStore.userCollections.splice(window.collectionStore.userCollections.indexOf(c), 1);
   }
+  window.collectionStore.NewUnsavedCollection = (name) => {
+    const c = { id: "new-" + name, displayName: name, allApps: [], bIsEditable: true, bIsDeletable: true, bAllowsDragAndDrop: true };
+    c.Save = async () => void (window.collectionStore.userCollections.includes(c) || window.collectionStore.userCollections.push(c));
+    c.Delete = async () => void window.collectionStore.userCollections.splice(window.collectionStore.userCollections.indexOf(c), 1);
+    return c;
+  };
   const made = window.collectionStore.GetCollection;
   const favorite = { ...made("favorite"), bAllowsDragAndDrop: true };
   for (const c of window.collectionStore.userCollections.slice(1)) c.bAllowsDragAndDrop = true;

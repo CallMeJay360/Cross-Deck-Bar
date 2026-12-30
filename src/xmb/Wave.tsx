@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { ThemeKey, useSettings } from "../settings";
 import { DynamicBackground } from "../dynamic/DynamicBackground";
 import { activeTheme, Assets, sceneDrawn, stagedTheme, useThemes } from "../themes";
+import { onScreen } from "./common";
 import { brightnessOf, fadesToBlack, rgb, themeColor } from "./theme";
 import { LAUNCH_BLACK_MS, LAUNCH_SPARKS_MS } from "../launch";
 import { activeWallpaper, useWallpapers, Wallpaper } from "../wallpapers";
@@ -131,19 +132,39 @@ export function ThemedWave({
 
 /**
  * A Wallpaper Engine wallpaper, filling the screen. A video is paused while it isn't seen (`still`); a web page can't be
- * paused, so it's taken down once it has faded from sight (`gone`). Neither makes a sound or takes the controller.
+ * paused, so it's taken down once it has faded from sight (`gone`). Neither runs while the XMB itself is off screen (a
+ * game or another of Steam's pages in front), and neither makes a sound or takes the controller.
  */
 function WallpaperView({ wallpaper, still, gone }: { wallpaper: Wallpaper; still: boolean; gone: boolean }) {
+  const root = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
+  const [seen, setSeen] = useState(true);
+  useEffect(() => {
+    const look = () => setSeen(onScreen(root.current));
+    const id = setInterval(look, 500);
+    const doc = root.current?.ownerDocument ?? document;
+    doc.addEventListener("visibilitychange", look);
+    return () => {
+      clearInterval(id);
+      doc.removeEventListener("visibilitychange", look);
+    };
+  }, []);
   useEffect(() => {
     const v = video.current;
     if (!v) return;
-    if (still) v.pause();
+    if (still || !seen) v.pause();
     else void v.play().catch(() => {});
-  }, [still, wallpaper.url]);
+  }, [still, seen, wallpaper.url]);
   const style = { position: "absolute", inset: 0, width: "100%", height: "100%", border: 0, pointerEvents: "none" } as const;
-  if (wallpaper.type === "video") return <video ref={video} src={wallpaper.url} muted loop playsInline style={{ ...style, objectFit: "cover" }} />;
-  return gone ? null : <iframe src={wallpaper.url} tabIndex={-1} sandbox="allow-scripts allow-same-origin" style={style} />;
+  return (
+    <div ref={root} style={{ position: "absolute", inset: 0 }}>
+      {wallpaper.type === "video" ? (
+        <video ref={video} src={wallpaper.url} muted loop playsInline style={{ ...style, objectFit: "cover" }} />
+      ) : gone || !seen ? null : (
+        <iframe src={wallpaper.url} tabIndex={-1} sandbox="allow-scripts allow-same-origin" style={style} />
+      )}
+    </div>
+  );
 }
 
 const BLUR_HEIGHT = 360; // an animated theme's height in pixels while blurred

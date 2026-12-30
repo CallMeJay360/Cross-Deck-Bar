@@ -1,0 +1,99 @@
+// The Music column's own songs: those in the device's Music folder and in any added in Settings > Music Settings,
+// with their tags (read as they're listed or played).
+import { call, FileSelectionType, openFilePicker } from "@decky/api";
+import { timeout } from "./async";
+import { getSettings, updateSettings } from "./settings";
+import { signal } from "./signal";
+
+export interface Song {
+  path: string;
+  name: string; // the file's name
+  dir: string; // the folder it's in
+  top: boolean; // right in a searched folder (not an album's folder)
+}
+
+export interface Tags {
+  title: string;
+  artist: string;
+  album: string;
+  number: number;
+  disc: number;
+  seconds: number;
+}
+
+const WAIT_MS = 30000;
+const AT_ONCE = 20; // tags read this many at a time, shown as they come
+const changes = signal();
+let songs: Song[] = [];
+let loading: Promise<void> | null = null;
+let again = false;
+
+export const allSongs = () => songs;
+export const useLocalMusic = changes.use;
+
+/** Search again; notifies if any are new or gone. */
+export function refreshMusic(): Promise<void> {
+  if (loading) again = true; // (a folder added as they're being read)
+  loading ??= (async () => {
+    do {
+      again = false;
+      try {
+        const next = (await timeout(call<[string[]], Song[]>("list_music", getSettings().musicFolders), WAIT_MS, "music")) ?? [];
+        const key = (l: Song[]) => l.map((s) => s.path).join("|");
+        if (key(next) !== key(songs)) {
+          songs = next;
+          changes.notify();
+        }
+      } catch (e) {
+        console.warn("[DeckyXMB] music unavailable", e);
+      }
+    } while (again);
+    loading = null;
+  })();
+  return loading;
+}
+
+const known = new Map<string, Tags | null>(); // by path (null: being read, or couldn't be)
+
+/** A song's tags, if read yet. */
+export const tagsOf = (path: string) => known.get(path) ?? undefined;
+
+/** Read the tags of any of these not read yet. */
+export async function readTags(paths: string[]): Promise<void> {
+  const wanted = paths.filter((p) => !known.has(p));
+  for (const p of wanted) known.set(p, null);
+  for (let i = 0; i < wanted.length; i += AT_ONCE) {
+    const some = wanted.slice(i, i + AT_ONCE);
+    try {
+      const got = await timeout(call<[string[], string[]], Record<string, Tags>>("music_tags", some, getSettings().musicFolders), WAIT_MS, "tags");
+      for (const p of some) if (got?.[p]) known.set(p, got[p]);
+      changes.notify();
+    } catch (e) {
+      console.warn("[DeckyXMB] tags unavailable", e);
+      for (const p of some) known.delete(p); // (asked again later)
+    }
+  }
+}
+
+const inHome = "/home/deck";
+
+/** Music Settings > Add Folder: chosen in Decky's file browser, then searched too. */
+export async function addMusicFolder() {
+  let folder: string;
+  try {
+    const picked = await openFilePicker(FileSelectionType.FOLDER, inHome, false, true);
+    folder = (picked.realpath || picked.path).replace(/\/+$/, "");
+  } catch {
+    return; // closed without choosing
+  }
+  const had = getSettings().musicFolders;
+  if (!folder || had.includes(folder)) return;
+  updateSettings({ musicFolders: [...had, folder] });
+  void refreshMusic();
+}
+
+/** No longer searched (its files stay where they are). */
+export function removeMusicFolder(folder: string) {
+  updateSettings({ musicFolders: getSettings().musicFolders.filter((f) => f !== folder) });
+  void refreshMusic();
+}

@@ -81,7 +81,9 @@ import { allScreenshots, Shot } from "../screenshots";
 import { addAccount, loadAccounts, switchAccount } from "../accounts";
 import { allWallpapers, applyWallpaper, listedWallpapers, toggleListed } from "../wallpapers";
 import { MovedTo, getSettings, Settings, ThemeKey, updateSettings } from "../settings";
-import { albumTracks, nowPlaying, playTrack } from "../soundtracks";
+import { addMusicFolder, removeMusicFolder } from "../localMusic";
+import { nowPlaying, playSong } from "../player";
+import { albumTracks, Track } from "../soundtracks";
 import * as sys from "../system";
 import { cartSummary } from "../cart";
 import { allPaused, cancelDownload, Download, downloadingApps, downloads, moveDownload, pauseAll, pauseDownload, progressSummary, resumeDownload, watchDownloads } from "../downloads";
@@ -170,6 +172,7 @@ export interface Item {
   collection?: Collection; // one of Steam's collections' folders: △ can rename, hide or delete it, □ groups what's in it
   logo?: string[]; // (in place of art, with Game Icons: Logo) a game's logo, then its art
   cover?: string[]; // square art in place of the icon (a soundtrack's album cover)
+  playing?: "on" | "paused"; // what's playing: the broken ring, its album over its title (✕: the small control panel)
   run?: () => void;
   ownSound?: true; // what running it opens makes its own sound (a second from the XMB would be a double click)
   confirm?: string; // ask before running (power actions)
@@ -1168,7 +1171,14 @@ const dateTimeFolder: Item = {
 
 const duration = (s: number) => (s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "");
 
-/** The Soundtracks column: each soundtrack you own as its own folder (with its album cover), downloaded or not. */
+/** The Music column: what's playing (only while something is), as the PS3's icon under Music. */
+function nowPlayingItem(): Item[] {
+  const now = nowPlaying();
+  if (!now) return [];
+  return [{ id: "mu-now", label: [now.artist, now.album].filter(Boolean).join(" / "), sub: now.title, icon: "music", playing: now.paused ? "paused" : "on" }];
+}
+
+/** The Music column's soundtracks: each soundtrack you own as its own folder (with its album cover), downloaded or not. */
 function soundtrackItems(): Item[] {
   const list = soundtracks();
   if (!list.length) return [{ id: "st-none", label: "No soundtracks", icon: "info", description: "Soundtracks you own on Steam are listed here." }];
@@ -1189,8 +1199,11 @@ function albumItems(g: Game): Item[] {
   if (!album.tracks.length)
     return [{ id: "sta-none", label: "No track list", icon: "info", description: "Open it in Steam to download it.", run: () => openGamePage(g) }];
   const now = nowPlaying();
+  // (the downloaded ones are what plays on from whichever's picked)
+  const here_ = (t: Track) => t.path !== null;
+  const queue = album.tracks.filter(here_).map((t) => ({ path: t.path!, title: t.title, album: g.name }));
   return album.tracks.map((t, i) => {
-    const here = now?.appid === g.appid && now.index === i;
+    const here = !!t.path && now?.path === t.path;
     const state = here
       ? now!.paused
         ? "Paused"
@@ -1203,7 +1216,7 @@ function albumItems(g: Game): Item[] {
       label: t.title,
       icon: here && !now!.paused ? "play" : "music",
       description: state || undefined,
-      run: t.path ? () => void playTrack(g.appid, i) : () => openGamePage(g),
+      run: t.path ? () => playSong(queue, queue.findIndex((q) => q.path === t.path)) : () => openGamePage(g),
     };
   });
 }
@@ -1376,6 +1389,27 @@ function videoItem(v: Video): Item {
       art: v.file!.thumb ? [v.file!.thumb] : undefined,
     };
 }
+
+/** Settings > Music Settings: the folders searched for songs. */
+const musicFolder: Item = {
+  id: "s-music",
+  label: "Music Settings",
+  icon: "musicSettings",
+  children: () => [
+    { id: "mus-add", label: "Add Folder", description: "Choose another folder to look for music in.", icon: "folder", run: () => void addMusicFolder() },
+    { id: "mus-music", label: "Music", sub: "Always searched", icon: "folder" },
+    ...getSettings().musicFolders.map((path) => ({
+      id: `mus:${path}`,
+      label: path.slice(path.lastIndexOf("/") + 1) || path,
+      sub: path,
+      icon: "folder" as IconName,
+      options: {
+        label: "Options",
+        actions: () => [{ id: "remove", label: "Remove Folder", icon: "setting" as IconName, run: () => removeMusicFolder(path) }],
+      },
+    })),
+  ],
+};
 
 /** Settings > Video Settings: the folders scanned for videos. */
 const videoFolder: Item = {
@@ -1812,7 +1846,7 @@ export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorit
   const recent = recentGames(false); // (most recently played first)
   const coming = new Set(downloadingApps());
   const arriving = (g: Game) => !g.installed && coming.has(g.appid);
-  const movedTo = (id: MovedTo) => recent.filter((g) => s.movedGames[g.appid] === id).map((g) => gameItem(g, id));
+  const movedTo = (id: MovedTo) => movedItems(id, recent);
   const listening = movedTo("music");
   // (games running stay at the top of the Game column)
   const open = runningIds().flatMap((id) => gameByAppid(id) ?? []);
@@ -1840,7 +1874,7 @@ export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorit
     },
     settingsCategory(),
     screenshotsCategory(),
-    { id: "music", label: "Soundtracks", icon: "music", items: [...listening, ...(listening.length && !soundtracks().length ? [] : soundtrackItems())] },
+    musicCategory(listening),
     { id: "video", label: "Video", icon: "video", items: [...videoItems(), ...movedTo("video")] },
     {
       id: "game",
@@ -1977,6 +2011,7 @@ export const settingsCategory = (): Category => ({
     pluginUpdateItem(),
     ...withBadge([
       videoFolder,
+      musicFolder,
       systemFolder,
       themeFolder,
       dateTimeFolder,
@@ -1990,6 +2025,17 @@ export const settingsCategory = (): Category => ({
       { id: "s-all", label: "All Settings", icon: "settings", run: sys.go("/settings") },
     ]),
   ],
+});
+
+/** The games moved to another column, most recently played first. */
+const movedItems = (id: MovedTo, recent: Game[] = recentGames(false)) => recent.filter((g) => getSettings().movedGames[g.appid] === id).map((g) => gameItem(g, id));
+
+/** The Music column alone (rebuilt as songs start, change and stop). `listening`: games moved there. */
+export const musicCategory = (listening: Item[] = movedItems("music")): Category => ({
+  id: "music",
+  label: "Music",
+  icon: "music",
+  items: [...nowPlayingItem(), ...listening, ...(listening.length && !soundtracks().length ? [] : soundtrackItems())],
 });
 
 /** The Screenshots column alone (rebuilt as screenshots are taken, uploaded or deleted). */

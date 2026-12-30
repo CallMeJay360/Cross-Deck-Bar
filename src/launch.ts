@@ -16,7 +16,7 @@ import { closeSteamNotices, dropSteamNotices, Notice, noticesFor, noticesRead, n
 import { endOtherSession, holdOtherSession, OTHER_SESSION, otherSessionText } from "./otherSession";
 import { getSettings } from "./settings";
 import { loadStartupSound, muteSteamSounds, playSound, playStartupChime } from "./sound";
-import { stopSoundtrack } from "./soundtracks";
+import { stopPlayer } from "./player";
 import { steamText } from "./steamText";
 import { inGamescope, mainHistory } from "./system";
 
@@ -229,7 +229,7 @@ export function setJoinInstaller(offer: (g: Game) => boolean) {
 export function runLaunch(g: Game, start?: () => void): boolean {
   if (!start) return launchGame(g);
   musicStop();
-  stopSoundtrack();
+  stopPlayer();
   try {
     start();
     return true;

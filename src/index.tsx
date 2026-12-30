@@ -8,7 +8,7 @@ import { lastTrophyAppid, TROPHY_ROUTE } from "./library";
 import { watchDiscordDms } from "./discordInbox";
 import { HOME_ROUTE, IN_GAME_ROUTE, watchSteamButton, xmbForAsking } from "./ingame";
 import { musicStop } from "./music";
-import { stopSoundtrack } from "./soundtracks";
+import { stopPlayer } from "./player";
 import { patchNotifications } from "./notifications";
 import { SafeBoundary } from "./safety";
 import { arrivedAsUpdate, checkSelfUpdate, installSelfUpdate, OFFLINE, selfUpdate, updateAvailable, useSelfUpdate, watchSelfUpdate } from "./selfUpdate";
@@ -264,7 +264,7 @@ function startXmb(replaced: boolean): () => void {
   const unwatchOff = subscribeSettings(() => {
     if (getSettings().enabled) return;
     musicStop();
-    stopSoundtrack();
+    stopPlayer();
   });
   const stopGlyphs = startControllerGlyphs();
   const unpatchSounds = patchSteamSounds();
@@ -300,7 +300,7 @@ function startXmb(replaced: boolean): () => void {
     unwatchShuffle();
     routerHook.removePatch(IN_GAME_ROUTE, inGamePatch);
     musicStop();
-    stopSoundtrack();
+    stopPlayer();
     dropOrder();
     stopGlyphs();
     unpatchSounds();

@@ -108,7 +108,7 @@ import { useBannerShowing } from "../notifications";
 import onlinePng from "../icons/online.png";
 import { useSelfUpdate } from "../selfUpdate";
 import { PluginUpdateScreen } from "./PluginUpdateScreen";
-import { GAME_GROUPS, GAME_SORTS, SHOT_VIEWS, VIDEO_GROUPS, buildCategories, callFriend, Category, friendsCategory, inGameCategories, inGameId, Item, letterFrom, GAME_COLUMNS, GameColumn, columnOf, folderView, screenshotsCategory, settingsCategory, SubOption, systemUpdateItem, pluginUpdateItem } from "./model";
+import { GAME_GROUPS, GAME_SORTS, SHOT_VIEWS, VIDEO_GROUPS, buildCategories, callFriend, Category, friendsCategory, inGameCategories, inGameId, Item, letterFrom, GAME_COLUMNS, GameColumn, columnOf, folderView, screenshotsCategory, musicCategory, settingsCategory, SubOption, systemUpdateItem, pluginUpdateItem } from "./model";
 import { LiveMark, RunMark } from "./RunMark";
 import { GameBadges } from "./GameBadges";
 import { useRunningGames } from "../running";
@@ -118,6 +118,9 @@ import { colourShuffleSecond } from "../shuffle";
 import { InstallProgress, installProgress, themeSwitching, useThemes } from "../themes";
 import { refreshWallpapers, useWallpapers } from "../wallpapers";
 import { useSoundtracks } from "../soundtracks";
+import { refreshMusic } from "../localMusic";
+import { usePlayer } from "../player";
+import { NowPlayingPanel, NowPlayingRing } from "./NowPlaying";
 import { allScreenshots, cloudScreenshotsAsked, refreshScreenshots, Shot, useScreenshots } from "../screenshots";
 import { allVideos, openClip, refreshVideos, useVideos, Video, videoUrl } from "../videos";
 import { CLIP_LIMIT_S, createClipLink, deleteVideo, sendClipToPhone, sendFileToPhone, sendToOtherDevice, shareVideoToChat, trimVideo } from "../videoActions";
@@ -279,6 +282,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
       void refreshScreenshots(); // (if they've changed, the columns are rebuilt with them: below)
       void refreshChatImages(); // (and pictures saved from chats)
       void refreshVideos(); // (and videos)
+      void refreshMusic(); // (and the Music folder's songs)
       void refreshSystemSettings(); // (so are the language, hostname and developer mode)
       void refreshBluetooth(); // (and the Bluetooth devices)
       void refreshCart(CART_AGAIN_MS); // (and how many are in the shopping cart)
@@ -307,6 +311,9 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   useEffect(() => void (shotsVer && rebuild("photo", screenshotsCategory)), [shotsVer]);
   const savedVer = useChatImages();
   useEffect(() => void (savedVer && rebuild("photo", screenshotsCategory)), [savedVer]);
+  // (and the Music column as a song starts, changes or stops: its icon there only while something plays)
+  const playerVer = usePlayer();
+  useEffect(() => void (playerVer && rebuild("music", musicCategory)), [playerVer]);
   const videosVer = useVideos();
   useEffect(() => void (videosVer && setCats(build(getSettings()))), [videosVer]);
   useEffect(() => rebuild("game", () => build(getSettings()).find((c) => c.id === "game")!), [running]);
@@ -389,6 +396,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   const [tuning, setTuning] = useState<Game | null>(null); // a game whose settings are open (△ > Game Settings)
   const [updating, setUpdating] = useState(false); // System Update, in place of the XMB
   const [pluginUpdating, setPluginUpdating] = useState(false); // (Cross-Deck-Bar Update)
+  const [controls, setControls] = useState(false); // (the music's small control panel)
   const [updateGoing, setUpdateGoing] = useState(false); // (one's being downloaded in it)
   const [viewing, setViewing] = useState(false); // the selected screenshot, full screen
   const [chatting, setChatting] = useState<number | null>(takeWantedChat); // the friend whose messages are shown (their account); from a message's banner, on it from the start
@@ -518,8 +526,8 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   const openIn = cats[Math.min(catIdx, cats.length - 1)].id;
   const folderVer: Record<string, unknown> = {
     game: `${collectionsVer}|${s.shownCollections.join()}|${JSON.stringify(s.gameFolderViews)}`, // (Collection Settings, and a collection sorted in the Collections folder)
-    settings: `${themesVer}|${wallpapersVer}|${systemVer}|${s.customTheme}|${s.wallpaper}|${s.videoFolders.join()}`,
-    music: soundtracksVer,
+    settings: `${themesVer}|${wallpapersVer}|${systemVer}|${s.customTheme}|${s.wallpaper}|${s.videoFolders.join()}|${s.musicFolders.join()}`,
+    music: `${soundtracksVer}|${playerVer}`,
     photo: `${shotsVer}|${savedVer}`,
     friends: `${inboxVer}|${callsVer}`,
     video: `${videosVer}|${s.videoGroup}`,
@@ -758,6 +766,12 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   // actions
   const activate = (it: Item | undefined) => {
     if (!it) return;
+    // (the now-playing icon comes in above: what you were on stays selected)
+    if (cat.id === "music" && !level) setSelIds((ids) => ({ ...ids, music: it.id }));
+    if (it.playing) {
+      playSound("open");
+      return setControls(true);
+    }
     if (it.friend && !it.notice && !it.friend.discord) {
       // (your profile, or a friend's)
       playSound("open");
@@ -1844,6 +1858,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   const addInput = useRef<MenuInput>(); // (and Add Friend)
   const compareInput = useRef<MenuInput>(); // (and Compare Trophies)
   const renameInput = useRef<MenuInput>(); // (and a collection's new name)
+  const controlsInput = useRef<MenuInput>(); // (and the music's small control panel)
   const partyInput = useRef<MenuInput>(); // (and Voice Chat)
   const askInput = useRef<MenuInput>(); // (and Decky's install question)
   const pairingInput = useRef<MenuInput>(); // (and the Remote Play PIN)
@@ -1852,7 +1867,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   const tuningInput = useRef<MenuInput>(); // (and a game's settings)
   const cartInput = useRef<MenuInput>(); // (the shopping cart likewise, while it's open)
   const storeInput = useRef<MenuInput>(); // (and the Store, the cart over it)
-  const passTo = pairing ? pairingInput : installAsk ? askInput : choosing ? chooseInput : holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : pluginUpdating ? pluginInput : chatting !== null ? chatInput : adding ? addInput : comparing ? compareInput : renaming ? renameInput : calling ? partyInput : setup ? setupInput : tuning ? tuningInput : undefined;
+  const passTo = pairing ? pairingInput : installAsk ? askInput : choosing ? chooseInput : holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : pluginUpdating ? pluginInput : controls ? controlsInput : chatting !== null ? chatInput : adding ? addInput : comparing ? compareInput : renaming ? renameInput : calling ? partyInput : setup ? setupInput : tuning ? tuningInput : undefined;
   const toMenu = (k: keyof MenuInput) => (passTo ? (e: any) => (storeAway() ? consume : (passTo.current?.[k] ?? consume))(e) : undefined);
   const idle = covered || passTo ? consume : undefined;
 
@@ -2003,7 +2018,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
                     sel={sel}
                     inFolder={inFolder}
                     hideValues={!!panel?.setting || !!panel?.plain} // (and your trophies and level, under your status list)
-                    hideText={!!panel} // (the help text under the selected one would run into the side panel)
+                    hideText={!!panel || controls} // (the help text under the selected one would run into the side panel)
                     zoom={zoom}
                     motion={motion}
                     held={carry && !carry.landing ? items[sel]?.id : undefined}
@@ -2013,6 +2028,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
                 {searching && <SearchField text={words.text} at={words.at} typing={typing} faded={!!panel} selected={onBox && !panel} kind={searchKind()} typed={typed} />}
               </div>
               {carry && <HeldGame carry={carry} column={cat.label} />}
+              {controls && <NowPlayingPanel left={COL_X - 34} top={SEL_TOP + GLYPH_SEL + 10} input={controlsInput} close={() => setControls(false)} />}
               {panel && swatch && <ColourPanel entries={panelItems} sel={panel.sel} swatch={swatch} />}
               {/* Plain lists of names: Theme (with Install above), Brightness, Deep Blacks. */}
               {panel && !swatch && plainList && (
@@ -2908,7 +2924,7 @@ function Row({
             className={on ? "xmb-glow" : undefined}
             style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}
           >
-            <Icon name={item.icon ?? "info"} size={glyphSel} badge={item.badge} />
+            {item.playing ? <NowPlayingRing size={glyphSel} paused={item.playing === "paused"} /> : <Icon name={item.icon ?? "info"} size={glyphSel} badge={item.badge} />}
           </div>
         )}
         {item.game && <RunMark appid={item.game.appid} scale={scale} />}
@@ -2933,10 +2949,12 @@ function Row({
       >
         {/* (with a value beside it, only as far as the value's column: a longer name scrolls while it's selected) */}
         {/* (a trophy's cup before its name, as on the PS3: dimmed until it's earned) */}
+        {/* (what's playing: its artist and album over its title, as on the PS3) */}
+        {item.playing && <div className="xmb-text" style={{ fontSize: on ? 17 : 14, opacity: 0.85 }}>{item.label}</div>}
         <div style={{ display: "flex", alignItems: "center", gap: on ? 8 : 6 }}>
           {item.trophy && <Cup tier={item.trophy.tier} size={zoom ? 20 : on ? 22 : 17} dim={!item.trophy.earned} />}
           <Marquee
-            text={item.label}
+            text={item.playing ? (item.sub ?? "") : item.label}
             on={on}
             className={on ? "xmb-text xmb-pulse" : "xmb-text"}
             style={{
@@ -2951,7 +2969,7 @@ function Row({
             <GameBadges game={item.game} />
           </div>
         )}
-        {(on || item.download || item.live) && sub && !hideText && (
+        {(on || item.download || item.live) && sub && !hideText && !item.playing && (
           // (the selected one's scrolls if it runs off the screen: how much room there is depends on the screen's shape)
           <div style={{ marginTop: 4, opacity: 0.8 }}>
             {on ? (

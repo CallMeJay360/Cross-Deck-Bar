@@ -36,6 +36,7 @@ const CATEGORY_PNG: Partial<Record<IconName, string>> = {
   photo: photoPng,
   search: searchPng,
   music: musicPng,
+  musicSettings: musicPng,
   video: videoPng,
   game: gamePng,
   network: networkPng,
@@ -110,6 +111,7 @@ export type IconName =
   | "check"
   | "theme"
   | "videoSettings"
+  | "musicSettings"
   | "setting";
 
 /** One edge of the Video icon's film, its left side at x: 13.5 wide, notched top and bottom, with three rounded holes. */
@@ -423,6 +425,7 @@ const GLYPHS: Record<Exclude<IconName, "setting">, JSX.Element> = {
   ),
   // The PS3 Theme Settings icon: a picture with the wave across it.
   videoSettings: <path fill="currentColor" d="M10 14h44v36H10zM18 20v10h28V20zm0 16v8h28v-8z" />,
+  musicSettings: <path fill="currentColor" d="M24 10l28-4v34a9 8 0 1 1-6-7.5V18l-16 2.3V48a9 8 0 1 1-6-7.5z" />,
   theme: (
     <g {...S}>
       <rect x="8" y="14" width="48" height="36" rx="3" />
@@ -497,7 +500,8 @@ const WRENCH_DISC = (
  */
 export function Icon({ name, size, badge, plain }: { name: IconName; size: number; badge?: boolean; plain?: boolean }) {
   // An installed PS3 theme's own icon (its settings icons already include the wrench disc), or the category's.
-  const themed = plain ? undefined : themeIcon(name);
+  // (Music Settings has the Music column's note, a theme's too, with the wrench over it)
+  const themed = plain ? undefined : themeIcon(name === "musicSettings" ? "music" : name);
   const wrenched = badge && !plain && !themed ? WRENCHED_PNG[name] : undefined;
   const src = themed ?? wrenched ?? (plain ? undefined : CATEGORY_PNG[name]);
   if (src) {
@@ -506,7 +510,7 @@ export function Icon({ name, size, badge, plain }: { name: IconName; size: numbe
     const px = wrenched ? size * 1.2 : size;
     const look = wrenched ? { margin: (size - px) / 2 } : undefined;
     const img = <img src={src} width={px} height={px} style={{ display: "block", objectFit: "contain", ...look }} />;
-    if (themed || wrenched || !badge) return img;
+    if ((themed && name !== "musicSettings") || wrenched || !badge) return img;
     return (
       <div style={{ position: "relative", width: size, height: size }}>
         {img}

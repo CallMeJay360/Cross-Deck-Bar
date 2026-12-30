@@ -333,6 +333,9 @@
     },
     load_soundtrack_audio: (path) => ({ data: toneWav(330 + 55 * Number(path.split("/").pop()[0])), mime: "audio/wav" }),
     // One installed PS3 theme (no art), slow to load so the "Please wait..." screen shows.
+    // Songs' tags: a made-up artist for the soundtracks' tracks.
+    list_music: async () => [],
+    music_tags: async (paths) => Object.fromEntries(paths.map((p) => [p, { title: '', artist: 'Darren Korb', album: '', number: 0, disc: 0, seconds: 0 }])),
     // Video files: two in Videos, and one in each folder added.
     list_videos: async (folders) =>
       ['/home/deck/Videos', '/home/deck/Videos', ...folders].map((dir, i) => ({ path: `${dir}/clip-${i + 1}.mp4`, name: `My video ${i + 1}`, size: (i + 1) * 48e6, album: dir.split('/').pop(), mtime: Math.floor(Date.now() / 1000) - (i + 2) * 86400 })),

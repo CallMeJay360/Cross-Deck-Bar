@@ -52,6 +52,10 @@ export interface Settings {
   gameFolderViews: Record<string, { sort?: "recent" | "az" | "za"; group?: "all" | "local" | "album" | "az" | "za" }>; // each Game column folder's own (△)
   shotView: "all" | "local" | "uploaded"; // which screenshots the Screenshots column lists (□)
   videoGroup: "all" | "album" | "game"; // how the Video column is grouped into folders (△ > Group Content, or □)
+  musicFolders: string[]; // folders searched for songs besides Music (Music Settings)
+  musicVolume: number; // the XMB's player, 1-9
+  musicRepeat: "off" | "all" | "one";
+  musicShuffle: boolean;
   videoFolders: string[]; // folders scanned for videos besides Videos (Video Settings)
   trophySort: "original" | "name" | "newest" | "oldest" | "unearned" | "grade"; // a game's trophies, in the XMB (△ > Sort By) and on the trophy page (□): as the game lists them, by name, by when earned (or those not yet earned first, then the latest earned), or rarest first
   music: boolean; // play the game's ThemeDeck track while it's selected
@@ -117,6 +121,10 @@ export const DEFAULTS: Settings = {
   discordOrder: "standard",
   gameFolderViews: {},
   shotView: "all",
+  musicFolders: [],
+  musicVolume: 9,
+  musicRepeat: "off",
+  musicShuffle: false,
   videoFolders: [],
   videoGroup: "all",
   trophySort: "original",

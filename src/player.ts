@@ -1,0 +1,203 @@
+// The XMB's music player: a queue (an album, or a folder's songs) with previous, next, pause, stop, repeat, shuffle
+// and volume. Playing pauses the per-game hover music; launching a game stops it.
+import { call } from "@decky/api";
+import { tagsOf, readTags } from "./localMusic";
+import { audioUrl, setMusicBlocked } from "./music";
+import { getSettings, updateSettings } from "./settings";
+import { signal } from "./signal";
+
+export interface Entry {
+  path: string;
+  title: string; // till its tags are read, or if it has none
+  album: string; // likewise
+}
+
+interface Playing {
+  queue: Entry[];
+  order: number[]; // the queue's indexes in the order they're played
+  at: number; // where in `order`
+  audio: HTMLAudioElement | null; // null while it loads
+  url: string;
+  paused: boolean;
+}
+let playing: Playing | null = null;
+let generation = 0;
+const changes = signal();
+const notify = changes.notify;
+// The next song, loaded while this one plays so it starts without a wait.
+let upcoming: { path: string; url: Promise<string> } | null = null;
+
+const load = (path: string) =>
+  call<[string, string[]], { data: string; mime: string } | null>("load_soundtrack_audio", path, getSettings().musicFolders).then((r) => {
+    if (!r) throw new Error("not readable");
+    return audioUrl(r.data, r.mime);
+  });
+
+function dropUpcoming() {
+  upcoming?.url.then(URL.revokeObjectURL, () => {});
+  upcoming = null;
+}
+
+function urlFor(path: string): Promise<string> {
+  if (upcoming?.path === path) {
+    const url = upcoming.url;
+    upcoming = null;
+    return url;
+  }
+  dropUpcoming();
+  return load(path);
+}
+
+/** What's playing (or paused), if anything. */
+export function nowPlaying() {
+  if (!playing) return null;
+  const e = playing.queue[playing.order[playing.at]];
+  const t = tagsOf(e.path);
+  return { path: e.path, title: t?.title || e.title, artist: t?.artist ?? "", album: t?.album || e.album, paused: playing.paused };
+}
+
+/** How far into the song, and how long it is (seconds; 0 while it loads). */
+export function progress(): { at: number; of: number } {
+  const a = playing?.audio;
+  return { at: a?.currentTime || 0, of: a && isFinite(a.duration) ? a.duration : 0 };
+}
+
+const volume = () => Math.max(1, Math.min(9, getSettings().musicVolume)) / 9;
+
+function silence() {
+  const p = playing;
+  if (!p?.audio) return;
+  p.audio.pause();
+  p.audio.removeAttribute("src");
+  p.audio.load();
+  URL.revokeObjectURL(p.url);
+  p.audio = null;
+}
+
+export function stopPlayer() {
+  generation++;
+  dropUpcoming();
+  if (!playing) return;
+  silence();
+  playing = null;
+  setMusicBlocked(false);
+  notify();
+}
+
+/** The place after `at` in the order (-1: that was the last), going round with Repeat on All. */
+const after = (p: Playing, at: number) => (at + 1 < p.order.length ? at + 1 : getSettings().musicRepeat === "all" ? 0 : -1);
+
+/** Load and play the song at `playing.at`. */
+async function start() {
+  const p = playing!;
+  const gen = ++generation;
+  silence();
+  const e = p.queue[p.order[p.at]];
+  notify();
+  void readTags([e.path]).then(notify);
+  let url: string;
+  try {
+    url = await urlFor(e.path);
+  } catch (err) {
+    console.warn("[DeckyXMB] couldn't load the song", err);
+    if (gen === generation) stopPlayer();
+    return;
+  }
+  if (gen !== generation) return URL.revokeObjectURL(url);
+  const audio = document.createElement("audio");
+  audio.src = url;
+  audio.volume = volume();
+  audio.addEventListener("ended", () => {
+    if (playing?.audio !== audio) return;
+    if (getSettings().musicRepeat === "one") {
+      audio.currentTime = 0;
+      audio.play().catch(() => {});
+      return;
+    }
+    const next = after(p, p.at);
+    if (next < 0) return stopPlayer();
+    p.at = next;
+    void start();
+  });
+  p.audio = audio;
+  p.url = url;
+  if (!p.paused) audio.play().catch((err) => console.warn("[DeckyXMB] music playback blocked", err));
+  notify();
+  const next = after(p, p.at);
+  const path = next >= 0 ? p.queue[p.order[next]].path : null;
+  if (path && path !== e.path && upcoming?.path !== path) {
+    dropUpcoming();
+    upcoming = { path, url: load(path) };
+    upcoming.url.catch(() => {}); // a failure shows when it's played
+  }
+}
+
+/** The queue's indexes in order, or mixed up with `first` leading. */
+function ordering(length: number, first: number, mixed: boolean): number[] {
+  const all = Array.from({ length }, (_, i) => i);
+  if (!mixed) return all;
+  const rest = all.filter((i) => i !== first);
+  for (let i = rest.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [rest[i], rest[j]] = [rest[j], rest[i]];
+  }
+  return [first, ...rest];
+}
+
+/** ✕ on a song: play it, the rest of its list after it (or pause / resume it if it's the one playing). */
+export function playSong(queue: Entry[], index: number) {
+  if (nowPlaying()?.path === queue[index].path) return togglePause();
+  const order = ordering(queue.length, index, getSettings().musicShuffle);
+  silence();
+  playing = { queue, order, at: order.indexOf(index), audio: null, url: "", paused: false };
+  setMusicBlocked(true);
+  void start();
+}
+
+export function togglePause() {
+  if (!playing) return;
+  playing.paused = !playing.paused;
+  if (playing.paused) playing.audio?.pause();
+  else playing.audio?.play().catch(() => {});
+  notify();
+}
+
+/** The next song, or back: to this one's start, or if it has only just begun, the one before. */
+export function skip(way: 1 | -1) {
+  if (!playing) return;
+  if (way < 0 && progress().at > 3 && playing.audio) {
+    playing.audio.currentTime = 0;
+    return notify();
+  }
+  const n = playing.order.length;
+  playing.at = (playing.at + way + n) % n;
+  playing.paused = false;
+  void start();
+}
+
+export function cycleRepeat() {
+  const next = { off: "all", all: "one", one: "off" } as const;
+  updateSettings({ musicRepeat: next[getSettings().musicRepeat] });
+  notify();
+}
+
+export function toggleShuffle() {
+  const mixed = !getSettings().musicShuffle;
+  updateSettings({ musicShuffle: mixed });
+  if (playing) {
+    const cur = playing.order[playing.at];
+    playing.order = ordering(playing.queue.length, cur, mixed);
+    playing.at = playing.order.indexOf(cur);
+    dropUpcoming();
+  }
+  notify();
+}
+
+export function changeVolume(by: 1 | -1) {
+  updateSettings({ musicVolume: Math.max(1, Math.min(9, getSettings().musicVolume + by)) });
+  if (playing?.audio) playing.audio.volume = volume();
+  notify();
+}
+
+/** Re-renders when what's playing changes; returns a counter that changes with it. */
+export const usePlayer = changes.use;

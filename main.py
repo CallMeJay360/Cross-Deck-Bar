@@ -16,6 +16,7 @@ import retro  # py_modules/retro.py: RetroAchievements, for games Emuchievements
 import friendtrophies  # py_modules/friendtrophies.py: when a friend unlocked each achievement, from their public page
 import badges  # py_modules/badges.py: level progress, from an account's public badges page
 import selfupdate  # py_modules/selfupdate.py: the plugin's own updates, from its GitHub releases
+import localmusic  # py_modules/localmusic.py: the Music folder's songs
 import soundtracks  # py_modules/soundtracks.py: Steam soundtracks
 import steamhunters  # py_modules/steamhunters.py: which achievements came with which DLC
 import wallpapers  # py_modules/wallpapers.py: Wallpaper Engine's Video and Web wallpapers
@@ -446,8 +447,25 @@ def _get_soundtrack(appid: int):
 AUDIO_MIME = {".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".m4a": "audio/mp4", ".flac": "audio/flac", ".wav": "audio/wav"}
 
 
-def _load_soundtrack_audio(path: str):
-    if not soundtracks.is_music_file(soundtracks.steam_root(decky.DECKY_USER_HOME), path):
+def _list_music(folders: list) -> list:
+    return localmusic.songs(decky.DECKY_USER_HOME, folders)
+
+
+def _is_song(path: str, folders: list) -> bool:
+    """A soundtrack's file or a listed song (nothing else is read)."""
+    if soundtracks.is_music_file(soundtracks.steam_root(decky.DECKY_USER_HOME), path):
+        return True
+    return any(s["path"] == path for s in _list_music(folders))
+
+
+def _music_tags(paths: list, folders: list) -> dict:
+    listed = {s["path"] for s in _list_music(folders)}
+    root = soundtracks.steam_root(decky.DECKY_USER_HOME)
+    return localmusic.tags([p for p in paths if p in listed or soundtracks.is_music_file(root, p)])
+
+
+def _load_soundtrack_audio(path: str, folders: list):
+    if not _is_song(path, folders):
         return None
     data = _read_b64(path)
     return {"data": data, "mime": AUDIO_MIME[os.path.splitext(path)[1].lower()]} if data else None
@@ -731,9 +749,17 @@ class Plugin:
         """A soundtrack's tracks (Steam's list, downloaded or not) and their files once downloaded."""
         return await asyncio.to_thread(_get_soundtrack, appid)
 
-    async def load_soundtrack_audio(self, path: str):
-        """A downloaded track's audio, base64 (only files in a library's steamapps/music)."""
-        return await asyncio.to_thread(_load_soundtrack_audio, path)
+    async def load_soundtrack_audio(self, path: str, folders: list):
+        """A song's audio, base64 (only soundtrack files and songs in the searched folders)."""
+        return await asyncio.to_thread(_load_soundtrack_audio, path, folders if isinstance(folders, list) else [])
+
+    async def list_music(self, folders: list):
+        """Songs: those in the Music folder and in the folders added in Music Settings."""
+        return await asyncio.to_thread(_list_music, folders if isinstance(folders, list) else [])
+
+    async def music_tags(self, paths: list, folders: list):
+        """Listed songs' tags."""
+        return await asyncio.to_thread(_music_tags, paths, folders if isinstance(folders, list) else [])
 
     async def list_videos(self, folders: list):
         """Video files: those in the Videos folder and in the folders added in Video Settings."""

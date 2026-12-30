@@ -8,7 +8,7 @@ import { formatDate } from "./datetime";
 import { appRunning } from "./ingame";
 import { isPaused } from "./running";
 import { musicStop } from "./music";
-import { stopSoundtrack } from "./soundtracks";
+import { stopPlayer } from "./player";
 import { getSettings, Settings, updateSettings } from "./settings";
 import { save, saved } from "./saved";
 import { useEffect } from "react";
@@ -217,7 +217,7 @@ export function collections(): Collection[] {
 /** Starts a game; false if it couldn't be (its page is opened instead). */
 export function launchGame(g: Game): boolean {
   musicStop();
-  stopSoundtrack();
+  stopPlayer();
   try {
     SteamClient.Apps.RunGame(g.gameid, "", -1, 100);
     return true;

@@ -3,7 +3,7 @@ import { InstallAskScreen } from "./InstallAskScreen";
 import { usePairing } from "../pairing";
 import { PairingScreen, StartChoiceScreen } from "./RemotePlayScreens";
 import { openKeyboard, typeInto } from "../keyboard";
-import { newSearch, searchQuery, setSearchQuery } from "../search";
+import { newSearch, nextSearchKind, searchKind, searchQuery, setSearchQuery } from "../search";
 import { FIELD, SearchField } from "./SearchField";
 import { Focusable, GamepadButton } from "@decky/ui";
 import { ComponentProps, CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -527,21 +527,24 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   useEffect(() => void (cat.id === "friends" && canPlayTogether()), [cat.id]);
   useEffect(() => (cat.id === "friends" ? watchCalls() : undefined), [cat.id]);
   const picked = cat.items.findIndex((it) => it.id === (carry ? `${carry.to}:${carry.item.game!.appid}` : selIds[cat.id]));
-  // (nothing picked yet: the first, or in the Game column the one under Search for Game)
+  // (nothing picked yet: the first, or in the Game column the one under Search)
   const rootSel = picked >= 0 ? picked : cat.items[0]?.search && cat.items.length > 1 ? 1 : 0;
   const level = stack[stack.length - 1];
   const items = level ? level.items : cat.items;
   // A folder of screenshots shows them as the PS3's grid of pictures, three to a row.
   const grid = !!level && items.length > 0 && items.every((it) => it.picture);
   const sel = level ? level.sel : rootSel;
-  const current: Item | undefined = items[sel];
+  // Search: its text box is the row over what's found; selected (as it opens), ✕ brings Steam's keyboard up.
+  const searching = !!level?.folder.search;
+  const [atBox, setAtBox] = useState(true);
+  const onBox = searching && (atBox || !items.length);
+  const current: Item | undefined = onBox ? undefined : items[sel];
   const placeRef = useRef<string>();
   placeRef.current = current?.id;
   useEffect(() => onPlace(() => (onScreen(rootRef.current) ? placeRef.current : undefined)), []);
   // △ on a folder in the Game column (All Games and those listed after it) chooses which folders it lists.
   const columnMenu = cat.id === "game" && !level && !!current?.children && !current.search;
-  // Search for Game: its text box's words, typed on Steam's keyboard (put away with ○, to go through what's found).
-  const searching = !!level?.folder.search;
+  // Search: its text box's words, typed on Steam's keyboard (put away with ○, to go through what's found).
   const [words, setWords] = useState(() => ({ text: searchQuery(), at: [...searchQuery()].length }));
   const wordsNow = useRef(words); // (keys can come quicker than it's drawn)
   const [typing, setTyping] = useState(false);
@@ -550,13 +553,15 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     hideKeys.current?.();
     hideKeys.current = null;
     setTyping(false);
+    setAtBox(false); // (to what's found, if anything is)
   };
+  const listAgain = () => setStack((st) => st.map((l) => (l.folder.search ? { ...l, items: l.folder.children!(), sel: 0 } : l)));
   const typed = (key: string) => {
     wordsNow.current = typeInto(wordsNow.current, key, SEARCH_LONGEST);
     setWords(wordsNow.current);
     if (wordsNow.current.text === searchQuery()) return; // (only the cursor moved)
     setSearchQuery(wordsNow.current.text);
-    setStack((st) => st.map((l) => (l.folder.search ? { ...l, items: l.folder.children!(), sel: 0 } : l)));
+    listAgain();
   };
   const startTyping = () => {
     if (hideKeys.current) return;
@@ -567,8 +572,10 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       closed: () => {
         hideKeys.current = null;
         setTyping(false);
+        setAtBox(false);
       },
     });
+    setAtBox(true);
     setTyping(true); // (without Steam's keyboard, a plugged-in one still types)
   };
   useEffect(() => () => hideKeys.current?.(), []);
@@ -735,9 +742,9 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         newSearch();
         wordsNow.current = { text: "", at: 0 };
         setWords(wordsNow.current);
+        setAtBox(true);
       }
       setStack([...stack, openLevel(memory, cat.id, stack, it, true)]);
-      if (it.search) startTyping();
     } else if (it.game) {
       const g = it.game;
       if (searching) {
@@ -1156,7 +1163,11 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         playSound("options");
         return current.dismiss();
       }
-      if (searching && !(e?.detail?.is_repeat || panel || switching || info || confirm || viewing || screen || card || carry)) return startTyping();
+      if (searching && !(e?.detail?.is_repeat || panel || switching || info || confirm || viewing || screen || card || carry)) {
+        playSound("options");
+        nextSearchKind();
+        return listAgain();
+      }
       // □ among your friends (with Steamcord): Steam's and Discord's mixed, or one before the other, or only one.
       if (cat.id === "friends" && !level && hasDiscordFriends() && !(e?.detail?.is_repeat || playing || carry || panel || switching || info || confirm || viewing || screen || card)) {
         playSound("options");
@@ -1260,7 +1271,16 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         return;
       }
       if (b === GamepadButton.DIR_UP || b === GamepadButton.DIR_DOWN) {
-        if (setSel(sel + (b === GamepadButton.DIR_DOWN ? 1 : -1))) playSound("move");
+        // (Search: up from the first found to the text box, and down from it again)
+        if (onBox) {
+          if (b === GamepadButton.DIR_DOWN && items.length) {
+            setAtBox(false);
+            playSound("move");
+          }
+        } else if (searching && b === GamepadButton.DIR_UP && sel === 0) {
+          setAtBox(true);
+          playSound("move");
+        } else if (setSel(sel + (b === GamepadButton.DIR_DOWN ? 1 : -1))) playSound("move");
       } else if (b === GamepadButton.DIR_LEFT || b === GamepadButton.DIR_RIGHT) {
         if (level) {
           // In a folder, ◀ backs out (as on the PS3); ▶ does nothing.
@@ -1281,6 +1301,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       if (confirm || panel || switching || info || viewing || screen || card || carry || playing) return;
       if (b === GamepadButton.BUMPER_LEFT || b === GamepadButton.BUMPER_RIGHT) {
         consume(e);
+        if (onBox) return;
         const by = b === GamepadButton.BUMPER_RIGHT ? 1 : -1;
         if (setSel(level?.folder.byLetter ? letterFrom(items, sel, by) : sel + 6 * by)) playSound("move");
       }
@@ -1675,7 +1696,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       onButtonUp={launching && !pairing ? holdAbort(false) : passTo ? undefined : h.up}
       onOKButton={toMenu("ok") ?? idle ?? h.ok}
       onOKActionDescription={
-        panel || !current?.game ? "Select" : s.gameConfirm === "launch" && current.game.installed ? (isRunning(current.game) ? "Resume" : current.game.streamed ? "Stream" : "Play") : "Open"
+        onBox && !panel ? "Type" : panel || !current?.game ? "Select" : s.gameConfirm === "launch" && current.game.installed ? (isRunning(current.game) ? "Resume" : current.game.streamed ? "Stream" : "Play") : "Open"
       }
       onCancelButton={toMenu("back") ?? idle ?? h.back}
       onCancelActionDescription={inFolder || confirm || panel || screen || card || chatting !== null || adding || calling || setup ? "Back" : undefined}
@@ -1683,7 +1704,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       onOptionsActionDescription={card ? undefined : (current?.options?.label ?? (current?.game || current?.picture || columnMenu || shotMenu || cat.id === "video" ? "Options" : undefined))}
       onMenuButton={toMenu("options") ?? idle ?? h.options}
       onSecondaryButton={toMenu("secondary") ?? (launching ? consume : h.secondary)}
-      onSecondaryActionDescription={current?.dismiss && !panel ? "Dismiss" : searching && !panel ? "Type" : level || panel ? undefined : cat.id === "game" ? "Group Content" : cat.id === "photo" ? "Change View" : cat.id === "video" ? "Group Content" : undefined}
+      onSecondaryActionDescription={current?.dismiss && !panel ? "Dismiss" : searching && !panel ? "Filter" : level || panel ? undefined : cat.id === "game" ? "Group Content" : cat.id === "photo" ? "Change View" : cat.id === "video" ? "Group Content" : undefined}
       style={{ position: "absolute", inset: 0, overflow: "hidden", background: inGame ? undefined : "#000" }}
     >
       <div
@@ -1776,10 +1797,10 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
                   <PictureGrid key={`f:${level!.folder.id}`} items={items} sel={sel} motion={motion} />
                 ) : (
                   // (searched: the rows gone by don't show over the text box)
-                  <div style={{ position: "absolute", inset: 0, clipPath: searching ? `inset(${FIELD.top + FIELD.height + 8}px 0 0 0)` : undefined }}>
+                  <div style={{ position: "absolute", inset: 0, clipPath: searching ? `inset(${FIELD.top + FIELD.height + 8}px 0 0 0)` : undefined, opacity: onBox ? 0.5 : 1 }}>
                   <Column
                     key={level ? `f:${level.folder.id}` : `c:${cat.id}`}
-                    empty={searching ? (words.text.trim() ? "No games found" : "") : undefined}
+                    empty={searching ? (words.text.trim() ? searchKind().none : "") : undefined}
                     items={items}
                     sel={sel}
                     inFolder={inFolder}
@@ -1790,7 +1811,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
                   />
                   </div>
                 )}
-                {searching && <SearchField text={words.text} at={words.at} typing={typing} faded={!!panel} empty={!items.length} typed={typed} />}
+                {searching && <SearchField text={words.text} at={words.at} typing={typing} faded={!!panel} selected={onBox && !panel} kind={searchKind()} typed={typed} />}
               </div>
               {carry && <HeldGame carry={carry} column={cat.label} />}
               {panel && swatch && <ColourPanel entries={panelItems} sel={panel.sel} swatch={swatch} />}

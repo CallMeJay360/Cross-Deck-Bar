@@ -47,6 +47,8 @@ export interface Collection {
 }
 
 const APP_TYPE_GAME = 1;
+const APP_TYPE_APPLICATION = 2;
+const APP_TYPE_TOOL = 4;
 const APP_TYPE_SHORTCUT = 1073741824;
 const APP_TYPE_MUSIC = 8192;
 const APP_TYPE_DEMO = 8; // demos, and free trials (Steam files those as demos)
@@ -149,6 +151,11 @@ export const gamesGot = () =>
   );
 
 export const allGamesByName = () => safe(() => toGames(allApps()).sort(byName), []);
+
+/** The software, or the tools, in your library (as Steam's library tells them apart), in order of name. */
+const ofType = (type: number) => safe(() => shown(collectionStore?.allAppsCollection).filter((a) => a?.app_type === type).map(toGame).sort(byName), []);
+export const softwareByName = () => ofType(APP_TYPE_APPLICATION);
+export const toolsByName = () => ofType(APP_TYPE_TOOL);
 
 /** Every game's app id (without making a Game of each). */
 export const allGameIds = (): number[] =>

@@ -261,6 +261,13 @@
     [312060, "FINAL FANTASY XIV Online Free Trial", 2, 300, true],
     [1190000, "Car Mechanic Simulator 2021 Demo", 30, 20, false],
   ].map(([appid, display_name, ago, mins, installed]) => ({ appid, display_name, app_type: 8, rt_last_time_played: now - ago * day, minutes_playtime_forever: mins, installed }));
+  // Software and tools, for Search's □.
+  const others = [
+    [431960, "Wallpaper Engine", 2, true],
+    [365670, "Blender", 2, false],
+    [1493710, "Proton Experimental", 4, true],
+    [228980, "Steamworks Common Redistributables", 4, true],
+  ].map(([appid, display_name, app_type, installed]) => ({ appid, display_name, app_type, rt_last_time_played: 0, minutes_playtime_forever: 0, installed }));
   // Soundtracks: one downloaded (its tracks play a short tone), one not.
   const music = [
     [9000001, "Hades Original Soundtrack", ["No Escape", "Out of Tartarus", "The Painful Way", "Mouth of Styx"], true],
@@ -377,7 +384,7 @@
     },
   };
   window.collectionStore = {
-    allAppsCollection: { allApps: [...games, ...demos] },
+    allAppsCollection: { allApps: [...games, ...demos, ...others] },
     GetCollection: (id) =>
       id === "type-games"
         ? { allApps: games }
@@ -678,7 +685,7 @@
   window.appDetailsStore ??= { RequestAppDetails: async (id) => ({ lDiskUsageBytes: (2 + (id % 40)) * 2 ** 30 }) };
   window.appStore = {
     GetAppOverviewByAppID: (id) => {
-      const g = [...games, ...demos].find((g) => g.appid === id);
+      const g = [...games, ...demos, ...others].find((g) => g.appid === id);
       const c = window.__compat?.(id) ?? 3;
       return g && Object.assign(g, { steam_deck_compat_category: c, steam_os_compat_category: c === 3 ? 2 : c === 1 ? 1 : 0 });
     },

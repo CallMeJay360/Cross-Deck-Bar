@@ -4,6 +4,11 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## Unreleased
 
+- **Search for Game** is now **Search** (at the top of the **Game** column), and it finds more than games:
+  - **□** switches between **All**, **Games**, **Software** and **Tools**. The box says which you're in, and what's listed changes with it, keeping what you've typed.
+  - It opens with the keyboard down: press ✕ on the box to type. ○ puts the keyboard away, and up from the first result goes back to the box.
+  - ✕ on a result opens its options, to play or install it.
+
 - The menu for the Steam button held has **Suspend System** under **Turn Off the System**, over the XMB and over a game. It asks first, then puts the system to sleep.
 
 ## 1.0.7
@@ -148,11 +153,12 @@ These appear only with the [Steamcord](https://github.com/Necrosiak/Steamcord) p
 - **Settings > System Settings > Battery Percentage** shows the charge beside it. Off to begin with.
 - Hidden on a system without a battery, and with the status bar turned off (**Clock** in Quick Access).
 
-### Search for Game
-- **Search for Game**, with a magnifying glass, at the top of the **Game** column. The column still opens on the item under it.
-- ✕ opens it with a text box and Steam's keyboard. Games from the whole library are listed as you type: each word typed has to start a word of the name ("creed" finds Assassin's Creed).
-- ○ puts the keyboard away so you can go through what was found; **□** brings it back (✕ too, while nothing's listed).
-- ✕ on a game found opens its options (Play or Install, and the rest).
+### Search
+- **Search**, with a magnifying glass, at the top of the **Game** column. The column still opens on the item under it.
+- ✕ opens it on an empty text box, with the keyboard down. ✕ on the box brings up Steam's keyboard. What matches is listed as you type: each word typed has to start a word of the name ("creed" finds Assassin's Creed).
+- **□** beside the box chooses what's searched: **All**, **Games**, **Software** or **Tools**. The empty box says which ("Search", "Game name", "Software name", "Tool name").
+- ○ puts the keyboard away so you can go through what was found. Up from the first one goes back to the box.
+- ✕ on one found opens its options (Play or Install, and the rest).
 
 ### Running games and Pause Games
 - Games that are running stay at the top of the **Game** column, with a pulsing light on the top left of their banner.

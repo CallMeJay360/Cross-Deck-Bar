@@ -173,7 +173,7 @@ export interface Item {
   children?: () => Item[]; // a folder: ✕ opens it as a nested column
   byLetter?: true; // (a folder in order of name: L1 R1 go through it a letter at a time)
   whileOpen?: () => () => void; // a folder: started as it's opened, the stop it returns called as it's left
-  search?: true; // Search for Game: a folder with a text box over it, listing what's found
+  search?: true; // Search: a folder with a text box over it, listing what's found
   startAt?: () => string | undefined; // a folder: the id of the item it opens on (✕ on it), not the one last selected
   choices?: Choices; // a setting: ✕ opens its options in the side panel
   friend?: Friend; // a Steam friend: drawn as a PS3 friend entry
@@ -1708,7 +1708,7 @@ export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorit
       label: "Game",
       icon: "game",
       items: [
-        { id: "search", label: "Search for Game", icon: "search" as const, search: true as const, children: () => foundGames().map((g) => gameItem(g, "search")) },
+        { id: "search", label: "Search", icon: "search" as const, search: true as const, children: () => foundGames().map((g) => gameItem(g, "search")) },
         gamesFolder("all", "All Games", "gamesFolder", allGamesByName),
         ...(fav ? [gamesFolder("favorite", fav.name, "star", fav.games)] : []),
         // (every demo, installed or not, if switched on; By Album has its own folder of them, below)

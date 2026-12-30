@@ -2724,7 +2724,7 @@ function PictureGrid({ items, sel, motion }: { items: Item[]; sel: number; motio
               overflow: "hidden",
               background: "rgba(0,0,0,.35)",
               border: on ? "2px solid rgba(255,255,255,.85)" : "1px solid rgba(255,255,255,.35)",
-              boxShadow: on ? "0 0 22px rgba(255,255,255,.35), 0 4px 14px rgba(0,0,0,.5)" : "0 3px 10px rgba(0,0,0,.4)",
+              boxShadow: on ? `${BOX_GLOW}, 0 4px 14px rgba(0,0,0,.5)` : "0 3px 10px rgba(0,0,0,.4)",
               opacity: on ? 1 : 0.85,
             }}
           >
@@ -2899,8 +2899,8 @@ function Row({
               borderRadius: (isGame ? 3 : 2) / scale,
               // (a cover's shadow follows its shape, for a picture that's see-through: the padlock's glass tile)
               ...(isGame
-                ? { boxShadow: on ? "0 0 24px rgba(255,255,255,.35)" : `0 ${2 / scale}px ${8 / scale}px rgba(0,0,0,.4)` }
-                : { filter: on ? "drop-shadow(0 0 12px rgba(255,255,255,.35))" : `drop-shadow(0 ${2 / scale}px ${4 / scale}px rgba(0,0,0,.4))` }),
+                ? { boxShadow: on ? BOX_GLOW : `0 ${2 / scale}px ${8 / scale}px rgba(0,0,0,.4)` }
+                : { filter: on ? COVER_GLOW : `drop-shadow(0 ${2 / scale}px ${4 / scale}px rgba(0,0,0,.4))` }),
             }}
             fallback={<GameTile name={item.label} />}
           />
@@ -3956,6 +3956,11 @@ function ColourPanel({ entries, sel, swatch }: { entries: PanelEntry[]; sel: num
     </PanelSheet>
   );
 }
+
+// The selected picture's glow. A plain blur fades to half at a rectangle's corners (they looked cut off on black), so
+// it's spread past the picture first; see-through covers, whose glow follows their shape, get a tight one under the wide.
+const BOX_GLOW = "0 0 24px 8px rgba(255,255,255,.23)";
+const COVER_GLOW = "drop-shadow(0 0 4px rgba(255,255,255,.35)) drop-shadow(0 0 12px rgba(255,255,255,.3))";
 
 const LIST_STEP = 27; // between names in a plain list (measured from the PS3's Theme list)
 const LIST_IMG = 24;

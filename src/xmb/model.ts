@@ -2230,7 +2230,7 @@ const installIt = {
 function appleItem(): Item {
   const st = appleState();
   const sub = !st ? "Checking for Apple Music…" : st.installing ? "Installing Sidra…" : !st.installed ? (st.failed ? "Couldn't install it" : "Not installed") : st.starting ? "Starting…" : getSettings().appleSignedIn ? `Playlists and albums  ·  ${st.running ? "Running" : "Not running"}` : "Sign in";
-  const item: Item = { id: "apple-music", label: "Apple Music", sub: `Experimental  ·  ${sub}`, icon: "appleMusic", apple: true };
+  const item: Item = { id: "apple-music", label: "Apple Music", sub, icon: "appleMusic", apple: true };
   if (!st || st.installing) return { ...item, ownSound: true, run: () => {} };
   if (!st.installed)
     return {

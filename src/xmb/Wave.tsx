@@ -5,6 +5,7 @@ import { DynamicBackground } from "../dynamic/DynamicBackground";
 import { activeTheme, Assets, sceneDrawn, stagedTheme, useThemes } from "../themes";
 import { brightnessOf, fadesToBlack, rgb, themeColor } from "./theme";
 import { LAUNCH_BLACK_MS, LAUNCH_SPARKS_MS } from "../launch";
+import { activeWallpaper, useWallpapers, Wallpaper } from "../wallpapers";
 
 /**
  * The background of every XMB screen: the wave in the user's theme colour, or an installed theme's.
@@ -36,11 +37,14 @@ export function ThemedWave({
 }) {
   const [s] = useSettings();
   useThemes();
+  useWallpapers();
   // An installed PS3 theme shows its own background instead of the wave: a dynamic
   // theme's animated scene, or its still image. While switching to a dynamic theme its
   // scene is built underneath, hidden, and carries on as the background once shown.
   const active = activeTheme();
   const incoming = stagedTheme();
+  // A Wallpaper Engine wallpaper takes the place of the theme and the wave.
+  const wallpaper = activeWallpaper();
   // Hidden, it carries on until it has faded out (stopped at once, it would be seen to freeze as it fades).
   const [stopped, setStopped] = useState(hidden);
   useEffect(() => {
@@ -87,8 +91,16 @@ export function ThemedWave({
     );
   };
   // One keyed list, so the incoming scene keeps its instance (and what it's drawn) when it's shown.
-  const layers = [layer(active, true)];
-  if (dark && active) {
+  const layers = [
+    wallpaper ? (
+      <div key={`we-${wallpaper.id}`} style={{ position: "absolute", inset: 0, background: "#000", opacity: dark ? 0 : 1, transition: `opacity ${dark ? LAUNCH_BLACK_MS : FADE_MS}ms ease-out`, filter: `brightness(${dim})` }}>
+        <WallpaperView wallpaper={wallpaper} still={(hidden && stopped) || covered} gone={hidden && stopped} />
+      </div>
+    ) : (
+      layer(active, true)
+    ),
+  ];
+  if (dark && (active || wallpaper)) {
     layers.push(
       <div key="sparks" style={{ position: "absolute", inset: 0 }}>
         <Wave color={themeColor(theme ?? s.theme, now)} light={dim} animate dark={dark} bare />
@@ -115,6 +127,23 @@ export function ThemedWave({
       <div style={{ position: "absolute", inset: 0, background: "#000", opacity: veil, transition: "opacity 450ms ease-out", pointerEvents: "none" }} />
     </>
   );
+}
+
+/**
+ * A Wallpaper Engine wallpaper, filling the screen. A video is paused while it isn't seen (`still`); a web page can't be
+ * paused, so it's taken down once it has faded from sight (`gone`). Neither makes a sound or takes the controller.
+ */
+function WallpaperView({ wallpaper, still, gone }: { wallpaper: Wallpaper; still: boolean; gone: boolean }) {
+  const video = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const v = video.current;
+    if (!v) return;
+    if (still) v.pause();
+    else void v.play().catch(() => {});
+  }, [still, wallpaper.url]);
+  const style = { position: "absolute", inset: 0, width: "100%", height: "100%", border: 0, pointerEvents: "none" } as const;
+  if (wallpaper.type === "video") return <video ref={video} src={wallpaper.url} muted loop playsInline style={{ ...style, objectFit: "cover" }} />;
+  return gone ? null : <iframe src={wallpaper.url} tabIndex={-1} sandbox="allow-scripts allow-same-origin" style={style} />;
 }
 
 const BLUR_HEIGHT = 360; // an animated theme's height in pixels while blurred

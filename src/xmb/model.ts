@@ -79,6 +79,7 @@ import {
 import { chatImages, deleteChatImage } from "../chatImages";
 import { allScreenshots, Shot } from "../screenshots";
 import { addAccount, loadAccounts, switchAccount } from "../accounts";
+import { allWallpapers, applyWallpaper, listedWallpapers, toggleListed } from "../wallpapers";
 import { MovedTo, getSettings, Settings, ThemeKey, updateSettings } from "../settings";
 import { albumTracks, nowPlaying, playTrack } from "../soundtracks";
 import * as sys from "../system";
@@ -186,6 +187,8 @@ export interface Item {
   notice?: true; // one of Notifications' or Chats': drawn as a friend entry, but ✕ answers it (not their profile)
   dismiss?: () => void; // □ takes it off the list
   actions?: () => Action[]; // ✕ opens these in the side panel
+  panel?: () => Action[]; // the same, read afresh as they change (switches), with `note` said under them
+  note?: string;
   value?: string; // shown in the value column, as a setting's is (Hostname)
   screen?: { title: string; icon: IconName; lines: () => Promise<[string, string][]>; pending?: () => [string, string][]; download?: number; art?: string[] }; // ✕ shows a PS3 information screen (System Information); pending: its lines till then; download: a download's own (its app id), art: its game's
   trophy?: { tier: Tier; earned: boolean }; // one of a game's trophies, listed in the XMB: its cup beside its name
@@ -207,6 +210,8 @@ export interface Action {
   confirm?: string; // ask before running (Forget)
   confirmScreen?: boolean; // ask it as the PS3 does turning off: the whole screen (a download's Cancel)
   select?: true; // does what ✕ on the item does (a download's Status: its information)
+  value?: string; // shown at the right of it, in a plain list (On / Off)
+  keepOpen?: boolean; // runs without closing the panel
   more?: SubOption[]; // its ▸ submenu, opened with ✕ or ▶ (a trophy's Sort By)
   zoom?: boolean; // while it's selected the list behind shows every row at full size, as the PS3 does under Sort By
   run: () => void;
@@ -483,6 +488,7 @@ export interface Choices {
   swatch?: (value: string) => string; // colour choices: shown as the PS3's colour squares
   brightness?: boolean; // the background fades to each option's brightness as it's selected (Brightness)
   plain?: boolean; // shown as a plain list of names (as Theme's and Colour's are), not the options panel
+  above?: () => Item | undefined; // a second head item, under head (Wallpaper Engine Settings)
   head?: Item; // shown as the PS3's plain list of names (Theme), with this apart above them (Install); ✕ opens it
   more?: (value: string) => SubOption[] | undefined; // an option's ▸ submenu, opened with ✕ or ▶ (Theme: Apply, Delete, Information)
   picture?: (value: string) => string | null | undefined; // shown while an option's submenu is open (a theme's preview)
@@ -519,6 +525,38 @@ function settingItem<K extends keyof Settings>(
   return { id, label, description, icon: "setting", choices };
 }
 
+const WALLPAPER = "we:"; // before a wallpaper's id among Theme's options
+
+/** Theme > Wallpaper Engine Settings: which of the downloaded wallpapers Theme lists. */
+const wallpaperSettings: Item = {
+  id: "th-wallpapers",
+  label: "Wallpaper Engine Settings",
+  icon: "setting",
+  note: "Wallpapers may affect performance and battery life.",
+  panel: () => {
+    const s = getSettings();
+    const toggle = (id: string, label: string, key: "wallpaperVideo" | "wallpaperWeb"): Action => ({
+      id,
+      label,
+      icon: "setting",
+      value: s[key] === "on" ? "On" : "Off",
+      keepOpen: true,
+      run: () => updateSettings({ [key]: s[key] === "on" ? "off" : "on" }),
+    });
+    return [
+      toggle("we-video", "Video Wallpapers", "wallpaperVideo"),
+      toggle("we-web", "Web Wallpapers", "wallpaperWeb"),
+      {
+        id: "we-choose",
+        label: "Choose Wallpapers",
+        icon: "setting",
+        more: allWallpapers().map((w) => ({ id: w.id, label: w.title, tick: true as const, checked: !s.wallpaperHidden.includes(w.id), run: () => toggleListed(w.id) })),
+        run: () => {},
+      },
+    ];
+  },
+};
+
 /** Theme Settings > Theme (as on the PS3): Install on its own above Original (the wave), then the installed PS3 themes. */
 function themePicker(): Item {
   return {
@@ -534,9 +572,17 @@ function themePicker(): Item {
         description: "Installs a PS3 theme (.p3t or .pkg). Choose a licence (.rap) for a theme that needs one.",
         run: () => void browseTheme(),
       },
-      options: [{ value: "", label: "Original" }, ...installedThemes().map((t) => ({ value: t.id, label: t.name, image: t.thumbData ?? undefined }))],
-      current: () => getSettings().customTheme,
-      set: (value) => void applyTheme(value),
+      above: () => (allWallpapers().length ? wallpaperSettings : undefined),
+      // (read as they're listed: wallpapers switched on or off, or newly downloaded)
+      get options() {
+        return [
+          { value: "", label: "Original" },
+          ...installedThemes().map((t) => ({ value: t.id, label: t.name, image: t.thumbData ?? undefined })),
+          ...listedWallpapers().map((w) => ({ value: WALLPAPER + w.id, label: w.title })),
+        ];
+      },
+      current: () => (getSettings().wallpaper ? WALLPAPER + getSettings().wallpaper : getSettings().customTheme),
+      set: (value) => (value.startsWith(WALLPAPER) ? applyWallpaper(value.slice(WALLPAPER.length)) : void applyTheme(value)),
       more: (value) => {
         const t = installedThemes().find((t) => t.id === value);
         if (!t) return undefined; // Original

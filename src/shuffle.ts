@@ -13,9 +13,9 @@ declare const SteamClient: any;
 /** A theme other than the one on show, if there is one (and Theme Shuffle is on). */
 export function shuffleTheme() {
   if (!getSettings().enabled || getSettings().themeShuffle !== "on" || themeSwitching() || installProgress()) return;
-  const current = getSettings().customTheme;
+  const current = getSettings().wallpaper ? null : getSettings().customTheme; // (a wallpaper on show: any theme is another)
   const others = ["", ...installedThemes().map((t) => t.id)].filter((id) => id !== current);
-  if (others.length) updateSettings({ customTheme: others[Math.floor(Math.random() * others.length)] });
+  if (others.length) updateSettings({ customTheme: others[Math.floor(Math.random() * others.length)], wallpaper: "" });
 }
 
 /** A colour other than the one on show, out of the squares (not Original), if Colour Shuffle is on. */

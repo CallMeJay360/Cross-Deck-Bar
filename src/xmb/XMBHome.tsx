@@ -116,6 +116,7 @@ import { glowColor, rgb, sheetColor, themeColor } from "./theme";
 import { ThemedWave } from "./Wave";
 import { colourShuffleSecond } from "../shuffle";
 import { InstallProgress, installProgress, themeSwitching, useThemes } from "../themes";
+import { refreshWallpapers, useWallpapers } from "../wallpapers";
 import { useSoundtracks } from "../soundtracks";
 import { allScreenshots, cloudScreenshotsAsked, refreshScreenshots, Shot, useScreenshots } from "../screenshots";
 import { allVideos, openClip, refreshVideos, useVideos, Video, videoUrl } from "../videos";
@@ -370,7 +371,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   // The side panel: a game's options (△ on a game) or a setting's choices.
   // sub: the selection in an option's ▸ submenu, while it's open (Theme > a theme > Apply, Delete, Information).
   // column: which folders the Game column lists (△ on one of its folders).
-  const [panel, setPanel] = useState<{ game?: Game; setting?: Item; actions?: PanelEntry[]; plain?: true; column?: true; sel: number; sub?: number } | null>(
+  const [panel, setPanel] = useState<{ game?: Game; setting?: Item; actions?: PanelEntry[]; plain?: true; column?: true; from?: Item; back?: Item; sel: number; sub?: number } | null>(
     null,
   );
   // A PS3 information screen (System Information): the XMB gives way to it; ✕ or ○ goes back.
@@ -507,6 +508,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   // the screenshots; in Network, a game's trophies (read as its folder in Trophy Collection opens). Only the column
   // the folders are open in is looked at (Trophy Collection's games aren't read again as a network scan goes on).
   const themesVer = useThemes();
+  const wallpapersVer = useWallpapers();
   const soundtracksVer = useSoundtracks();
   const trophiesVer = useTrophyLists();
   const downloadsVer = useDownloads();
@@ -516,7 +518,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   const openIn = cats[Math.min(catIdx, cats.length - 1)].id;
   const folderVer: Record<string, unknown> = {
     game: `${collectionsVer}|${s.shownCollections.join()}|${JSON.stringify(s.gameFolderViews)}`, // (Collection Settings, and a collection sorted in the Collections folder)
-    settings: `${themesVer}|${systemVer}|${s.customTheme}|${s.videoFolders.join()}`,
+    settings: `${themesVer}|${wallpapersVer}|${systemVer}|${s.customTheme}|${s.wallpaper}|${s.videoFolders.join()}`,
     music: soundtracksVer,
     photo: `${shotsVer}|${savedVer}`,
     friends: `${inboxVer}|${callsVer}`,
@@ -815,13 +817,17 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
         playSound("open");
         setPanel({ game: g, sel: gameSel });
       }
+    } else if (it.panel) {
+      playSound("open");
+      setPanel({ from: it, back: panel?.setting, plain: true, sel: 0 });
     } else if (it.actions) {
       playSound("open");
       setPanel({ actions: it.actions(), sel: 0, ...(it.notice ? { plain: true } : {}) }); // (Accept, Decline: the same small list as other options)
     } else if (it.choices) {
       playSound("open");
+      if (it.id === "th-theme") void refreshWallpapers(); // (any downloaded since)
       const at = it.choices.options.findIndex((o) => o.value === it.choices!.current());
-      setPanel({ setting: it, sel: Math.max(0, at) + (it.choices.head ? 1 : 0) });
+      setPanel({ setting: it, sel: Math.max(0, at) + (it.choices.head ? 1 : 0) + (it.choices.above?.() ? 1 : 0) });
     } else if (it.confirm) {
       playSound("dialog");
       // (The PS3's full-screen question starts on Yes; the small dialog on No.)
@@ -1141,7 +1147,9 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
     ];
   };
 
-  const panelItems: PanelEntry[] = panel?.actions
+  const panelItems: PanelEntry[] = panel?.from
+    ? panel.from.panel!()
+    : panel?.actions
     ? panel.actions
     : panel?.column
       ? [...folderRows(current?.folderView), ...(level ? [] : current?.collection ? collectionRows(current.collection) : gameColumnOptions(s))]
@@ -1167,7 +1175,9 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   const sheetGlow = sheetColor(previewTheme ?? s.theme, now);
 
   const closePanel = () => {
-    setPanel(null);
+    // (a panel opened from a list, Wallpaper Engine Settings from Theme: back to it)
+    const c = panel?.back?.choices;
+    setPanel(c ? { setting: panel!.back, sel: c.head ? 1 : 0 } : null);
     playSound("back");
   };
 
@@ -1993,6 +2003,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
                     sel={sel}
                     inFolder={inFolder}
                     hideValues={!!panel?.setting || !!panel?.plain} // (and your trophies and level, under your status list)
+                    hideText={!!panel} // (the help text under the selected one would run into the side panel)
                     zoom={zoom}
                     motion={motion}
                     held={carry && !carry.landing ? items[sel]?.id : undefined}
@@ -2008,6 +2019,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
                 <ListPanel
                   entries={panelItems}
                   sel={panel.sel}
+                  note={panel.from?.note}
                   sub={
                     subOptions && panel.sub !== undefined
                       ? { options: subOptions, sel: panel.sub, note: panelItems[panel.sel].moreNote, picture: panel.setting?.choices?.picture?.(panelItems[panel.sel].id) }
@@ -2587,6 +2599,7 @@ function Column({
   sel,
   inFolder,
   hideValues,
+  hideText,
   zoom = false,
   motion,
   held,
@@ -2597,6 +2610,7 @@ function Column({
   sel: number;
   inFolder: boolean;
   hideValues?: boolean;
+  hideText?: boolean; // no description under any row (a side panel's open)
   zoom?: boolean; // every row at full size (a trophy's Sort By selected)
   motion?: "open" | "close" | null;
   held?: string; // the one picked up: its place is left empty (HeldGame draws it)
@@ -2631,7 +2645,7 @@ function Column({
     <div ref={root} className={jumping ? "xmb-jump" : undefined}>
       {rows.map(
         ({ i, d }) =>
-          items[i].id !== held && <Row key={items[i].id} item={items[i]} d={d} x={x} inFolder={inFolder} hideValue={hideValues} zoom={zoom} games={games} motion={motion} sliding={jumping} />,
+          items[i].id !== held && <Row key={items[i].id} item={items[i]} d={d} x={x} inFolder={inFolder} hideValue={hideValues} hideText={hideText} zoom={zoom} games={games} motion={motion} sliding={jumping} />,
       )}
     </div>
   );
@@ -2755,6 +2769,7 @@ function Row({
   x,
   inFolder,
   hideValue,
+  hideText,
   zoom = false,
   games,
   motion,
@@ -2765,6 +2780,7 @@ function Row({
   x: number;
   inFolder: boolean;
   hideValue?: boolean;
+  hideText?: boolean;
   zoom?: boolean;
   games?: boolean; // (at full size, among games)
   motion?: "open" | "close" | null;
@@ -2935,7 +2951,7 @@ function Row({
             <GameBadges game={item.game} />
           </div>
         )}
-        {(on || item.download || item.live) && sub && (
+        {(on || item.download || item.live) && sub && !hideText && (
           // (the selected one's scrolls if it runs off the screen: how much room there is depends on the screen's shape)
           <div style={{ marginTop: 4, opacity: 0.8 }}>
             {on ? (
@@ -3881,7 +3897,8 @@ function settingOptions(item: Item, open: (it: Item) => void): PanelEntry[] {
     run: () => c.set(o.value),
   }));
   const head = c.head;
-  return head ? [{ id: head.id, label: head.label, icon: head.icon ?? "setting", head: true, run: () => open(head) }, ...options] : options;
+  const heads: PanelEntry[] = [head, c.above?.()].flatMap((h) => (h ? [{ id: h.id, label: h.label, icon: h.icon ?? "setting", head: true, run: () => open(h) }] : []));
+  return [...heads, ...options];
 }
 
 const SHEET_LEFT = 884; // where the side panels start (measured from the PS3)
@@ -4055,9 +4072,11 @@ function ListPanel({
   entries,
   sel,
   sub,
+  note,
 }: {
   entries: PanelEntry[];
   sel: number;
+  note?: string; // said under the list
   sub?: { options: SubOption[]; sel: number; picture: string | null | undefined; note?: string };
 }) {
   const heads = entries.filter((e) => e.head).length; // (they come first)
@@ -4118,6 +4137,11 @@ function ListPanel({
             </div>
           );
         })}
+        {note && !sub && (
+          <div style={{ position: "absolute", left: 11, width: 300, top: 40 + rowY(entries.length - 1) + LIST_STEP, fontSize: 14, lineHeight: 1.4 }} className="xmb-text">
+            {note}
+          </div>
+        )}
       </PanelSheet>
       {sub && (
         <PanelSheet>

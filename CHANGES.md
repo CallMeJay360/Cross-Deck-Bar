@@ -4,6 +4,8 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## Unreleased
 
+- **Wallpaper Engine backgrounds:** Video and Web wallpapers downloaded through Steam are listed in **Theme Settings > Theme**, and take the theme's place. **Wallpaper Engine Settings**, under Install, switches either kind off or picks which to list. Scene wallpapers can't be shown. They may affect performance and battery life.
+- With a side panel open, the description under the selected item is hidden, so it no longer runs into the panel.
 - The **Friends** list is more like the PS3's:
   - The selected card is shorter and taller, and has your or your friend's **Steam level** by a trophy star at the top right. **Settings > System Settings > Friend Card** shows the art of the game being played there instead.
   - An offline friend has a red dot with a white ✕ and **Last Sign-In**, when Steam says how long it's been.

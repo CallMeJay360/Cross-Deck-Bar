@@ -58,6 +58,10 @@ export interface Settings {
   dateFormat: DateFormat;
   timeFormat: TimeFormat;
   customTheme: string; // an installed PS3 theme's id; "" = Original (the wave)
+  wallpaper: string; // a Wallpaper Engine wallpaper's id, on show in place of the theme; "" = none
+  wallpaperVideo: "on" | "off"; // Video wallpapers listed in Theme
+  wallpaperWeb: "on" | "off"; // Web wallpapers listed in Theme
+  wallpaperHidden: string[]; // those unticked in Choose Wallpapers
   themeShuffle: "off" | "on"; // another theme as a game closes, the system wakes or Steam starts (shuffle.ts)
   colourShuffle: "off" | "on" | "minute"; // another colour at those times too; "minute": also each minute on the XMB
   brightness: string; // the background dimmed by this many steps: "0" (Normal) to "5" (-5)
@@ -119,6 +123,10 @@ export const DEFAULTS: Settings = {
   dateFormat: "DMY",
   timeFormat: "24h",
   customTheme: "",
+  wallpaper: "",
+  wallpaperVideo: "on",
+  wallpaperWeb: "on",
+  wallpaperHidden: [],
   themeShuffle: "off",
   colourShuffle: "off",
   brightness: "0",

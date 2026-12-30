@@ -20,6 +20,7 @@ import { patchSteamSounds } from "./sound";
 import { mainHistory, reloadHome } from "./system";
 import { dropCoverWhenDrawn, holdCover, xmbDrawn } from "./cover";
 import { initThemes } from "./themes";
+import { refreshWallpapers } from "./wallpapers";
 import { Icon } from "./xmb/icons";
 import { Glyph } from "./xmb/common";
 import { TrophyPage } from "./xmb/TrophyPage";
@@ -321,6 +322,7 @@ export default definePlugin(() => {
     console.warn("[DeckyXMB] an earlier copy not stopped", e);
   }
   void initThemes(initSettings(), shuffleAtStart);
+  void refreshWallpapers();
   // Everything that touches Steam's screens is put in only for Big Picture (Game Mode): desktop mode is left as it is.
   let first = true;
   const mode = whileInBigPicture(() => {

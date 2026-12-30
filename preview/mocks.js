@@ -339,6 +339,10 @@
     video_thumb: async () => null,
     delete_video: async () => true,
     trim_video: async () => "clip-1 (cut).mp4",
+    list_wallpapers: async () => [
+      { id: "1", title: "OG Xbox Dashboard Background", type: "web", url: "wallpaper-mock.html" },
+      { id: "2", title: "Colorful Matrix", type: "web", url: "wallpaper-mock.html?b" },
+    ],
     list_themes: async () => [
       ...(await localThemes()),
       {

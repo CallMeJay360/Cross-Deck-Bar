@@ -141,6 +141,7 @@ const SWITCH_MAX_MS = 10000;
  * theme has loaded, then comes back with it all in place (no icons popping in).
  */
 export async function applyTheme(id: string, again = false) {
+  if (getSettings().wallpaper) updateSettings({ wallpaper: "" }); // (the theme takes its place)
   const current = id === getSettings().customTheme;
   if (switching || (current && !again)) return;
   switching = true;

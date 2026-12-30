@@ -6,6 +6,7 @@ import { initSettings, updateSettings, useSettings } from "../src/settings";
 import { Banner, BANNER } from "../src/notifications";
 import { watchSteamButton } from "../src/ingame";
 import { initThemes } from "../src/themes";
+import { refreshWallpapers } from "../src/wallpapers";
 import { shuffleAtStart, watchThemeShuffle } from "../src/shuffle";
 import { requestTrophyList, setTrophyPageFromCollection, takeTrophyListRequest, trophyPageFromCollection } from "../src/library";
 import { startControllerGlyphs } from "../src/glyphs";
@@ -72,6 +73,7 @@ const DFL = (window as any).DFL;
 const ready = initSettings();
 void initThemes(ready, shuffleAtStart); // (as the plugin does: a reload here is Steam starting)
 watchThemeShuffle();
+void refreshWallpapers();
 watchSteamButton(); // (as the plugin does)
 startControllerGlyphs(); // (as the plugin does: here, on the preview page itself)
 ready.then(() => {

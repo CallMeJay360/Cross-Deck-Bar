@@ -18,6 +18,7 @@ import badges  # py_modules/badges.py: level progress, from an account's public 
 import selfupdate  # py_modules/selfupdate.py: the plugin's own updates, from its GitHub releases
 import soundtracks  # py_modules/soundtracks.py: Steam soundtracks
 import steamhunters  # py_modules/steamhunters.py: which achievements came with which DLC
+import wallpapers  # py_modules/wallpapers.py: Wallpaper Engine's Video and Web wallpapers
 
 
 def _settings_path() -> str:
@@ -687,6 +688,10 @@ class Plugin:
         downloads = os.path.join(home, "Downloads")
         return downloads if os.path.isdir(downloads) else home
 
+    async def list_wallpapers(self):
+        """The downloaded Wallpaper Engine wallpapers that can be shown, with their addresses."""
+        return await wallpapers.list_wallpapers(decky.DECKY_USER_HOME)
+
     async def list_themes(self):
         """Installed themes (their theme.json, plus their icon as a data URI), by name."""
         return await asyncio.to_thread(_list_themes)
@@ -811,7 +816,7 @@ class Plugin:
         pass
 
     async def _unload(self):
-        pass
+        wallpapers.stop()
 
     # No _uninstall: Decky runs it on every update too (it uninstalls the old version first), so anything
     # deleted there would be lost with each one.

@@ -42,3 +42,12 @@ export function toggleListed(id: string) {
 }
 
 export const useWallpapers = changes.use;
+
+// Moving through the XMB (D-pad or stick) moves a pointer over a Web wallpaper, for those that react to a mouse.
+export type Nudge = { dx: number; dy: number };
+const nudged = new Set<(n: Nudge) => void>();
+export const nudgeWallpaper = (dx: number, dy: number) => nudged.forEach((f) => f({ dx, dy }));
+export function onNudge(f: (n: Nudge) => void) {
+  nudged.add(f);
+  return () => void nudged.delete(f);
+}

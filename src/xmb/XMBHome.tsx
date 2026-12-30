@@ -116,7 +116,7 @@ import { glowColor, rgb, sheetColor, themeColor } from "./theme";
 import { ThemedWave } from "./Wave";
 import { colourShuffleSecond } from "../shuffle";
 import { InstallProgress, installProgress, themeSwitching, useThemes } from "../themes";
-import { refreshWallpapers, useWallpapers } from "../wallpapers";
+import { nudgeWallpaper, refreshWallpapers, useWallpapers } from "../wallpapers";
 import { useSoundtracks } from "../soundtracks";
 import { allScreenshots, cloudScreenshotsAsked, refreshScreenshots, Shot, useScreenshots } from "../screenshots";
 import { allVideos, openClip, refreshVideos, useVideos, Video, videoUrl } from "../videos";
@@ -1290,6 +1290,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
     dir: (e: any) => {
       const b = e.detail?.button;
       consume(e);
+      nudgeWallpaper(b === GamepadButton.DIR_RIGHT ? 1 : b === GamepadButton.DIR_LEFT ? -1 : 0, b === GamepadButton.DIR_DOWN ? 1 : b === GamepadButton.DIR_UP ? -1 : 0);
       if (carry) return b === GamepadButton.DIR_LEFT ? carryTo(-1) : b === GamepadButton.DIR_RIGHT ? carryTo(1) : undefined;
       if (switching || info || screen) return;
       if (playing) {

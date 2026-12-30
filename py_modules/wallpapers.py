@@ -12,11 +12,32 @@ APP_ID = "431960"  # Wallpaper Engine
 VIDEO_EXTS = (".mp4", ".webm", ".m4v", ".mov")
 
 # Given to a Web wallpaper before its own scripts: what Wallpaper Engine would do for it. Its settings are
-# handed over at their defaults, its audio listener hears silence, and nothing it plays makes a sound.
+# handed over at their defaults, its audio listener hears silence, and nothing it plays makes a sound. Each
+# move through the XMB arrives as a message, and glides a pointer on over it, as a mouse would.
 SHIM = """<script>(function () {
 var props = __PROPS__;
 var play = HTMLMediaElement.prototype.play;
 HTMLMediaElement.prototype.play = function () { this.muted = true; return play.apply(this, arguments); };
+var x = 0.5, y = 0.5, tx = 0.5, ty = 0.5, way = { x: 1, y: 1 }, gliding = false;
+function on(v, by, axis) {  // one step on, turning back at an edge so a long list keeps it moving
+  var next = v + by * way[axis];
+  if (next < 0.05 || next > 0.95) { way[axis] = -way[axis]; next = v + by * way[axis]; }
+  return next;
+}
+function glide() {
+  x += (tx - x) * 0.12; y += (ty - y) * 0.12;
+  var cx = x * innerWidth, cy = y * innerHeight, at = document.elementFromPoint(cx, cy) || document.body;
+  var o = { clientX: cx, clientY: cy, screenX: cx, screenY: cy, bubbles: true, view: window };
+  if (at) { at.dispatchEvent(new PointerEvent("pointermove", o)); at.dispatchEvent(new MouseEvent("mousemove", o)); }
+  gliding = Math.abs(tx - x) + Math.abs(ty - y) > 0.002;
+  if (gliding) requestAnimationFrame(glide);
+}
+window.addEventListener("message", function (e) {
+  if (e.source !== window.parent || !e.data || e.data.type !== "xmb-nudge") return;
+  if (e.data.dx) tx = on(tx, 0.14 * e.data.dx, "x");
+  if (e.data.dy) ty = on(ty, 0.1 * e.data.dy, "y");
+  if (!gliding) { gliding = true; requestAnimationFrame(glide); }
+});
 window.wallpaperRegisterAudioListener = function (f) { var a = new Array(128).fill(0); setInterval(function () { f(a); }, 100); };
 window.addEventListener("load", function () {
   setTimeout(function () {

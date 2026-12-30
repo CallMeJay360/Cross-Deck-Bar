@@ -1,5 +1,5 @@
 // The XMB's music player: a queue (an album, or a folder's songs) with previous, next, pause, stop, repeat, shuffle
-// and volume. Playing pauses the per-game hover music; launching a game stops it.
+// and volume. Playing pauses the per-game hover music; it keeps playing when a game starts.
 import { call } from "@decky/api";
 import { tagsOf, readTags } from "./localMusic";
 import { audioUrl, setMusicBlocked } from "./music";

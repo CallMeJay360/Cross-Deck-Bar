@@ -2,7 +2,7 @@
 
 On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCallum. By CallMeJay, made with help from Claude.
 
-## Unreleased
+## 1.0.8
 
 - **Spotify** is in **Music**, above your folders. **✕** offers to install it from the Discover store if you don't have it (then starts it), shows its sign-in QR code to scan with your phone, or opens Liked Songs, your playlists and albums; songs play with the XMB's own player while Spotify stays out of sight. It closes, and your own music stops, when you turn the plugin off, switch account, or go to Desktop Mode, and makes room, as your own music does, for a video or when you ring someone (**Video Music Volume Control**). **△** on it has **Close** (while it's running; **△** on the player, or **□** on its control panel, does the same), **Choose Executable** (a program or desktop shortcut of your own) and **Delete** (which also signs you out), and you can sort and group your music from it (**△** or **□**).
 - Coming back from Desktop Mode gets to the XMB sooner: Steam's home gives way to a brief black screen, without the Library showing in between.
@@ -44,7 +44,6 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 - Quitting a game from the XMB, starting or already playing, goes to black, then the XMB comes back as a PS3's does: the background first, then the categories and clock, then the column sliding down. The game's own artwork waits a few seconds, the theme seen first.
 - The XMB opened over a game (or while one is still coming) comes in as a PS3's does: the menu settles in from a little larger, the clock just after.
 - In Game Mode, a game that takes a while to show its window no longer shows Steam's loading logo and bottom bar after the XMB: the screen stays black till the game is in, with the clock turning in the corner if it's more than a few seconds. The same goes for the gap after Ubisoft Connect closes. Hold ○ to give the launch up, or press the Steam button for the XMB while it loads: it stays on top, the launcher and game seen behind it as their windows come, till you press it again. A tap of ○ no longer quits the game by way of Steam's hidden loading page.
-- A game that opens a web page before it starts (a first-time set-up) no longer leaves the launch running unseen, with the chime playing later by itself.
 - In Game Mode, a first-time installer that waits for input (the EA app's, say) is no longer left hidden behind the XMB: after a few seconds it's brought forward.
 - A game with more than one window (a launcher and the game, say): ✕ on it in the XMB over it lists them, the one on screen first, to switch to another.
 - **Collections**: switched on, the Game column has one **Collections** folder, not a row per collection. Inside, **Collection Settings** sets which of them get a folder of their own, with a game's art in it, under Group Content > By Album. Those stay with the Collections folder switched off. △ on one has **Open**, **Rename**, **Hide** and **Delete** (rename and delete change the collection in Steam), and □ groups what's in it.

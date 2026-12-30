@@ -16,6 +16,7 @@ export interface Tags {
   title: string;
   artist: string;
   album: string;
+  genre: string;
   number: number;
   disc: number;
   seconds: number;
@@ -96,6 +97,31 @@ export async function readCovers(paths: string[]): Promise<void> {
   } finally {
     covering = false;
   }
+}
+
+async function change<A extends unknown[]>(method: string, ...args: A) {
+  const done = await timeout(call<A, unknown>(method, ...args), WAIT_MS, method);
+  if (!done) throw new Error("not done");
+  return done;
+}
+
+export async function deleteSong(path: string) {
+  await change("delete_song", path, getSettings().musicFolders);
+  await refreshMusic();
+}
+
+export async function deleteMusicFolder(dir: string) {
+  await change("delete_music_folder", dir, getSettings().musicFolders);
+  await refreshMusic();
+}
+
+export async function renameMusicFolder(dir: string, name: string) {
+  const to = String(await change("rename_music_folder", dir, name, getSettings().musicFolders));
+  // (added folders at or under it moved with it, and so did how each was sorted)
+  const moved = (p: string) => (p === dir || p.startsWith(`${dir}/`) ? to + p.slice(dir.length) : p);
+  const { musicFolders, musicFolderViews } = getSettings();
+  updateSettings({ musicFolders: musicFolders.map(moved), musicFolderViews: Object.fromEntries(Object.entries(musicFolderViews).map(([k, v]) => [moved(k), v])) });
+  await refreshMusic();
 }
 
 const inHome = "/home/deck";

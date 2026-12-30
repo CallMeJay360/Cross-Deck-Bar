@@ -108,7 +108,7 @@ import { useBannerShowing } from "../notifications";
 import onlinePng from "../icons/online.png";
 import { useSelfUpdate } from "../selfUpdate";
 import { PluginUpdateScreen } from "./PluginUpdateScreen";
-import { GAME_GROUPS, GAME_SORTS, SHOT_VIEWS, VIDEO_GROUPS, buildCategories, callFriend, Category, friendsCategory, inGameCategories, inGameId, Item, letterFrom, GAME_COLUMNS, GameColumn, columnOf, folderView, screenshotsCategory, musicCategory, settingsCategory, SubOption, systemUpdateItem, pluginUpdateItem } from "./model";
+import { GAME_GROUPS, GAME_SORTS, SHOT_VIEWS, VIDEO_GROUPS, buildCategories, callFriend, Category, friendsCategory, inGameCategories, inGameId, Item, letterFrom, GAME_COLUMNS, GameColumn, columnOf, folderView, screenshotsCategory, musicCategory, MUSIC_GROUPS, MUSIC_SORTS, musicView, settingsCategory, SubOption, systemUpdateItem, pluginUpdateItem } from "./model";
 import { LiveMark, RunMark } from "./RunMark";
 import { GameBadges } from "./GameBadges";
 import { useRunningGames } from "../running";
@@ -118,8 +118,8 @@ import { colourShuffleSecond } from "../shuffle";
 import { InstallProgress, installProgress, themeSwitching, useThemes } from "../themes";
 import { refreshWallpapers, useWallpapers } from "../wallpapers";
 import { useSoundtracks } from "../soundtracks";
-import { refreshMusic, useLocalMusic } from "../localMusic";
-import { usePlayer } from "../player";
+import { deleteMusicFolder, deleteSong, refreshMusic, renameMusicFolder, useLocalMusic } from "../localMusic";
+import { nowPlaying, stopPlayer, usePlayer } from "../player";
 import { NowPlayingPanel, NowPlayingRing } from "./NowPlaying";
 import { allScreenshots, cloudScreenshotsAsked, refreshScreenshots, Shot, useScreenshots } from "../screenshots";
 import { allVideos, openClip, refreshVideos, useVideos, Video, videoUrl } from "../videos";
@@ -433,7 +433,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
       }),
     [],
   );
-  const [renaming, setRenaming] = useState<Collection | "new" | null>(null); // a collection being named: renamed (△ > Rename), or a new one
+  const [renaming, setRenaming] = useState<Collection | "new" | { folder: string; name: string } | null>(null); // a collection being named: renamed (△ > Rename), or a new one; or a music folder
   useEffect(() => onNewCollection(() => onScreen(rootRef.current) && setRenaming("new")), []);
   const [calling, setCalling] = useState<false | "steam" | "discord">(false); // Party Chat's call screens
   useEffect(
@@ -534,7 +534,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   const folderVer: Record<string, unknown> = {
     game: `${collectionsVer}|${s.shownCollections.join()}|${JSON.stringify(s.gameFolderViews)}`, // (Collection Settings, and a collection sorted in the Collections folder)
     settings: `${themesVer}|${wallpapersVer}|${systemVer}|${s.customTheme}|${s.wallpaper}|${s.videoFolders.join()}|${s.musicFolders.join()}`,
-    music: `${soundtracksVer}|${playerVer}|${songsVer}`,
+    music: `${soundtracksVer}|${playerVer}|${songsVer}|${JSON.stringify(s.musicFolderViews)}`,
     photo: `${shotsVer}|${savedVer}`,
     friends: `${inboxVer}|${callsVer}`,
     video: `${videosVer}|${s.videoGroup}`,
@@ -1137,6 +1137,72 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
     updateSettings({ gameFolderViews: { ...getSettings().gameFolderViews, [id]: { ...view, group } } });
     showBanner(label, "game");
   };
+  // △ on a music folder: how what's in it is sorted and grouped above, then Information, and for one on disk Rename and Delete.
+  const musicFailed = (what: string) => (e: unknown) => {
+    console.warn(`[DeckyXMB] ${what}`, e);
+    showBanner(what, "music");
+  };
+  /** Stops the player if what it's playing is about to be moved or deleted. */
+  const stopIfPlaying = (path: string) => {
+    const now = nowPlaying()?.path;
+    if (now === path || now?.startsWith(`${path}/`)) stopPlayer();
+  };
+  const chooseMusicView = (key: string, change: Partial<ReturnType<typeof musicView>>) =>
+    updateSettings({ musicFolderViews: { ...getSettings().musicFolderViews, [key]: { ...musicView(key), ...change } } });
+  const nextMusicGroup = (key: string) => {
+    const [group, label] = MUSIC_GROUPS[(MUSIC_GROUPS.findIndex(([g]) => g === musicView(key).group) + 1) % MUSIC_GROUPS.length];
+    chooseMusicView(key, { group });
+    showBanner(label, "music");
+  };
+  const musicRows = (item: Item): PanelEntry[] => {
+    const { key, groups, dir } = item.musicFolder!;
+    const view = musicView(key);
+    return [
+      { id: "sort", label: "Sort By", icon: "setting", head: true, zoom: true, more: MUSIC_SORTS.map(([sort, label]) => ({ id: sort, label, checked: view.sort === sort, run: () => chooseMusicView(key, { sort }) })), run: () => {} },
+      ...(groups
+        ? [{ id: "group", label: "Group Content", icon: "setting" as const, head: true, zoom: true, square: true, more: MUSIC_GROUPS.map(([group, label]) => ({ id: group, label, checked: view.group === group, run: () => chooseMusicView(key, { group }) })), run: () => {} }]
+        : []),
+      ...(dir
+        ? [
+            { id: "rename", label: "Rename", icon: "setting" as const, run: () => setRenaming({ folder: dir, name: item.label }) },
+            {
+              id: "delete",
+              label: "Delete",
+              icon: "quit" as const,
+              confirm: `This will delete the songs in "${item.label}" from your Steam Deck. This can't be undone.\nAre you sure you want to continue?`,
+              confirmScreen: true,
+              confirmNo: true as const,
+              run: () => {
+                stopIfPlaying(dir);
+                void deleteMusicFolder(dir).catch(musicFailed("Couldn't delete it"));
+              },
+            },
+          ]
+        : []),
+      { id: "information", label: "Information", icon: "info", run: () => setInfo({ title: item.label, lines: [] }) },
+    ];
+  };
+  // △ on a song: Play, Delete (your own: Steam's soundtracks are Steam's), Information.
+  const songRows = (item: Item): PanelEntry[] => [
+    { id: "play", label: "Play", icon: "play", select: true, run: () => {} },
+    ...(item.file
+      ? [
+          {
+            id: "delete",
+            label: "Delete",
+            icon: "quit" as const,
+            confirm: `This will delete "${item.label}" from your Steam Deck. This can't be undone.\nAre you sure you want to continue?`,
+            confirmScreen: true,
+            confirmNo: true as const,
+            run: () => {
+              stopIfPlaying(item.file!);
+              void deleteSong(item.file!).catch(musicFailed("Couldn't delete it"));
+            },
+          },
+        ]
+      : []),
+    { id: "information", label: "Information", icon: "info", run: () => setInfo({ title: item.label, lines: [] }) },
+  ];
   // △ on a collection set On, below Sort By and Group Content.
   const collectionRows = (c: Collection): PanelEntry[] => {
     const failed = (what: string) => (e?: unknown) => {
@@ -1174,7 +1240,9 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
     : panel?.actions
     ? panel.actions
     : panel?.column
-      ? [...folderRows(current?.folderView), ...(level ? [] : current?.collection ? collectionRows(current.collection) : gameColumnOptions(s))]
+      ? current?.musicFolder
+        ? musicRows(current)
+        : [...folderRows(current?.folderView), ...(level ? [] : current?.collection ? collectionRows(current.collection) : gameColumnOptions(s))]
       : panel?.game
         ? [...gameOptions(panel.game, nativeMenu, install, getReady, () => current && pickUp(current), deleteGame, setTuning)].flatMap((e, i) => (i === 0 && sortable ? [e, ...gameRows(true)] : [e]))
         : panel?.setting
@@ -1297,6 +1365,10 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
       if (cat.id === "friends" && !level && hasDiscordFriends() && !(e?.detail?.is_repeat || playing || carry || panel || switching || info || confirm || viewing || screen || card)) {
         playSound("options");
         return chooseFriendSort();
+      }
+      if (current?.musicFolder?.groups && !(e?.detail?.is_repeat || playing || carry || panel || switching || info || confirm || viewing || screen || card)) {
+        playSound("options");
+        return nextMusicGroup(current.musicFolder.key);
       }
       if (current?.collection && !(e?.detail?.is_repeat || playing || carry || panel || switching || info || confirm || viewing || screen || card)) {
         playSound("options");
@@ -1634,6 +1706,14 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
             list.some((a) => a.checked) ? list.findIndex((a) => a.checked) : list.findIndex((a) => !a.head),
           ),
         });
+      }
+      if (current?.musicFolder) {
+        playSound("options");
+        return setPanel({ column: true, sel: 0 });
+      }
+      if (current?.player) {
+        playSound("options");
+        return setPanel({ actions: songRows(current), plain: true, sel: 0 });
       }
       if (current?.folderArt && !current.folderView) {
         playSound("options");
@@ -2075,11 +2155,15 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
             {comparing?.game && <FriendsCompareScreen me={comparing.me} game={comparing.game} input={compareInput} close={() => setComparing(null)} />}
             {renaming && (
               <RenameField
-                title={renaming === "new" ? "Create Collection" : "Rename Collection"}
+                title={renaming === "new" ? "Create Collection" : "folder" in renaming ? "Rename Folder" : "Rename Collection"}
                 enterLabel={renaming === "new" ? "Create" : "Rename"}
                 name={renaming === "new" ? "" : renaming.name}
                 input={renameInput}
                 accept={(name) => {
+                  if (renaming !== "new" && "folder" in renaming) {
+                    stopIfPlaying(renaming.folder);
+                    return void renameMusicFolder(renaming.folder, name).catch(musicFailed("Couldn't rename it"));
+                  }
                   const failed = renaming === "new" ? "Couldn't create it" : "Couldn't rename it";
                   void (renaming === "new" ? createCollection(name) : renameCollection(renaming.id, name)).catch((e) => (console.warn(`[DeckyXMB] ${failed}`, e), showBanner(failed, "game")));
                 }}
@@ -2386,7 +2470,7 @@ function ItemIcon({ item, size }: { item: Item; size: number }) {
         <Avatar srcs={[item.friend.avatarFull, item.friend.avatar]} />
       </div>
     );
-  if (item.folderCover) return <MusicFolderArt src={item.folderCover} size={size} />;
+  if (item.folderCover) return <MusicFolderArt srcs={item.folderCover} size={size} />;
   return <Icon name={item.icon ?? "info"} size={size} badge={item.badge} />;
 }
 
@@ -2945,7 +3029,7 @@ function Row({
             className={on ? "xmb-glow" : undefined}
             style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}
           >
-            {item.folderCover ? <MusicFolderArt src={item.folderCover} size={glyphSel} /> : item.playing ? <NowPlayingRing size={glyphSel} paused={item.playing === "paused"} /> : <Icon name={item.icon ?? "info"} size={glyphSel} badge={item.badge} />}
+            {item.folderCover ? <MusicFolderArt srcs={item.folderCover} size={glyphSel} /> : item.playing ? <NowPlayingRing size={glyphSel} paused={item.playing === "paused"} /> : <Icon name={item.icon ?? "info"} size={glyphSel} badge={item.badge} />}
           </div>
         )}
         {item.game && <RunMark appid={item.game.appid} scale={scale} />}
@@ -4027,14 +4111,14 @@ const LIST_ARROW_OPEN_X = SUB_SHIFT - 32; // the ◂ pointing at the open submen
 const PICTURE = { left: 106, top: 470, width: 370, height: 208 };
 
 /** A music folder with a cover: the folder's shape, as large as its icon is in the same box, the cover in it. */
-function MusicFolderArt({ src, size }: { src: string; size: number }) {
+function MusicFolderArt({ srcs, size }: { srcs: string[]; size: number }) {
   const glass = "rgba(255,255,255,.62)";
   const edge = Math.max(1, Math.round(size * 0.028));
   return (
     <div style={{ position: "relative", width: size, height: size }}>
       <div style={{ position: "absolute", left: "16%", top: "12.5%", width: "30%", height: "12%", borderRadius: `${edge * 2}px ${edge * 2}px 0 0`, background: glass }} />
       <div style={{ position: "absolute", left: "16%", top: "20%", width: "68%", height: "68%", boxSizing: "border-box", border: `${edge}px solid ${glass}`, borderRadius: edge * 2, overflow: "hidden" }}>
-        <img src={src} style={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }} />
+        <FallbackImg srcs={srcs} style={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }} />
       </div>
     </div>
   );

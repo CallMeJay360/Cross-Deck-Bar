@@ -1,6 +1,6 @@
 """
 Local music: the songs in the device's Music folder and in the folders added in
-Music Settings, and their tags (title, artist, album), read with ffprobe.
+Music Settings, and their tags (title, artist, album, genre), read with ffprobe; and renaming and deleting them.
 """
 
 import json
@@ -70,6 +70,7 @@ def _probe(path: str) -> dict:
         "title": found.get("title", ""),
         "artist": found.get("artist") or found.get("album_artist", ""),
         "album": found.get("album", ""),
+        "genre": found.get("genre", ""),
         "number": number(found.get("track")),
         "disc": number(found.get("disc")),
         "seconds": seconds,
@@ -88,3 +89,38 @@ def tags(paths: list) -> dict:
             _tags[key] = _probe(p)
         out[p] = _tags[key]
     return out
+
+
+def delete_song(home: str, folders: list, path: str) -> bool:
+    """Deletes a listed song's file."""
+    if not any(s["path"] == path for s in songs(home, folders)):
+        return False
+    os.remove(path)
+    return True
+
+
+def delete_folder(home: str, folders: list, path: str) -> bool:
+    """Deletes the songs in a folder, then the folder if that leaves it empty (anything else in it stays)."""
+    inside = [s["path"] for s in songs(home, folders) if s["dir"] == path and not s["top"]]
+    for p in inside:
+        os.remove(p)
+    try:
+        if inside:
+            os.rmdir(path)
+    except OSError:
+        pass  # something else is in it
+    return bool(inside)
+
+
+def rename_folder(home: str, folders: list, path: str, name: str):
+    """Renames a folder of songs where it is; its new path (None: not one, a bad name, or the name is taken)."""
+    name = name.strip()
+    if not name or name.startswith(".") or "/" in name or "\\" in name:
+        return None
+    if not any(s["dir"] == path and not s["top"] for s in songs(home, folders)):
+        return None
+    new = os.path.join(os.path.dirname(path), name)
+    if os.path.exists(new):
+        return None
+    os.rename(path, new)
+    return new

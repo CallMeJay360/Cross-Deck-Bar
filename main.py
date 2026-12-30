@@ -778,6 +778,18 @@ class Plugin:
         """Songs: those in the Music folder and in the folders added in Music Settings."""
         return await asyncio.to_thread(_list_music, folders if isinstance(folders, list) else [])
 
+    async def delete_song(self, path: str, folders: list):
+        """A listed song's file, deleted."""
+        return await asyncio.to_thread(localmusic.delete_song, decky.DECKY_USER_HOME, folders if isinstance(folders, list) else [], path)
+
+    async def delete_music_folder(self, path: str, folders: list):
+        """A folder's songs, deleted (and the folder, if nothing else is in it)."""
+        return await asyncio.to_thread(localmusic.delete_folder, decky.DECKY_USER_HOME, folders if isinstance(folders, list) else [], path)
+
+    async def rename_music_folder(self, path: str, name: str, folders: list):
+        """A folder of songs, renamed."""
+        return await asyncio.to_thread(localmusic.rename_folder, decky.DECKY_USER_HOME, folders if isinstance(folders, list) else [], path, str(name))
+
     async def music_cover(self, path: str, folders: list):
         """A listed song's own cover."""
         return await asyncio.to_thread(_music_cover, path, folders if isinstance(folders, list) else [])

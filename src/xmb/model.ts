@@ -172,7 +172,9 @@ export interface Item {
   collection?: Collection; // one of Steam's collections' folders: △ can rename, hide or delete it, □ groups what's in it
   logo?: string[]; // (in place of art, with Game Icons: Logo) a game's logo, then its art
   cover?: string[]; // square art in place of the icon (a soundtrack's album cover)
-  folderCover?: string; // a music folder's: the first cover among its songs, shown in the folder
+  folderCover?: string[]; // a music folder's: the first cover among its songs, shown in the folder
+  musicFolder?: { key: string; groups: boolean; dir?: string }; // △: Sort By, Group Content; `dir`: on disk, so Rename and Delete too
+  file?: string; // one of your own songs' file (△ > Delete)
   song?: string; // one of your own songs: its "artist / album", over its title, its cover large while selected
   player?: true; // a song to play here: ✕ brings up the music's control panel with it
   playing?: "on" | "paused"; // what's playing: the broken ring, its album over its title (✕: the small control panel)
@@ -1191,28 +1193,63 @@ const songLength = (s: number) => (s ? `${Math.floor(s / 60)}'${String(s % 60).p
 /** The folder a song is listed in: its own on disk, but for those loose in the Music folder. */
 const songFolder = (s: Song) => (s.top ? UNCATEGORIZED : s.dir);
 
+export const MUSIC_SORTS = [["az", "A to Z"], ["za", "Z to A"]] as const;
+export const MUSIC_GROUPS = [["name", "Name"], ["artist", "Artist"], ["album", "Album"], ["genre", "Genre"]] as const;
+/** A music folder's Sort By and Group Content: by name, A to Z, till chosen. */
+export const musicView = (key: string): { sort: "az" | "za"; group: (typeof MUSIC_GROUPS)[number][0] } => ({ sort: "az", group: "name", ...getSettings().musicFolderViews[key] });
+const STEAM_MUSIC = "steam"; // (the Steam Soundtracks folder's view)
+
+/** Uncategorized first, then by name. */
+const byFolderName = (way: "az" | "za") => (a: [string, string], b: [string, string]) =>
+  a[0] === UNCATEGORIZED ? -1 : b[0] === UNCATEGORIZED ? 1 : (way === "az" ? 1 : -1) * a[1].localeCompare(b[1]);
+
+/** A folder of songs: "1 Track  3'36''" under its name, as the PS3 said it (the length once every song's is known), a song's cover in it. */
+function folderOf(id: string, label: string, list: Song[], children: () => Item[]): Item {
+  const total = list.every((s) => tagsOf(s.path)) ? list.reduce((t, s) => t + (tagsOf(s.path)!.seconds || 0), 0) : 0;
+  const sub = [`${list.length} ${list.length === 1 ? "Track" : "Tracks"}`, songLength(total)].filter(Boolean).join("   ");
+  const cover = list.map((s) => coverOf(s.path)).find(Boolean);
+  return { id, label, sub, icon: "musicFolder", folderCover: cover ? [cover] : undefined, children };
+}
+
 /** The Music column's own songs, in folders: Uncategorized (loose in the Music folder), then one for each folder with songs. */
 function songFolders(): Item[] {
   const folders = new Map<string, Song[]>();
   for (const s of allSongs()) folders.set(songFolder(s), [...(folders.get(songFolder(s)) ?? []), s]);
   void readTags(allSongs().map((s) => s.path)); // (for how long each folder plays)
   void readCovers(allSongs().map((s) => s.path)); // (and for the cover each shows)
-  // "1 Track  3'36''", as the PS3 said it (the length once every song's is known)
-  const holds = (list: Song[]) => {
-    const total = list.every((s) => tagsOf(s.path)) ? list.reduce((t, s) => t + (tagsOf(s.path)!.seconds || 0), 0) : 0;
-    return [`${list.length} ${list.length === 1 ? "Track" : "Tracks"}`, songLength(total)].filter(Boolean).join("   ");
-  };
   const name = (dir: string) => (dir === UNCATEGORIZED ? "Uncategorized" : dir.slice(dir.lastIndexOf("/") + 1));
-  return [...folders]
-    .sort(([a], [b]) => (a === UNCATEGORIZED ? -1 : b === UNCATEGORIZED ? 1 : name(a).localeCompare(name(b))))
-    .map(([dir, list]) => ({ id: `muf:${dir}`, label: name(dir), sub: holds(list), icon: "musicFolder" as IconName, folderCover: list.map((s) => coverOf(s.path)).find(Boolean), children: () => songItems(dir, name(dir)) }));
+  return [...folders.keys()]
+    .map((dir): [string, string] => [dir, name(dir)])
+    .sort(byFolderName("az"))
+    .map(([dir, label]) => ({
+      ...folderOf(`muf:${dir}`, label, folders.get(dir)!, () => songItems(dir, label)),
+      // (Uncategorized isn't a folder on disk: nothing to rename or delete)
+      musicFolder: { key: dir, groups: true, dir: dir === UNCATEGORIZED ? undefined : dir },
+    }));
 }
 
-/** A music folder's songs, which play on from whichever's picked. */
-function songItems(dir: string, folder: string): Item[] {
-  const list = allSongs().filter((s) => songFolder(s) === dir);
+/**
+ * A music folder's songs, or with Group Content its folders by artist, album or genre (`only`: the songs of one of those).
+ * A list of songs plays on from whichever's picked.
+ */
+function songItems(dir: string, folder: string, only?: (s: Song) => boolean): Item[] {
+  const view = musicView(dir);
+  const way = view.sort === "az" ? 1 : -1;
+  const title = (s: Song) => tagsOf(s.path)?.title || s.name;
+  const list = allSongs()
+    .filter((s) => songFolder(s) === dir && (!only || only(s)))
+    .sort((a, b) => way * title(a).localeCompare(title(b), undefined, { numeric: true }));
+  if (!list.length) return [{ id: "mu-empty", label: "No songs", icon: "info" }];
   void readTags(list.map((s) => s.path)); // (names and artists, shown as they're read)
   void readCovers(list.map((s) => s.path));
+  const group = view.group;
+  if (!only && group !== "name") {
+    const by = (s: Song) => tagsOf(s.path)?.[group] ?? "";
+    return [...new Set(list.map(by))]
+      .map((k): [string, string] => [k, k || "Uncategorized"])
+      .sort(byFolderName(view.sort))
+      .map(([k, label]) => folderOf(`mug:${dir}:${group}:${k}`, label, list.filter((s) => by(s) === k), () => songItems(dir, folder, (s) => by(s) === k)));
+  }
   const album = dir === UNCATEGORIZED ? "" : folder;
   const queue = list.map((s) => ({ path: s.path, title: s.name, album }));
   const now = nowPlaying();
@@ -1221,22 +1258,32 @@ function songItems(dir: string, folder: string): Item[] {
     const here = now?.path === s.path;
     const state = [songLength(t?.seconds ?? 0), here && (now!.paused ? "Paused" : "Playing")].filter(Boolean).join("  ·  ");
     const own = coverOf(s.path);
-    return { id: `song:${s.path}`, label: t?.title || s.name, cover: own ? [own, NO_COVER] : [NO_COVER], song: `${t?.artist || "-"} / ${t?.album || album || "-"}`, description: state || undefined, player: true as const, run: () => playSong(queue, i) };
+    return { id: `song:${s.path}`, label: title(s), cover: own ? [own, NO_COVER] : [NO_COVER], song: `${t?.artist || "-"} / ${t?.album || album || "-"}`, description: state || undefined, player: true as const, file: s.path, run: () => playSong(queue, i) };
   });
 }
 
-/** The Music column's soundtracks: each soundtrack you own as its own folder (with its album cover), downloaded or not. */
-function soundtrackItems(): Item[] {
+/** The soundtracks you own on Steam, in a folder of their own. */
+function steamFolder(): Item[] {
   const list = soundtracks();
-  if (!list.length) return [{ id: "st-none", label: "No soundtracks", icon: "info", description: "Soundtracks you own on Steam are listed here." }];
+  if (!list.length) return [];
+  const sub = `${list.length} ${list.length === 1 ? "Soundtrack" : "Soundtracks"}`;
+  const cover = list.find((g) => g.cover?.length)?.cover;
+  return [{ id: "muf:steam", label: "Steam Soundtracks", sub, icon: "musicFolder", folderCover: cover, musicFolder: { key: STEAM_MUSIC, groups: false }, children: soundtrackItems }];
+}
+
+/** Each soundtrack as its own folder (with its album cover), downloaded or not. */
+function soundtrackItems(): Item[] {
+  const way = musicView(STEAM_MUSIC).sort === "az" ? 1 : -1;
   // Album covers, as on the PS3 (and Steam's Soundtracks shelf); the store banner if there's no cover.
-  return list.map((g) => ({
-    id: `st:${g.appid}`,
-    label: g.name,
-    ...(g.cover?.length ? { cover: [...g.cover, ...g.icon] } : { art: g.icon }),
-    sub: "Soundtrack",
-    children: () => albumItems(g),
-  }));
+  return [...soundtracks()]
+    .sort((a, b) => way * a.name.localeCompare(b.name))
+    .map((g) => ({
+      id: `st:${g.appid}`,
+      label: g.name,
+      ...(g.cover?.length ? { cover: [...g.cover, ...g.icon] } : { art: g.icon }),
+      sub: "Soundtrack",
+      children: () => albumItems(g),
+    }));
 }
 
 /** A soundtrack's tracks. Downloaded ones play here; the rest open its Steam page (to download it). */
@@ -2084,7 +2131,15 @@ export const musicCategory = (listening: Item[] = movedItems("music")): Category
   label: "Music",
   icon: "music",
   // (no "No soundtracks" line over anything else there is to see)
-  items: [...nowPlayingItem(), ...songFolders(), ...listening, ...((listening.length || allSongs().length) && !soundtracks().length ? [] : soundtrackItems())],
+  items: [
+    ...nowPlayingItem(),
+    ...songFolders(),
+    ...steamFolder(),
+    ...listening,
+    ...(listening.length || allSongs().length || soundtracks().length
+      ? []
+      : [{ id: "st-none", label: "No music", icon: "info" as const, description: "Songs in your Music folder and soundtracks you own on Steam are listed here." }]),
+  ],
 });
 
 /** The Screenshots column alone (rebuilt as screenshots are taken, uploaded or deleted). */

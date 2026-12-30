@@ -1,6 +1,6 @@
 // The Video column's videos: Steam's saved recordings (its Game Recording clips, opened in Steam's own player) and
 // the video files in the device's Videos folder and any added in Settings > Video Settings (played by the XMB).
-import { pauseMusic } from "./player";
+import { makeRoom, unduck } from "./player";
 import { call, FileSelectionType, openFilePicker } from "@decky/api";
 import { timeout } from "./async";
 import { getSettings, updateSettings } from "./settings";
@@ -101,8 +101,15 @@ export function refreshVideos(): Promise<void> {
 
 /** A recording, in Steam's own player (as its Media page opens one). */
 export function openClip(id: string) {
-  pauseMusic();
-  mainHistory()?.push(`/media/item/clip/${id}`, { item: { type: "clip", id } });
+  makeRoom("video");
+  const history = mainHistory();
+  history?.push(`/media/item/clip/${id}`, { item: { type: "clip", id } });
+  // (Steam's player left: the volume back)
+  const left = history?.listen((to: any) => {
+    if (String((to?.pathname ?? to?.location?.pathname) || "").startsWith("/media/item/clip")) return;
+    left?.();
+    unduck("video");
+  });
 }
 
 // Steam's way of reading a file of the device's into the page (as for a chat attachment).

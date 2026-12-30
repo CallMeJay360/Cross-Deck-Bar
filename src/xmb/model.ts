@@ -1520,12 +1520,39 @@ function videoItem(v: Video): Item {
     };
 }
 
-/** Settings > Music Settings: the folders searched for songs. */
+/** Whether a video, or a call, pauses the music or turns it down. */
+const roomSetting = (id: string, label: string, description: string, icon: IconName, key: "musicForVideos" | "musicForDiscordCalls" | "musicForSteamCalls"): Item => ({
+  ...steamSetting(
+    id,
+    label,
+    description,
+    [
+      { value: "pause", label: "Pause Music" },
+      { value: "lower", label: "Lower to 5" },
+    ],
+    () => getSettings()[key],
+    (v) => updateSettings({ [key]: v === "lower" ? "lower" : "pause" }),
+  ),
+  icon,
+});
+
+/** Settings > Music Settings: the folders searched for songs, and what videos and calls do to the music. */
 const musicFolder: Item = {
   id: "s-music",
   label: "Music Settings",
   icon: "musicSettings",
   children: () => [
+    {
+      id: "mus-room",
+      label: "Video Music Volume Control",
+      description: "Whether videos and calls pause your music or lower it.",
+      icon: "musicSettings",
+      children: () => [
+        roomSetting("mus-videos", "Videos", "When you play or edit a video from the Video column.", "video", "musicForVideos"),
+        roomSetting("mus-discord", "Discord Calls", "When you call a Discord friend.", "discord", "musicForDiscordCalls"),
+        roomSetting("mus-steam", "Steam Calls", "When you ring or invite a friend to a call, from their menu or Party Chat.", "steam", "musicForSteamCalls"),
+      ],
+    },
     { id: "mus-add", label: "Add Folder", description: "Choose another folder to look for music in.", icon: "folder", run: () => void addMusicFolder() },
     { id: "mus-music", label: "Music", sub: "Always searched", icon: "folder" },
     ...getSettings().musicFolders.map((path) => ({

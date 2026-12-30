@@ -74,7 +74,7 @@ export function progress(): { at: number; of: number } {
   return { at: a?.currentTime || 0, of: a && isFinite(a.duration) ? a.duration : 0 };
 }
 
-const volume = () => Math.max(0, Math.min(10, getSettings().musicLevel)) / 10;
+const volume = () => level() / 10;
 
 function silence() {
   const p = playing;
@@ -95,13 +95,19 @@ export function closePlayer() {
 /** Something else is taking over (a video, a call, the desktop...): your own song stops and Spotify is closed.
  *  Settles once that's done, or after a moment at most. */
 export function hushMusic(): Promise<void> {
+  unduck(); // (Spotify keeps its own volume: put back before it's closed)
   if (playing) stopPlayer();
   const closed = leaveSpotify().catch((e) => console.warn("[DeckyXMB] Spotify not closed", e));
   return Promise.race([closed, new Promise<void>((done) => setTimeout(done, 2000))]);
 }
 
-/** A video's taken the screen: the music waits, paused, where it was. */
-export function pauseMusic() {
+/** What takes the music's place, and the setting that says how it makes room. */
+const ROOM = { video: "musicForVideos", discord: "musicForDiscordCalls", steam: "musicForSteamCalls" } as const;
+export type Taker = keyof typeof ROOM;
+
+/** A video or a call: the music is paused, or turned down to 5 till `unduck` (Video Music Volume Control). */
+export function makeRoom(what: Taker) {
+  if (getSettings()[ROOM[what]] === "lower") return duck(what);
   if (playing && !playing.paused) {
     playing.paused = true;
     playing.audio?.pause();
@@ -110,6 +116,35 @@ export function pauseMusic() {
   const theirs = spotifyNow();
   if (theirs && !theirs.paused) spotifyPause();
 }
+
+const DUCKED = 5;
+let ducked: { by: Set<Taker>; spotify?: number } | null = null; // (turned down: by what, and Spotify's volume to put back, 0-100)
+
+function duck(what: Taker) {
+  if (ducked) return void ducked.by.add(what);
+  const theirs = spotifyNow() ? (spotifyState()?.volume ?? 100) : undefined;
+  ducked = { by: new Set([what]), spotify: theirs !== undefined && theirs > DUCKED * 10 ? theirs : undefined };
+  if (ducked.spotify !== undefined) spotifyVolume(DUCKED * 10);
+  if (playing?.audio) playing.audio.volume = volume();
+  notify();
+}
+
+/** The video closed, or the call left: the volume as it was, once nothing else wants it down. No `what`: now. */
+export function unduck(what?: Taker) {
+  if (!ducked) return;
+  if (what) {
+    ducked.by.delete(what);
+    if (ducked.by.size) return;
+  }
+  const { spotify } = ducked;
+  ducked = null;
+  if (spotify !== undefined) spotifyVolume(spotify);
+  if (playing?.audio) playing.audio.volume = volume();
+  notify();
+}
+
+/** The XMB's own song's level, 0-10. */
+const level = () => Math.max(0, Math.min(ducked ? DUCKED : 10, getSettings().musicLevel));
 
 export function stopPlayer() {
   generation++;
@@ -208,7 +243,7 @@ export function playModes(): { repeat: "off" | "all" | "one"; shuffle: boolean; 
   const s = getSettings();
   const theirs = !playing && spotifyNow() ? spotifyState() : null;
   if (theirs) return { repeat: theirs.repeat ?? "off", shuffle: !!theirs.shuffle, volume: Math.round((theirs.volume ?? 100) / 10) };
-  return { repeat: s.musicRepeat, shuffle: s.musicShuffle, volume: s.musicLevel };
+  return { repeat: s.musicRepeat, shuffle: s.musicShuffle, volume: level() };
 }
 /** Whether what's shown is Spotify's. */
 const theirs = () => !playing && !!spotifyNow();
@@ -257,8 +292,13 @@ export function toggleShuffle() {
 }
 
 export function changeVolume(by: 1 | -1) {
-  if (theirs()) return spotifyVolume((playModes().volume + by) * 10);
-  updateSettings({ musicLevel: Math.max(0, Math.min(10, getSettings().musicLevel + by)) });
+  const to = Math.max(0, Math.min(10, playModes().volume + by));
+  if (theirs()) {
+    ducked = null; // (chosen by hand: it stays)
+    return spotifyVolume(to * 10);
+  }
+  ducked = null;
+  updateSettings({ musicLevel: to });
   if (playing?.audio) playing.audio.volume = volume();
   notify();
 }

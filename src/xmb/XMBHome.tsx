@@ -121,7 +121,7 @@ import { InstallProgress, installProgress, themeSwitching, useThemes } from "../
 import { refreshWallpapers, useWallpapers } from "../wallpapers";
 import { useSoundtracks } from "../soundtracks";
 import { deleteMusicFolder, deleteSongs, refreshMusic, renameMusicFolder, tagsOf, useLocalMusic, writeTags } from "../localMusic";
-import { closePlayer, nowPlaying, pauseMusic, playSong, stopPlayer, usePlayer } from "../player";
+import { closePlayer, nowPlaying, playSong, stopPlayer, usePlayer } from "../player";
 import { chooseSpotify, closeSpotify, refreshSpotify, signInShown, spotifyState, uninstallSpotify, useSpotifyAt } from "../spotify";
 import { SpotifySignIn } from "./SpotifySignIn";
 import { MusicInfo, MusicInfoScreen, MusicPickScreen, TagField } from "./MusicScreens";
@@ -803,7 +803,6 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
       else setStoreOpen(true);
     } else if (it.video) {
       playSound("open");
-      pauseMusic();
       const win = rootRef.current!.ownerDocument.defaultView!;
       videoUrl(it.video, win, rootRef.current!)
         .then((url) => setPlaying({ url, label: it.label }))

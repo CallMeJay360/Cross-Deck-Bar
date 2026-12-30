@@ -6,6 +6,8 @@ export type ThemeKey = "monthly" | "silver" | "gold" | "lime" | "pink" | "green"
 
 /** The columns a game can be moved to, besides its own. */
 export type MovedTo = "music" | "video" | "network";
+export type MusicRoom = "pause" | "lower"; // paused, or turned down
+
 export interface Settings {
   enabled: boolean;
   theme: ThemeKey;
@@ -60,6 +62,9 @@ export interface Settings {
   musicLevel: number; // the XMB's player, 0-10
   musicRepeat: "off" | "all" | "one";
   musicShuffle: boolean;
+  musicForVideos: MusicRoom; // what a video, or a call, does to the music
+  musicForDiscordCalls: MusicRoom;
+  musicForSteamCalls: MusicRoom;
   videoFolders: string[]; // folders scanned for videos besides Videos (Video Settings)
   trophySort: "original" | "name" | "newest" | "oldest" | "unearned" | "grade"; // a game's trophies, in the XMB (△ > Sort By) and on the trophy page (□): as the game lists them, by name, by when earned (or those not yet earned first, then the latest earned), or rarest first
   music: boolean; // play the game's ThemeDeck track while it's selected
@@ -132,6 +137,9 @@ export const DEFAULTS: Settings = {
   musicLevel: 5,
   musicRepeat: "off",
   musicShuffle: false,
+  musicForVideos: "pause",
+  musicForDiscordCalls: "pause",
+  musicForSteamCalls: "pause",
   videoFolders: [],
   videoGroup: "all",
   trophySort: "original",

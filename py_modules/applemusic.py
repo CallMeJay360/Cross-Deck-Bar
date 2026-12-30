@@ -5,6 +5,7 @@ Sidra is run out of sight, with Chromium's debugger, as Spotify is (spotify.py, 
 sign in from the XMB: what you type is put into Apple's own sign-in page inside Sidra, and is never kept or logged
 here. Standard library only; every call blocks (use asyncio.to_thread)."""
 import json
+import re
 import shutil
 import subprocess
 import time
@@ -52,7 +53,9 @@ def state() -> dict:
     cmd = state_command()
     installing = bool(_install and _install.poll() is None)
     running = bool(cmd and _targets())
-    return {"running": running, "starting": bool(cmd) and not running and time.monotonic() - _started < 30,
+    # (None till its page has loaded; then whether you're in and what it's playing)
+    playing = (_on_page(_STATE) if running else None) or {}
+    return {**playing, "running": running, "starting": bool(cmd) and not running and time.monotonic() - _started < 30,
             "installed": bool(cmd), "installing": installing, "removable": bool(where), "chosen": path if cmd else "",
             "failed": bool(_install and not installing and _install.returncode and not where)}
 
@@ -261,3 +264,76 @@ def enter(field: str, text: str) -> bool:
       else for (const type of ['keydown', 'keypress', 'keyup']) boxes[0].dispatchEvent(new KeyboardEvent(type, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
       return true; })""" + f"({json.dumps(field)}, {json.dumps(text)})"
     return any(value for _, value in _in_frames(js))
+
+
+# --- playing, and the library ----------------------------------------------------------------------------------------
+# All through MusicKit, Apple's own player object in the page.
+_STATE = r"""(() => { const k = window.MusicKit?.getInstance?.(); if (!k || document.readyState !== 'complete') return null;
+  const i = k.nowPlayingItem, s = k.playbackState;
+  return { signedIn: !!k.isAuthorized, status: s === 3 ? 'Paused' : [1, 2, 6, 8, 9].includes(s) ? 'Playing' : 'Stopped',
+    uri: i ? 'apple:track:' + i.id : '', title: i?.title || '', artist: i?.artistName || '', album: i?.albumName || '',
+    length: (i?.playbackDuration || 0) / 1000, position: k.currentPlaybackTime || 0, volume: Math.round(k.volume * 100),
+    shuffle: k.shuffleMode === 1, repeat: k.repeatMode === 1 ? 'one' : k.repeatMode === 2 ? 'all' : 'off' }; })()"""
+
+_PAGES = r"""const k = window.MusicKit?.getInstance?.();
+  if (!k?.isAuthorized) return null;
+  const img = (a) => a?.url?.replace('{w}', '300').replace('{h}', '300') || '';
+  const all = async (path) => { const out = []; let url = path;
+    for (let n = 0; n < 10 && url; n++) {
+      let data;
+      try { data = (await k.api.music(url, { limit: 100 })).data; }
+      catch (e) { if (/404|not found/i.test(String(e))) break; throw e; }  // (an empty list answers "not found")
+      out.push(...(data.data || [])); url = data.next;
+    }
+    return out; };
+"""
+
+_LIBRARY = r"""(async () => {""" + _PAGES + r"""
+  const row = (kind, x) => ({ uri: `apple:${kind}:${x.id}`, name: x.attributes?.name || '', img: img(x.attributes?.artwork),
+    sub: kind === 'album' ? ['Album', x.attributes?.artistName].filter(Boolean).join('  ·  ') : 'Playlist' });
+  const lists = await all('/v1/me/library/playlists');
+  const albums = await all('/v1/me/library/albums');
+  return JSON.stringify([...lists.map(x => row('playlist', x)), ...albums.map(x => row('album', x))]);
+})()"""
+
+_TRACKS = r"""(async (kind, id) => {""" + _PAGES + r"""
+  return JSON.stringify((await all(`/v1/me/library/${kind}s/${id}/tracks`)).map(x => ({ uri: 'apple:track:' + x.id, uid: '',
+    name: x.attributes?.name || '', artist: x.attributes?.artistName || '', album: x.attributes?.albumName || '',
+    ms: x.attributes?.durationInMillis || 0, img: img(x.attributes?.artwork) })));
+})"""
+
+_LIST = r"apple:(playlist|album):([A-Za-z0-9._-]+)"
+
+
+def _read(expression: str):
+    page = _main_page()
+    raw = spotify._evaluate(page, expression, 30) if page else None
+    return None if raw is None else json.loads(raw)
+
+
+def library():
+    return _read(_LIBRARY)
+
+
+def tracks(uri: str):
+    m = re.fullmatch(_LIST, uri or "")
+    return _read(f"{_TRACKS}({json.dumps(m.group(1))}, {json.dumps(m.group(2))})") if m else None
+
+
+def play(context: str, index: int) -> bool:
+    """Plays a playlist or album from its `index`th song, so the rest follow."""
+    m = re.fullmatch(_LIST, context or "")
+    if not m:
+        return False
+    return bool(_on_page(f"""(async () => {{ const k = MusicKit.getInstance();
+      await k.setQueue({{ [{json.dumps(m.group(1))}]: {json.dumps(m.group(2))}, startWith: {int(index)}, startPlaying: true }});
+      await k.play(); return true; }})()"""))
+
+
+def control(action: str, value: int = 0) -> bool:
+    value = int(value)
+    js = {"play": "k.play()", "pause": "k.pause()", "toggle": "k.playbackState === 2 ? k.pause() : k.play()",
+          "next": "k.skipToNextItem()", "prev": "k.skipToPreviousItem()", "stop": "k.stop()",
+          "volume": f"k.volume = {max(0, min(100, value)) / 100}", "shuffle": f"k.shuffleMode = {1 if value else 0}",
+          "repeat": f"k.repeatMode = {(0, 2, 1)[max(0, min(2, value))]}"}.get(action)
+    return bool(js) and bool(_on_page(f"(async () => {{ const k = MusicKit.getInstance(); await ({js}); return true; }})()"))

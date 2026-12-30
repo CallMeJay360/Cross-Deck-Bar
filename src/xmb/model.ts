@@ -82,8 +82,8 @@ import { addAccount, loadAccounts, switchAccount } from "../accounts";
 import { allWallpapers, applyWallpaper, listedWallpapers, toggleListed } from "../wallpapers";
 import { MusicRoom, MovedTo, getSettings, Settings, ThemeKey, updateSettings } from "../settings";
 import { addMusicFolder, allSongs, coverOf, readCovers, readTags, removeMusicFolder, Song, tagsOf } from "../localMusic";
-import { hushMusic, nowPlaying, playSong, playSpotify } from "../player";
-import { appleState, installApple, showAppleSignIn } from "../appleMusic";
+import { hushMusic, nowPlaying, playApple, playSong, playSpotify } from "../player";
+import { appleLists, appleState, appleTracks, installApple, openApple, showAppleSignIn } from "../appleMusic";
 import { installSpotify, openSpotify, playlists, playlistTracks, showSignIn, spotifyState } from "../spotify";
 import { NO_COVER, songLength } from "./MusicScreens";
 import { albumTracks, Track } from "../soundtracks";
@@ -1211,6 +1211,7 @@ export function hasOrb(item: Item): boolean {
   if (!now) return false;
   if (item.playing) return true;
   if (item.spotify) return now.path.startsWith("spotify:");
+  if (item.apple) return now.path.startsWith("apple:");
   const own = item.file ?? item.trackPath;
   if (own) return own === now.path;
   if (item.musicFolder?.songs) return item.musicFolder.songs.some((s) => s.path === now.path);
@@ -2225,7 +2226,7 @@ const installIt = {
 /** Apple Music, under Spotify: ✕ asks to install Sidra, or shows its sign-in. */
 function appleItem(): Item {
   const st = appleState();
-  const sub = !st ? "Checking for Apple Music…" : st.installing ? "Installing Sidra…" : !st.installed ? (st.failed ? "Couldn't install it" : "Not installed") : st.running ? "Running out of sight" : st.starting ? "Starting…" : st.chosen ? "Your own program" : "Ready";
+  const sub = !st ? "Checking for Apple Music…" : st.installing ? "Installing Sidra…" : !st.installed ? (st.failed ? "Couldn't install it" : "Not installed") : st.starting ? "Starting…" : getSettings().appleSignedIn ? "Playlists and albums" : "Sign in";
   const item: Item = { id: "apple-music", label: "Apple Music", sub: `Experimental  ·  ${sub}`, icon: "appleMusic", apple: true };
   if (!st || st.installing) return { ...item, ownSound: true, run: () => {} };
   if (!st.installed)
@@ -2236,7 +2237,35 @@ function appleItem(): Item {
       confirmNo: true as const,
       run: () => void installApple(),
     };
-  return { ...item, run: () => showAppleSignIn(true) };
+  if (!getSettings().appleSignedIn) return { ...item, run: () => showAppleSignIn(true) };
+  return { ...item, children: appleFolders };
+}
+
+/** Your playlists and albums, each a folder; before that, what's in the way. */
+function appleFolders(): Item[] {
+  const st = appleState();
+  if (!st?.running || st.signedIn === undefined) {
+    openApple();
+    return note("Starting Apple Music…");
+  }
+  if (!st.signedIn) return [{ id: "am-login", label: "Sign in to Apple Music", icon: "appleMusic", run: () => showAppleSignIn(true) }];
+  const lists = appleLists();
+  if (lists === "failed") return note("Your library couldn't be read (it needs a subscription)");
+  if (!lists) return note("Loading…");
+  if (!lists.length) return note("No playlists or albums in your library");
+  return lists.map((l) => ({ id: `aml:${l.uri}`, label: l.name, sub: l.sub, icon: "musicFolder" as const, folderCover: l.img ? [l.img] : undefined, children: () => appleSongs(l.uri) }));
+}
+
+function appleSongs(context: string): Item[] {
+  const tracks = appleTracks(context);
+  if (tracks === "failed") return note("Its songs couldn't be read");
+  if (!tracks) return note("Loading…");
+  if (!tracks.length) return note("No songs");
+  const now = nowPlaying();
+  return tracks.map((t, i) => {
+    const state = [songLength(t.ms / 1000), now?.path === t.uri && (now!.paused ? "Paused" : "Playing")].filter(Boolean).join("  ·  ");
+    return { id: `am:${i}:${t.uri}`, label: t.name, cover: t.img ? [t.img, NO_COVER] : [NO_COVER], song: `${t.artist || "-"} / ${t.album || "-"}`, description: state || undefined, player: true as const, trackPath: t.uri, run: () => playApple(context, i, t.uri) };
+  });
 }
 
 const note = (label: string): Item[] => [{ id: "sp-note", label, icon: "info" }];

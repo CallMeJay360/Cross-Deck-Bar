@@ -66,6 +66,7 @@ export interface Settings {
   musicForDiscordCalls: MusicRoom;
   musicForSteamCalls: MusicRoom;
   appleShortcut: number; // the non-Steam shortcut Apple Music is started from, 0 none yet
+  appleSignedIn: boolean; // Apple Music was signed in when last looked: its folders are there
   videoFolders: string[]; // folders scanned for videos besides Videos (Video Settings)
   trophySort: "original" | "name" | "newest" | "oldest" | "unearned" | "grade"; // a game's trophies, in the XMB (△ > Sort By) and on the trophy page (□): as the game lists them, by name, by when earned (or those not yet earned first, then the latest earned), or rarest first
   music: boolean; // play the game's ThemeDeck track while it's selected
@@ -142,6 +143,7 @@ export const DEFAULTS: Settings = {
   musicForDiscordCalls: "pause",
   musicForSteamCalls: "pause",
   appleShortcut: 0,
+  appleSignedIn: false,
   videoFolders: [],
   videoGroup: "all",
   trophySort: "original",

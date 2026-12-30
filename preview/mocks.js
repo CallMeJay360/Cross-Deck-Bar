@@ -339,9 +339,13 @@
     apple_music: async (what, args) => {
       const on = new URLSearchParams(location.search).get("apple") === "signin";
       const at = (window.__apple ??= { field: "email", signedIn: false });
-      if (what === "state") return { installed: on, installing: false, failed: false, removable: on, chosen: "", running: false, starting: false };
+      if (what === "state") return { installed: on, installing: false, failed: false, removable: on, chosen: "", running: on, starting: false, signedIn: at.signedIn, ...(at.song ? { status: at.status, uri: `apple:track:t${at.n}`, title: at.song, artist: "The Examples", album: "City Lights", length: 190, position: 0, volume: 100, repeat: "off" } : {}) };
       if (what === "signin") return ((at.field = "email"), "open");
       if (what === "enter") return ((at.field = { email: "password", password: "code", code: "" }[args[0]]), (at.signedIn = args[0] === "code"), true);
+      if (what === "library") return [{ uri: "apple:playlist:p.a", name: "Late Night Drive", sub: "Playlist", img: "" }, { uri: "apple:album:l.b", name: "City Lights", sub: "Album  ·  The Examples", img: "" }];
+      if (what === "tracks") return ["Night Runner", "Paper Moon", "Low Tide"].map((name, i) => ({ uri: `apple:track:t${i}`, name, artist: "The Examples", album: "City Lights", ms: 190000, img: "" }));
+      if (what === "play") return ((at.song = ["Night Runner", "Paper Moon", "Low Tide"][args[1]]), (at.n = args[1]), (at.status = "Playing"), true);
+      if (what === "control") return ((at.status = args[0] === "pause" || (args[0] === "toggle" && at.status === "Playing") ? "Paused" : "Playing"), true);
       if (what === "screen") return { field: at.field, error: "", signedIn: at.signedIn };
       return true;
     },

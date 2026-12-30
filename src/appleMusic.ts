@@ -14,9 +14,22 @@ export interface AppleState {
   chosen: string;
   running: boolean;
   starting: boolean;
+  // (the rest only once its page has loaded)
+  signedIn?: boolean;
+  status?: "Playing" | "Paused" | "Stopped";
+  uri?: string;
+  title?: string;
+  artist?: string;
+  album?: string;
+  length?: number;
+  position?: number;
+  volume?: number;
+  shuffle?: boolean;
+  repeat?: "off" | "all" | "one";
 }
 let state: AppleState | null = null;
-let asked = false;
+let asked = 0; // when `state` was
+let dismissed = false; // stopped from here: off the ring till it plays again
 let timer: number | undefined;
 const changes = signal();
 export const onApple = changes.subscribe;
@@ -24,23 +37,32 @@ export const onApple = changes.subscribe;
 const ask = <T>(what: string, ...args: unknown[]) => call<[string, unknown[]], T>("apple_music", what, args);
 
 export async function refreshApple() {
-  asked = true;
   try {
     const next = await ask<AppleState | null>("state");
-    if (next && JSON.stringify(next) !== JSON.stringify(state)) {
+    if (next) {
+      const about = (s: AppleState | null) => JSON.stringify({ ...s, position: 0 });
+      const changed = about(next) !== about(state);
+      const jumped = Math.abs((next.position ?? 0) - appleProgress().at) > 3; // (moved within the song)
       state = next;
-      changes.notify();
+      asked = Date.now();
+      // (kept, so its folders are there before Sidra has been started)
+      if (next.signedIn !== undefined && next.signedIn !== getSettings().appleSignedIn) updateSettings({ appleSignedIn: next.signedIn });
+      if (next.status === "Playing") dismissed = false;
+      if (changed || jumped) changes.notify();
     }
   } catch (e) {
     console.warn("[DeckyXMB] Apple Music's state", e);
   }
   window.clearTimeout(timer);
   // (watched while it runs too: it can close by itself)
-  if (state?.installing || state?.starting || state?.running) timer = window.setTimeout(() => void refreshApple(), state.running ? 5000 : 2000);
+  if (state?.installing || state?.starting || state?.running) timer = window.setTimeout(() => void refreshApple(), state.running && state.status !== "Playing" && state.signedIn !== undefined ? 4000 : 1500);
 }
 
 export function appleState(): AppleState | null {
-  if (!asked) void refreshApple();
+  if (!asked) {
+    asked = 1;
+    void refreshApple();
+  }
   return state;
 }
 
@@ -56,6 +78,10 @@ let signingIn = false;
 export const appleSignInShown = () => signingIn;
 export function showAppleSignIn(on: boolean) {
   signingIn = on;
+  if (!on) {
+    lists.clear();
+    void refreshApple();
+  }
   changes.notify();
 }
 
@@ -106,9 +132,93 @@ export async function appleCode(code: string): Promise<SignInResult> {
 }
 
 export async function closeApple() {
+  if (state) state = { ...state, running: false, starting: false, status: "Stopped", title: "" };
+  changes.notify();
   await ask("close");
   await refreshApple();
 }
+
+/** A video or a call is taking over: closed, if it's running. */
+export async function leaveApple() {
+  if (state?.running) await closeApple();
+}
+
+/** Start it (out of sight) if it isn't, as its folders are opened. */
+let started = 0;
+export function openApple() {
+  if (state?.running || Date.now() - started < 15000) return;
+  started = Date.now();
+  void ask("start").then(refreshApple);
+}
+
+/** What it's playing or has paused, if anything. */
+export function appleNow() {
+  if (!state?.running || !state.title || dismissed || (state.status !== "Playing" && state.status !== "Paused")) return null;
+  return { path: state.uri ?? "", title: state.title, artist: state.artist ?? "", album: state.album ?? "", paused: state.status === "Paused" };
+}
+export function appleProgress() {
+  const played = state?.status === "Playing" ? (Date.now() - asked) / 1000 : 0;
+  const of = state?.length ?? 0;
+  return { at: Math.min(of, (state?.position ?? 0) + played), of };
+}
+
+async function control(action: string, value = 0) {
+  await ask("control", action, value);
+  await refreshApple();
+}
+export const appleToggle = () => void control("toggle");
+export const applePause = () => void control("pause");
+export const appleSkip = (way: 1 | -1) => void control(way > 0 ? "next" : "prev");
+export function appleStop() {
+  dismissed = true;
+  changes.notify();
+  void control("stop");
+}
+export const appleRepeat = () => void control("repeat", state?.repeat === "off" ? 1 : state?.repeat === "all" ? 2 : 0);
+export const appleShuffle = () => void control("shuffle", state?.shuffle ? 0 : 1);
+export const appleVolume = (percent: number) => void control("volume", Math.max(0, Math.min(100, percent)));
+
+export async function playAppleTrack(context: string, index: number) {
+  dismissed = false;
+  await ask("play", context, index);
+  await refreshApple();
+}
+
+// The library, read when it's first looked at and kept (null: still being read; "failed": couldn't be).
+export interface AppleList {
+  uri: string;
+  name: string;
+  sub: string;
+  img: string;
+}
+export interface AppleTrack {
+  uri: string;
+  name: string;
+  artist: string;
+  album: string;
+  ms: number;
+  img: string;
+}
+type Read<T> = T[] | null | "failed";
+const lists = new Map<string, { at: number; value: Read<unknown> }>();
+function read<T>(key: string, what: string, ...args: unknown[]): Read<T> {
+  const had = lists.get(key);
+  if (!had || Date.now() - had.at > (had.value === "failed" ? 10000 : 300000)) {
+    const entry = { at: Date.now(), value: had?.value ?? null };
+    lists.set(key, entry);
+    const done = (value: Read<T>) => {
+      entry.value = value;
+      changes.notify();
+    };
+    ask<T[] | null>(what, ...args).then(
+      (r) => done(r ?? "failed"),
+      () => done("failed"),
+    );
+  }
+  return lists.get(key)!.value as Read<T>;
+}
+export const appleLists = () => read<AppleList>("", "library");
+export const appleTracks = (uri: string) => read<AppleTrack>(uri, "tracks", uri);
 
 /** △ > Choose Executable. */
 export async function chooseApple() {
@@ -135,6 +245,8 @@ export async function uninstallApple(): Promise<boolean> {
     SteamClient.Apps.RemoveShortcut(id);
     updateSettings({ appleShortcut: 0 });
   }
+  lists.clear();
+  if (ok) updateSettings({ appleSignedIn: false });
   await refreshApple();
   return !!ok;
 }

@@ -5,7 +5,7 @@ import { tagsOf, readTags } from "./localMusic";
 import { audioUrl, setMusicBlocked } from "./music";
 import { getSettings, updateSettings } from "./settings";
 import { signal } from "./signal";
-import { onApple } from "./appleMusic";
+import { appleNow, applePause, appleProgress, appleRepeat, appleShuffle, appleSkip, appleState, appleStop, appleToggle, appleVolume, closeApple, leaveApple, onApple, playAppleTrack } from "./appleMusic";
 import { closeSpotify, leaveSpotify, onSpotify, playSpotifyTrack, SpotifyTrack, spotifyNow, spotifyPause, spotifyProgress, spotifyRepeat, spotifyShuffle, spotifySkip, spotifyState, spotifyStop, spotifyToggle, spotifyVolume } from "./spotify";
 
 export interface Entry {
@@ -51,19 +51,26 @@ function urlFor(path: string): Promise<string> {
   return load(path);
 }
 
-// Spotify's changes are the player's too: while the XMB plays nothing of its own, what's shown is Spotify's.
-onApple(() => notify()); // (the Music column shows its state too)
-let spotifySounding = false;
-onSpotify(() => {
-  const sounding = !playing && spotifyNow()?.paused === false;
-  if (!playing && (sounding || spotifySounding)) setMusicBlocked(sounding);
-  spotifySounding = sounding;
+// Spotify and Apple Music play in apps of their own: while the XMB plays nothing itself, what's shown is theirs.
+const SPOTIFY = { now: spotifyNow, progress: spotifyProgress, state: spotifyState, toggle: spotifyToggle, pause: spotifyPause, skip: spotifySkip, stop: spotifyStop, repeat: spotifyRepeat, shuffle: spotifyShuffle, volume: spotifyVolume, close: closeSpotify };
+const APPLE = { now: appleNow, progress: appleProgress, state: appleState, toggle: appleToggle, pause: applePause, skip: appleSkip, stop: appleStop, repeat: appleRepeat, shuffle: appleShuffle, volume: appleVolume, close: closeApple };
+const APPS = [SPOTIFY, APPLE];
+/** The one that's playing, else the one that's paused. */
+const remote = () => APPS.find((a) => a.now()?.paused === false) ?? APPS.find((a) => a.now());
+
+let remoteSounding = false;
+function remoteChanged() {
+  const sounding = !playing && remote()?.now()?.paused === false;
+  if (!playing && (sounding || remoteSounding)) setMusicBlocked(sounding);
+  remoteSounding = sounding;
   notify();
-});
+}
+onApple(remoteChanged);
+onSpotify(remoteChanged);
 
 /** What's playing (or paused), if anything: the XMB's own song, or else Spotify's. */
 export function nowPlaying(): { path: string; appid?: number; title: string; artist: string; album: string; paused: boolean } | null {
-  if (!playing) return spotifyNow();
+  if (!playing) return remote()?.now() ?? null;
   const e = playing.queue[playing.order[playing.at]];
   const t = tagsOf(e.path);
   return { path: e.path, appid: e.appid, title: t?.title || e.title, artist: t?.artist ?? "", album: t?.album || e.album, paused: playing.paused };
@@ -71,7 +78,7 @@ export function nowPlaying(): { path: string; appid?: number; title: string; art
 
 /** How far into the song, and how long it is (seconds; 0 while it loads). */
 export function progress(): { at: number; of: number } {
-  if (!playing) return spotifyProgress();
+  if (!playing) return remote()?.progress() ?? { at: 0, of: 0 };
   const a = playing?.audio;
   return { at: a?.currentTime || 0, of: a && isFinite(a.duration) ? a.duration : 0 };
 }
@@ -91,7 +98,7 @@ function silence() {
 /** Close (△ on the player, or □ on its control panel): the XMB's own song stops; Spotify is shut down. */
 export function closePlayer() {
   if (playing) stopPlayer();
-  else if (spotifyNow()) void closeSpotify();
+  else void remote()?.close();
 }
 
 /** Something else is taking over (a video, a call, the desktop...): your own song stops and Spotify is closed.
@@ -99,7 +106,7 @@ export function closePlayer() {
 export function hushMusic(): Promise<void> {
   unduck(); // (Spotify keeps its own volume: put back before it's closed)
   if (playing) stopPlayer();
-  const closed = leaveSpotify().catch((e) => console.warn("[DeckyXMB] Spotify not closed", e));
+  const closed = Promise.all([leaveSpotify(), leaveApple()]).then(() => {}).catch((e) => console.warn("[DeckyXMB] the music app not closed", e));
   return Promise.race([closed, new Promise<void>((done) => setTimeout(done, 2000))]);
 }
 
@@ -119,16 +126,17 @@ export function makeRoom(what: Taker) {
     playing.audio?.pause();
     notify();
   }
-  const theirs = spotifyNow();
-  if (theirs && !theirs.paused) spotifyPause();
+  const app = remote();
+  if (app && !app.now()!.paused) app.pause();
 }
 
 // Never up: what's already quieter than the setting stays as it is.
-let ducked: { to: number; spotify?: number } | null = null; // (turned down for a video: to what, and Spotify's volume to put back, 0-100)
+let ducked: { to: number; app?: (typeof APPS)[number]; had?: number } | null = null; // (turned down for a video: to what, and an app's volume to put back, 0-100)
 
-/** Spotify's volume, 0-100, if it's louder than `to` (0-10). */
+/** The music app's volume, 0-100, if it's louder than `to` (0-10). */
 const louder = (to: number) => {
-  const theirs = spotifyNow() ? (spotifyState()?.volume ?? 100) : 0;
+  const app = remote();
+  const theirs = app ? (app.state()?.volume ?? 100) : 0;
   return theirs > to * 10 ? theirs : undefined;
 };
 
@@ -138,8 +146,9 @@ function duck(to: number) {
   ducked.to = Math.min(ducked.to, to);
   const theirs = louder(ducked.to);
   if (theirs !== undefined) {
-    ducked.spotify ??= theirs;
-    spotifyVolume(ducked.to * 10);
+    ducked.app ??= remote();
+    ducked.had ??= theirs;
+    ducked.app!.volume(ducked.to * 10);
   }
   if (playing?.audio) playing.audio.volume = volume();
   notify();
@@ -149,7 +158,7 @@ function duck(to: number) {
 function turnDown(to: number) {
   to = Math.min(to, ducked?.to ?? 10);
   ducked = null;
-  if (louder(to) !== undefined) spotifyVolume(to * 10);
+  if (louder(to) !== undefined) remote()!.volume(to * 10);
   if (playing && getSettings().musicLevel > to) updateSettings({ musicLevel: to });
   if (playing?.audio) playing.audio.volume = volume();
   notify();
@@ -158,9 +167,9 @@ function turnDown(to: number) {
 /** The video closed: the volume as it was. */
 export function unduck() {
   if (!ducked) return;
-  const { spotify } = ducked;
+  const { app, had } = ducked;
   ducked = null;
-  if (spotify !== undefined) spotifyVolume(spotify);
+  if (app && had !== undefined) app.volume(had);
   if (playing?.audio) playing.audio.volume = volume();
   notify();
 }
@@ -171,7 +180,7 @@ const level = () => Math.max(0, Math.min(ducked?.to ?? 10, getSettings().musicLe
 export function stopPlayer() {
   generation++;
   dropUpcoming();
-  if (!playing) return void (spotifyNow() && spotifyStop());
+  if (!playing) return void remote()?.stop();
   silence();
   playing = null;
   setMusicBlocked(false);
@@ -248,30 +257,40 @@ export function playSong(queue: Entry[], index: number) {
   silence();
   playing = { queue, order, at: order.indexOf(index), audio: null, url: "", paused: false };
   setMusicBlocked(true);
-  if (spotifyNow()?.paused === false) spotifyPause();
+  for (const a of APPS) if (a.now()?.paused === false) a.pause();
   void start();
 }
 
 /** ✕ on a Spotify song: the XMB's own stops, and Spotify plays it (the one playing carries on; a paused one resumes). */
 export function playSpotify(context: string, track: SpotifyTrack) {
   if (playing) stopPlayer();
+  if (appleNow()?.paused === false) applePause();
   const now = spotifyNow();
   if (now?.path === track.uri) return void (now.paused && spotifyToggle());
   void playSpotifyTrack(context, track);
 }
 
+/** The same for an Apple Music song. */
+export function playApple(context: string, index: number, uri: string) {
+  if (playing) stopPlayer();
+  if (spotifyNow()?.paused === false) spotifyPause();
+  const now = appleNow();
+  if (now?.path === uri) return void (now.paused && appleToggle());
+  void playAppleTrack(context, index);
+}
+
 /** Repeat, Shuffle and the volume (0-10), of whichever's playing. */
 export function playModes(): { repeat: "off" | "all" | "one"; shuffle: boolean; volume: number } {
   const s = getSettings();
-  const theirs = !playing && spotifyNow() ? spotifyState() : null;
+  const theirs = !playing ? remote()?.state() : null;
   if (theirs) return { repeat: theirs.repeat ?? "off", shuffle: !!theirs.shuffle, volume: Math.round((theirs.volume ?? 100) / 10) };
   return { repeat: s.musicRepeat, shuffle: s.musicShuffle, volume: level() };
 }
-/** Whether what's shown is Spotify's. */
-const theirs = () => !playing && !!spotifyNow();
+/** The music app what's shown is from, if it isn't the XMB's own. */
+const theirs = () => (playing ? undefined : remote());
 
 export function togglePause() {
-  if (theirs()) return spotifyToggle();
+  if (theirs()) return theirs()!.toggle();
   if (!playing) return;
   playing.paused = !playing.paused;
   if (playing.paused) playing.audio?.pause();
@@ -281,7 +300,7 @@ export function togglePause() {
 
 /** The next song, or back: to this one's start, or if it has only just begun, the one before. */
 export function skip(way: 1 | -1) {
-  if (theirs()) return spotifySkip(way);
+  if (theirs()) return theirs()!.skip(way);
   if (!playing) return;
   if (way < 0 && progress().at > 3 && playing.audio) {
     playing.audio.currentTime = 0;
@@ -294,14 +313,14 @@ export function skip(way: 1 | -1) {
 }
 
 export function cycleRepeat() {
-  if (theirs()) return spotifyRepeat();
+  if (theirs()) return theirs()!.repeat();
   const next = { off: "all", all: "one", one: "off" } as const;
   updateSettings({ musicRepeat: next[getSettings().musicRepeat] });
   notify();
 }
 
 export function toggleShuffle() {
-  if (theirs()) return spotifyShuffle();
+  if (theirs()) return theirs()!.shuffle();
   const mixed = !getSettings().musicShuffle;
   updateSettings({ musicShuffle: mixed });
   if (playing) {
@@ -317,7 +336,7 @@ export function changeVolume(by: 1 | -1) {
   const to = Math.max(0, Math.min(10, playModes().volume + by));
   if (theirs()) {
     ducked = null; // (chosen by hand: it stays)
-    return spotifyVolume(to * 10);
+    return theirs()!.volume(to * 10);
   }
   ducked = null;
   updateSettings({ musicLevel: to });

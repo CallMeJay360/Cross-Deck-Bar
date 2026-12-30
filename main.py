@@ -802,7 +802,8 @@ class Plugin:
         applemusic.CONFIG = os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "apple-music.json")
         calls = {"state": applemusic.state, "install": applemusic.install, "choose": applemusic.choose,
                  "uninstall": applemusic.uninstall, "close": applemusic.quit, "start": applemusic.start,
-                 "signin": applemusic.open_signin, "signed_in": applemusic.signed_in, "screen": applemusic.screen, "enter": applemusic.enter, "probe": applemusic.probe}
+                 "signin": applemusic.open_signin, "signed_in": applemusic.signed_in,
+                 "library": applemusic.library, "tracks": applemusic.tracks, "play": applemusic.play, "control": applemusic.control, "screen": applemusic.screen, "enter": applemusic.enter, "probe": applemusic.probe}
         if what not in calls:
             return None
         try:

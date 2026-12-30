@@ -188,7 +188,7 @@ export function AppleSignIn({ input }: { input: MutableRefObject<MenuInput | und
         </div>
         {at({ left: 122, top: 46 }, "Apple Music", 28)}
         {step === "done" && center(300, "You're signed in to Apple Music.")}
-        {step === "done" && center(344, "Playlists and albums aren't in the XMB yet.", 18, 0.8)}
+        {step === "done" && center(344, "Press ○, then ✕ on Apple Music for your playlists and albums.", 18, 0.8)}
         {step === "signin" && (
           <>
             {center(160, "Sign in with your Apple Account.")}

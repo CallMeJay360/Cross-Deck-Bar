@@ -9,6 +9,7 @@ export interface DiscordDm {
   text: string;
   icon: string; // their Discord picture
   time: number; // seconds
+  count?: number; // how many have come from them while waiting (none kept by an older version: 1)
 }
 
 const KEY = "DeckyXMB.discordDms";
@@ -44,6 +45,12 @@ function keep(list: DiscordDm[]) {
 /** Whether Steamcord can still open this one's chat on the message (else: its full view). */
 export const discordHeard = (account: number) => heard.has(account);
 
+/** How many messages are waiting from one. */
+export function waitingFrom(account: number): number {
+  const dm = discordDms().find((m) => m.account === account);
+  return dm ? (dm.count ?? 1) : 0;
+}
+
 export function forgetDiscordDm(account: number) {
   const list = discordDms();
   if (list.some((m) => m.account === account)) keep(list.filter((m) => m.account !== account));
@@ -55,7 +62,7 @@ function hear(payload: any) {
   const name = String(payload.title);
   const account = accountOf(name);
   heard.add(account);
-  const dm = { account, name, text: String(payload.body ?? ""), icon: String(payload.icon ?? ""), time: Math.floor(Date.now() / 1000) };
+  const dm = { account, name, text: String(payload.body ?? ""), icon: String(payload.icon ?? ""), time: Math.floor(Date.now() / 1000), count: waitingFrom(account) + 1 };
   keep([dm, ...discordDms().filter((m) => m.account !== account)]);
 }
 

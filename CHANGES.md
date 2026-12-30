@@ -7,7 +7,14 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 - The **Friends** list is more like the PS3's:
   - The selected card is shorter and taller, and has your or your friend's **Steam level** by a trophy star at the top right. **Settings > System Settings > Friend Card** shows the art of the game being played there instead.
   - An offline friend has a red dot with a white ✕ and **Last Sign-In**, when Steam says how long it's been.
-  - A friend who has sent you a message or an invite you haven't read has a mail mark left of their picture, with how many on the selected one.
+  - A friend who has sent you a message or an invite you haven't read has a mail mark left of their picture, with how many on the selected one. With Steamcord, Discord friends have it too, for messages that have come while Cross-Deck-Bar is running.
+- **Profile cards** are more like the PS3's:
+  - Your colour, or your friend's, on the top and around the edge, greys inside, and a new level star.
+  - How far the level is to the next, as a bar with a percentage, for public profiles.
+  - **R1** and **L1** turn to a second page: **Platinum**, **Gold**, **Silver** and **Bronze** trophies, by the same rarity as the trophy page; a platinum is a game with every achievement.
+  - A friend's has **Message**, **Trophies** (not working yet) and **Call** buttons under it.
+  - The level bar and the trophy counts are saved, and read again after 12 hours when you open the profile.
+  - **Settings > System Settings > Profile Background** turns the animated background off.
 - **Create Collection** in the Collections folder makes a new collection in Steam.
 - The **Collections** folder is on to start with. Switched off (△ on All Games), it stays off.
 - △ on a game has **Collection Settings**: tick the collections it belongs in, untick to take it out. Saved as you tick.

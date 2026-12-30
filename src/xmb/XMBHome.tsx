@@ -21,7 +21,9 @@ import { copyMedia } from "../clipboard";
 import { refreshChatImages, useChatImages } from "../chatImages";
 import { Attachment, onShowChat, takeWantedChat } from "../chat";
 import { AddFriendScreen } from "./AddFriendScreen";
-import { inboxChanged, loadInbox, mailFrom, useInbox } from "../inbox";
+import { inboxChanged, loadInbox, mailFrom, openChat, useInbox } from "../inbox";
+import { CardStats, refreshCardStats, useCardStats } from "../cardStats";
+import { accountOf, waitingFrom } from "../discordInbox";
 import { ChatScreen } from "./ChatScreen";
 import { discordPath } from "../discord";
 import { PROFILE_COLOURS, refreshFriendProfile, refreshProfile, useFriendProfile, useProfile } from "../profile";
@@ -103,7 +105,7 @@ import { useBannerShowing } from "../notifications";
 import onlinePng from "../icons/online.png";
 import { useSelfUpdate } from "../selfUpdate";
 import { PluginUpdateScreen } from "./PluginUpdateScreen";
-import { GAME_GROUPS, GAME_SORTS, SHOT_VIEWS, VIDEO_GROUPS, buildCategories, Category, friendsCategory, inGameCategories, inGameId, Item, letterFrom, GAME_COLUMNS, GameColumn, columnOf, folderView, screenshotsCategory, settingsCategory, SubOption, systemUpdateItem, pluginUpdateItem } from "./model";
+import { GAME_GROUPS, GAME_SORTS, SHOT_VIEWS, VIDEO_GROUPS, buildCategories, callFriend, Category, friendsCategory, inGameCategories, inGameId, Item, letterFrom, GAME_COLUMNS, GameColumn, columnOf, folderView, screenshotsCategory, settingsCategory, SubOption, systemUpdateItem, pluginUpdateItem } from "./model";
 import { LiveMark, RunMark } from "./RunMark";
 import { GameBadges } from "./GameBadges";
 import { useRunningGames } from "../running";
@@ -485,7 +487,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   useCart(); // (how many are in it, in the Network column)
   useEffect(() => void (cartOpen || storeOpen || forgetStorePage()), [cartOpen, storeOpen]);
   // A profile open (✕ on you, atop the friends, or on a friend); pick: your colour selected while choosing one (◀ opens the colours).
-  const [card, setCard] = useState<{ pick?: number } | null>(null);
+  const [card, setCard] = useState<{ pick?: number; page?: number; btn?: number } | null>(null); // (page: L1 R1; btn: the button under it)
 
   // Open folders are rebuilt when what they show changes, keeping the selection on the same item: in Settings, themes
   // (installed, switched, files found) and system settings; in Soundtracks, track lists loaded and playback; in Screenshots,
@@ -644,6 +646,9 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
     if (!current?.friend || !level) return;
     for (const it of level.items.slice(Math.max(0, level.sel - 6), level.sel + 9)) if (it.friend && !it.me && !it.friend.discord) friendMiniProfile(it.friend.steamid);
   }, [level?.sel, level?.items]);
+  // Level progress and trophies by tier, for the profile that's open (read again once they're old: cardStats.ts).
+  const cardOf = card ? current?.friend?.steamid : undefined;
+  useEffect(() => void (cardOf && refreshCardStats(cardOf)), [cardOf]);
   // (a profile closed if its friend is gone from the list under it: Steam's friends not read, say)
   const cardId = current?.friend?.steamid;
   useEffect(() => void (card && !cardId && setCard(null)), [card, cardId]);
@@ -1273,6 +1278,14 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
       if (card) {
         // ◀ opens the colours; then the arrows move through them (five to a row), each shown on the card as it's selected.
         if (card.pick === undefined) {
+          // (a friend's: ◀ ▶ along the buttons under it)
+          if (!current?.me && (b === GamepadButton.DIR_LEFT || b === GamepadButton.DIR_RIGHT)) {
+            const btn = Math.max(0, Math.min(CARD_BUTTONS.length - 1, (card.btn ?? 0) + (b === GamepadButton.DIR_RIGHT ? 1 : -1)));
+            if (btn !== (card.btn ?? 0)) {
+              setCard({ ...card, btn });
+              playSound("move");
+            }
+          }
           if (b === GamepadButton.DIR_LEFT && current?.me) {
             setCard({ pick: Math.max(0, PROFILE_COLOURS.indexOf(s.profileColour)) });
             playSound("open");
@@ -1376,6 +1389,16 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
     down: (e: any) => {
       const b = e.detail?.button;
       if (playing?.cut) return markCut(true);
+      // L1 R1 on a profile: its pages.
+      if (card && card.pick === undefined && (b === GamepadButton.BUMPER_LEFT || b === GamepadButton.BUMPER_RIGHT)) {
+        consume(e);
+        const page = b === GamepadButton.BUMPER_RIGHT ? 1 : 0;
+        if (page !== (card.page ?? 0)) {
+          setCard({ ...card, page });
+          playSound("move");
+        }
+        return;
+      }
       if (confirm || panel || switching || info || viewing || screen || card || carry || playing) return;
       if (b === GamepadButton.BUMPER_LEFT || b === GamepadButton.BUMPER_RIGHT) {
         consume(e);
@@ -1403,7 +1426,17 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
         if (!current) return startTyping();
       }
       if (card) {
-        if (card.pick === undefined) return;
+        if (card.pick === undefined) {
+          const f = current?.friend;
+          if (!f || current.me) return;
+          const button = CARD_BUTTONS[card.btn ?? 0].id;
+          if (button === "trophies") return playSound("error"); // (to come)
+          playSound("open");
+          setCard(null);
+          if (button === "message") openChat(Number(BigInt.asUintN(32, BigInt(f.steamid))));
+          else callFriend(f);
+          return;
+        }
         updateSettings({ profileColour: PROFILE_COLOURS[card.pick] });
         setCard({});
         playSound("open");
@@ -2025,9 +2058,9 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
             {card &&
               current?.friend &&
               (current.me ? (
-                <ProfileScreen me={current.friend} colour={card.pick !== undefined ? PROFILE_COLOURS[card.pick] : s.profileColour} pick={card.pick} />
+                <ProfileScreen me={current.friend} colour={card.pick !== undefined ? PROFILE_COLOURS[card.pick] : s.profileColour} pick={card.pick} page={card.page ?? 0} />
               ) : (
-                <FriendProfileScreen friend={current.friend} />
+                <FriendProfileScreen friend={current.friend} page={card.page ?? 0} btn={card.btn ?? 0} />
               ))}
             {inGame && !clockHidden && !confirm && <BackToGame />}
             {asking && <ConfirmScreen text={confirm!.item.confirm!} yes={confirm!.yes} game={confirm!.game} />}
@@ -3151,7 +3184,8 @@ function FriendRow({
   const level = useLevel(f, me);
   useInbox(); // (redrawn as messages come and are read)
   const listed = !notice && !f.discord;
-  const mail = listed && !me ? mailFrom(Number(BigInt.asUintN(32, BigInt(f.steamid)))) : 0;
+  // (a Discord friend's are those heard from Steamcord, kept by their name)
+  const mail = notice || me ? 0 : f.discord ? waitingFrom(accountOf(f.name)) : mailFrom(Number(BigInt.asUintN(32, BigInt(f.steamid))));
   const star = listed && s.friendCard === "level";
 
   return (
@@ -3283,14 +3317,6 @@ function FriendRow({
 
 const hexRgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
-/** A profile card's colour (yours, or a friend's avatar's): over grey, or just grey with none. */
-function profileBackground(rgb: number[] | null) {
-  const grey = "linear-gradient(180deg, #4a4a4a, #222)";
-  if (!rgb) return grey;
-  const c = rgb.join(",");
-  return `linear-gradient(180deg, rgba(${c},.8), rgba(${c},.5)), ${grey}`;
-}
-
 /**
  * A mini-profile's animated background (as Steam's friends UI shows behind a name), from the card's top right: whole
  * there, fading out as it comes into the card. Faded in once it can play.
@@ -3319,19 +3345,26 @@ function Busy({ size }: { size: number }) {
   );
 }
 
-/** The PS3's level star: gold, a trophy's cup on it. */
+/** The PS3's level star: a plump gold star, a two-handled cup on it. */
 function LevelStar({ size }: { size: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" style={{ flex: "none", filter: "drop-shadow(0 1px 1px rgba(0,0,0,.5))" }}>
+    <svg width={size} height={size} viewBox="-1 -0.5 34 32" style={{ flex: "none", filter: "drop-shadow(0 1px 1px rgba(0,0,0,.6))" }}>
       <defs>
-        <linearGradient id="xmb-level-star" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fff2a8" />
-          <stop offset=".55" stopColor="#f2c230" />
-          <stop offset="1" stopColor="#c08a12" />
+        <linearGradient id="xmb-level-star" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#fff6a0" />
+          <stop offset=".5" stopColor="#efd024" />
+          <stop offset="1" stopColor="#a87f08" />
         </linearGradient>
       </defs>
-      <path d="M16 1.5l4.3 9.2 10 1.2-7.4 6.9 1.9 9.9L16 23.8l-8.8 4.9 1.9-9.9-7.4-6.9 10-1.2z" fill="url(#xmb-level-star)" stroke="#8a5d08" strokeWidth="1" />
-      <path d="M12 11h8v2.5a4 4 0 0 1-8 0zM15 17.3h2v2.4h2.2v1.6h-6.4v-1.6H15z" fill="#4a3305" />
+      <path
+        d="M16 .8L21.6 8.8 32 10.8 26 19.6 26 30.4 16 27.6 6 30.4 6 19.6 0 10.8 10.4 8.8z"
+        fill="url(#xmb-level-star)"
+        stroke="#4d3a00"
+        strokeWidth="1.3"
+        strokeLinejoin="round"
+      />
+      <path d="M11.4 11h9.4v2.6c0 2.600-1.4 4.100-3.200 4.700v2.900h2.6v3.100h-8.200v-3.100h2.600v-2.900c-1.8-.6-3.200-2.100-3.200-4.700z" fill="#241a02" />
+      <path d="M11.6 12.3H9.5c0 2.500 1.300 3.900 3.200 4.200M20.600 12.3h2.1c0 2.500-1.3 3.900-3.200 4.200" fill="none" stroke="#241a02" strokeWidth="1.5" />
     </svg>
   );
 }
@@ -4162,20 +4195,31 @@ function PleaseWait({ title, icon }: { title: string; icon: IconName }) {
   );
 }
 
-// Your profile, as the PS3's (measured from it, scaled to fit between the rules): your card in the middle with a tab of
-// your colour on its left (◀ opens the colours beside it, as on the PS3), your latest trophies, your level
-// and how many trophies you've earned (each under its heading, in the middle of the space below). (The PS3's comment bubble isn't kept: Steam has none.)
+// A profile, as the PS3's (measured from it, scaled to fit between the rules): the colour on the card's top and around
+// it, greys inside. Its first page: latest trophies, level (with how far to the next) and trophy count; R1 goes to the
+// second, trophies by grade. A friend's has buttons under it. Yours has a tab of your colour on its left (◀ opens the
+// colours beside it, as on the PS3). (The PS3's comment bubble isn't kept: △ opens the Steam profile.)
 const PROFILE_COLS = 5; // (the colours, five to a row)
 const PROF_W = 588;
 const PROF_H = 345;
 const PROF = { left: (STAGE_W - PROF_W) / 2, top: (WAIT_RULE_TOP + WAIT_RULE_BOTTOM - PROF_H) / 2, width: PROF_W, height: PROF_H }; // (centred between the rules)
 const PROF_PANEL_TOP = 131; // the lower panel (trophies, level), within the card
-const PROF_ICON = 58;
+const PROF_ICON = 59;
+const PROF_EDGE = 5; // the outline, in the card's colour
+const BUTTON_W = 66; // the buttons under a friend's card
+const BUTTON_GAP = 16;
+const PROF_FRIEND_TOP = Math.round((WAIT_RULE_TOP + WAIT_RULE_BOTTOM - 445) / 2); // (card, buttons and their label, centred)
+const CARD_BUTTONS = [
+  { id: "message", label: "Message", icon: "mail" },
+  { id: "trophies", label: "Trophies", icon: "cup" },
+  { id: "call", label: "Call", icon: "headset" },
+] as const;
 const PROF_STEP = 31; // between the colours
 const TAB = ["#e6452a", "#f2a21b", "#2165c4", "#1db5c4"]; // (the colours' tab: a few of them, whatever colour's chosen)
 
-function ProfileScreen({ me, colour, pick }: { me: Friend; colour: string; pick?: number }) {
+function ProfileScreen({ me, colour, pick, page }: { me: Friend; colour: string; pick?: number; page: number }) {
   const p = useProfile();
+  const { stats, loading } = useCardStats(me.steamid);
   // (counted as progress changes, not on every redraw: each colour moved through)
   const progressVer = useAchievementProgressChanges();
   const earned = useMemo(trophiesEarned, [progressVer]);
@@ -4185,7 +4229,10 @@ function ProfileScreen({ me, colour, pick }: { me: Friend; colour: string; pick?
       tint={colour ? hexRgb(colour) : null}
       tab
       pick={pick}
-      level={p.level}
+      page={page}
+      stats={stats}
+      statsLoading={loading}
+      level={myMiniProfile()?.level ?? p.level}
       recent={p.recent}
       trophies={earned}
       background={p.background}
@@ -4193,15 +4240,22 @@ function ProfileScreen({ me, colour, pick }: { me: Friend; colour: string; pick?
   );
 }
 
-/** A friend's card, as yours (without your colours): in their avatar's colour, as Steam knows them (profile.ts). */
-function FriendProfileScreen({ friend }: { friend: Friend }) {
+/** A friend's card, as yours (without your colours, with its buttons): in their avatar's colour (profile.ts). */
+function FriendProfileScreen({ friend, page, btn }: { friend: Friend; page: number; btn: number }) {
   const { profile: p, loading } = useFriendProfile(friend.steamid);
+  const { stats, loading: statsLoading } = useCardStats(friend.steamid);
   const tint = useAvatarColour(friend.avatar || friend.avatarFull);
+  useInbox(); // (the count on Message)
   return (
     <ProfileCard
       person={friend}
       tint={tint}
-      level={p?.level ?? null}
+      page={page}
+      btn={btn}
+      mail={mailFrom(Number(BigInt.asUintN(32, BigInt(friend.steamid))))}
+      stats={stats}
+      statsLoading={statsLoading}
+      level={friendMiniProfile(friend.steamid)?.level ?? p?.level ?? null}
       recent={p?.recent ?? []}
       trophies={p?.trophies ?? null}
       background={p?.background ?? []}
@@ -4215,6 +4269,11 @@ function ProfileCard({
   tint,
   tab = false,
   pick,
+  page,
+  btn,
+  mail = 0,
+  stats,
+  statsLoading,
   level,
   recent,
   trophies,
@@ -4225,13 +4284,25 @@ function ProfileCard({
   tint: number[] | null;
   tab?: boolean; // (yours: the colours' tab on its left)
   pick?: number;
+  page: number;
+  btn?: number; // (a friend's: the button selected under it)
+  mail?: number;
+  stats: CardStats | null;
+  statsLoading: boolean;
   level: number | null;
   recent: { name: string; image: string }[];
   trophies: number | null;
   background: string[]; // (their mini-profile's animated background: its video, in each format)
   loading?: boolean; // (being read, with nothing to show yet: the PS3's busy indicator where the trophies go)
 }) {
-  const big = { fontSize: 32, lineHeight: "32px" };
+  const [s] = useSettings();
+  const buttons = btn !== undefined;
+  const at = buttons ? { ...PROF, top: PROF_FRIEND_TOP } : PROF;
+  const edge = `rgb(${(tint ?? [110, 110, 110]).map((v) => Math.round(v * 0.62)).join(",")})`;
+  const tiers = stats?.tiers;
+  const total = tiers ? tiers.platinum + tiers.gold + tiers.silver + tiers.bronze : trophies;
+  // (only while the level it was read at is still theirs)
+  const percent = stats && stats.percent !== null && stats.level === level ? stats.percent : null;
   return (
     <Page
       hints={
@@ -4240,7 +4311,12 @@ function ProfileCard({
               ["face-dn", "Select", 480],
               ["face-rt", "Back", 770],
             ]
-          : [["face-rt", "Back", 770]]
+          : buttons
+            ? [
+                ["face-dn", "Enter", 480],
+                ["face-rt", "Back", 770],
+              ]
+            : [["face-rt", "Back", 770]]
       }
     >
       {tab && (
@@ -4248,8 +4324,8 @@ function ProfileCard({
           className="xmb-anim"
           style={{
             position: "absolute",
-            left: PROF.left - 13,
-            top: PROF.top + 48,
+            left: at.left - 13,
+            top: at.top + 48,
             width: 14,
             height: 63,
             borderRadius: "3px 0 0 3px",
@@ -4267,7 +4343,7 @@ function ProfileCard({
         </div>
       )}
       {pick !== undefined && (
-        <div className="xmb-profile-colours" style={{ left: PROF.left - 236, top: PROF.top + 32, width: 190, height: 158 }}>
+        <div className="xmb-profile-colours" style={{ left: at.left - 236, top: at.top + 32, width: 190, height: 158 }}>
           {PROFILE_COLOURS.map((c, i) => (
             <div
               key={c}
@@ -4286,65 +4362,138 @@ function ProfileCard({
           ))}
         </div>
       )}
-      <div
-        className="xmb-profile"
-        style={{
-          ...PROF,
-          background: profileBackground(tint),
-        }}
-      >
-        {background.length > 0 && <MiniProfileBackground key={background[0]} srcs={background} />}
+      <div className="xmb-profile" style={{ ...at, backgroundColor: edge }}>
+        {/* (the top, glossy to its middle as the PS3's) */}
+        <div style={{ position: "absolute", left: PROF_EDGE, right: PROF_EDGE, top: PROF_EDGE, height: 64, borderRadius: "7px 7px 0 0", background: "linear-gradient(180deg, rgba(255,255,255,.45), rgba(255,255,255,.2))" }} />
+        {s.profileBackground && background.length > 0 && <MiniProfileBackground key={background[0]} srcs={background} />}
         <div className="xmb-profile-avatar">
           <FadeImg srcs={[person.avatarFull, person.avatar].filter(Boolean)} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
         </div>
-        <div style={{ position: "absolute", left: 130, right: 180, top: 2, height: 119, display: "flex", alignItems: "center", gap: 10 }}>
-          <PresenceDot presence={person.presence} size={14} />
+        <div style={{ position: "absolute", left: 133, right: 16, top: 59, height: 30, display: "flex", alignItems: "center", gap: 11 }}>
+          <PresenceDot presence={person.presence} size={15} />
           <span className="xmb-text" style={{ fontSize: 22, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {person.name}
           </span>
         </div>
-        {/* (where the PS3's comment bubble is: your Steam profile, with △) */}
-        <div className="xmb-profile-button">
-          <span className="xmb-profile-glyph">
-            <Glyph b="face-up" size={21} />
-          </span>
-          View Profile
-        </div>
         <div className="xmb-profile-panel" style={{ top: PROF_PANEL_TOP }}>
           <div className="xmb-profile-dots">
-            <span />
+            {page > 0 && <b style={{ left: 10 }}>◂ L1</b>}
+            {[0, 1].map((i) => (
+              <span key={i} className={i === page ? "xmb-profile-dot-on" : undefined} />
+            ))}
+            {page < 1 && <b style={{ right: 10 }}>R1 ▸</b>}
           </div>
-          <div
-            style={{ position: "absolute", left: 0, right: 0, top: 21, height: 83, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
-          >
-            {recent.length ? (
-              recent.map((t, i) => (
-                <FadeImg
-                  key={`${i}:${t.image}`} // (a new trophy in a place: a new image, faded in)
-                  srcs={[t.image]}
-                  style={{ width: PROF_ICON, height: PROF_ICON, borderRadius: 6, border: "1px solid rgba(255,255,255,.25)", display: "block" }}
-                />
-              ))
-            ) : loading ? (
-              <Busy size={44} />
-            ) : (
-              <Icon name="cup" size={50} plain />
-            )}
-          </div>
-          <div className="xmb-profile-heads">
-            <span style={{ left: 19 }}>Level</span>
-            <span style={{ left: 301 }}>Trophies</span>
-          </div>
-          <div className="xmb-text xmb-profile-value" style={{ left: 15, gap: 14, ...big }}>
-            <LevelStar size={30} />
-            {level ?? "–"}
-          </div>
-          <div className="xmb-text xmb-profile-value" style={{ left: 304, ...big }}>
-            {trophies ?? "–"}
-          </div>
+          {page === 0 ? (
+            <>
+              <div
+                style={{ position: "absolute", left: 0, right: 0, top: 19, height: 84, display: "flex", alignItems: "center", justifyContent: "center", gap: 7 }}
+              >
+                {recent.length ? (
+                  recent.map((t, i) => (
+                    <FadeImg
+                      key={`${i}:${t.image}`} // (a new trophy in a place: a new image, faded in)
+                      srcs={[t.image]}
+                      style={{ width: PROF_ICON, height: PROF_ICON, borderRadius: 6, border: "1px solid rgba(255,255,255,.25)", display: "block" }}
+                    />
+                  ))
+                ) : loading ? (
+                  <Busy size={44} />
+                ) : (
+                  <Icon name="cup" size={50} plain />
+                )}
+              </div>
+              <div className="xmb-profile-heads">
+                <span style={{ left: 19 }}>Level</span>
+                <span style={{ left: 301 }}>Trophies</span>
+              </div>
+              <div className="xmb-text xmb-profile-value" style={{ left: 19, gap: 11 }}>
+                <LevelStar size={33} />
+                {level ?? "–"}
+              </div>
+              {percent !== null && (
+                <>
+                  <div className="xmb-text" style={{ position: "absolute", right: 576 - 267, top: 160, fontSize: 19 }}>
+                    {percent}%
+                  </div>
+                  <div className="xmb-profile-bar">
+                    <div style={{ width: `${percent}%` }} />
+                  </div>
+                </>
+              )}
+              <div className="xmb-text xmb-profile-value" style={{ left: 303 }}>
+                {total ?? "–"}
+              </div>
+            </>
+          ) : (
+            <TrophyGrades tiers={tiers ?? null} total={total} loading={statsLoading} />
+          )}
         </div>
       </div>
+      {buttons && (
+        <>
+          {CARD_BUTTONS.map((b, i) => {
+            const left = (STAGE_W - CARD_BUTTONS.length * BUTTON_W - (CARD_BUTTONS.length - 1) * BUTTON_GAP) / 2 + i * (BUTTON_W + BUTTON_GAP);
+            return (
+              <div key={b.id} className={i === btn ? "xmb-profile-act xmb-profile-act-on" : "xmb-profile-act"} style={{ left, top: at.top + PROF_H + 15, width: BUTTON_W }}>
+                <Icon name={b.icon} size={30} plain />
+                {b.id === "message" && mail > 0 && <span>{mail}</span>}
+              </div>
+            );
+          })}
+          <div className="xmb-text" style={{ position: "absolute", left: 0, right: 0, top: at.top + PROF_H + 70, textAlign: "center", fontSize: 19 }}>
+            {CARD_BUTTONS[btn!].label}
+          </div>
+        </>
+      )}
     </Page>
+  );
+}
+
+// A profile's second page: a step up for each grade, as the PS3's (measured from it), each with its cup and count.
+const GRADES = [
+  { tier: "platinum", name: "Platinum", y: 44, x: 473 },
+  { tier: "gold", name: "Gold", y: 88, x: 397 },
+  { tier: "silver", name: "Silver", y: 132, x: 318 },
+  { tier: "bronze", name: "Bronze", y: 176, x: 239 },
+] as const;
+
+function TrophyGrades({ tiers, total, loading }: { tiers: CardStats["tiers"]; total: number | null; loading: boolean }) {
+  return (
+    <>
+      <svg width="100%" height="100%" viewBox="0 0 576 208" preserveAspectRatio="none" style={{ position: "absolute", inset: 0 }}>
+        <defs>
+          <linearGradient id="xmb-grades" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#bdbdbd" />
+            <stop offset="1" stopColor="#6a6a6a" />
+          </linearGradient>
+        </defs>
+        <path d="M262 208V155H340V111H420V67H576V208z" fill="url(#xmb-grades)" />
+        {[66, 110, 154].map((y) => (
+          <path key={y} d={`M0 ${y}H576`} stroke="rgba(255,255,255,.12)" />
+        ))}
+      </svg>
+      {GRADES.map((g) => (
+        <div key={g.tier}>
+          <div className="xmb-text" style={{ position: "absolute", left: 18, top: g.y - 12, fontSize: 19, lineHeight: "24px" }}>
+            {g.name}
+          </div>
+          <div style={{ position: "absolute", left: g.x - 21, top: g.y - 21 }}>
+            <Cup tier={g.tier} size={42} />
+          </div>
+          <div className="xmb-text" style={{ position: "absolute", left: g.x + 30, top: g.y - 8, fontSize: 19, lineHeight: "24px" }}>
+            {tiers ? tiers[g.tier] : loading ? "" : "–"}
+          </div>
+        </div>
+      ))}
+      {!tiers && loading && (
+        <div style={{ position: "absolute", left: 160, top: 48 }}>
+          <Busy size={44} />
+        </div>
+      )}
+      <div className="xmb-text" style={{ position: "absolute", right: 14, bottom: 8, fontSize: 19 }}>
+        {total ?? "–"}
+      </div>
+    </>
   );
 }
 
@@ -4611,17 +4760,24 @@ const CSS = `${BASE_CSS}
 }
 .xmb-swatch-on { animation: xmbHalo 1.2s ease-in-out infinite; }
 /* Your profile (the PS3's card): a glossy frame in your colour, a dark panel in it with a silver bar of headings. */
-.xmb-profile { position: absolute; border-radius: 9px; overflow: hidden; box-shadow: 0 6px 22px rgba(0,0,0,.55), 0 2px 6px rgba(0,0,0,.35); transition: background 200ms ease-out; }
-.xmb-profile-panel { position: absolute; left: 5px; right: 5px; bottom: 6px; border-radius: 4px; background: #141414; border: 1px solid rgba(255,255,255,.14); overflow: hidden; }
-.xmb-profile-dots { position: absolute; left: 0; right: 0; top: 0; height: 21px; background: linear-gradient(180deg, #5a5a5a, #2e2e2e); display: flex; align-items: center; justify-content: center; }
-.xmb-profile-dots span { width: 8px; height: 8px; border-radius: 50%; background: #3b8cff; box-shadow: 0 0 4px rgba(59,140,255,.8); }
-.xmb-profile-heads { position: absolute; left: 0; right: 0; top: 104px; height: 23px; background: linear-gradient(180deg, #5a5a5a, #2e2e2e); }
-.xmb-profile-value { position: absolute; top: 127px; bottom: 0; display: flex; align-items: center; }
-.xmb-profile-heads span { position: absolute; top: 3px; font-size: 14px; line-height: 16px; font-weight: 600; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.7); }
+.xmb-profile { position: absolute; border-radius: 12px; overflow: hidden; box-shadow: 0 6px 22px rgba(0,0,0,.55), 0 2px 6px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.18); transition: background-color 200ms ease-out; }
+.xmb-profile-panel { position: absolute; left: 6px; right: 6px; bottom: 6px; border-radius: 6px; background: #1c1c1c; box-shadow: 0 0 0 1px rgba(0,0,0,.5); overflow: hidden; }
+.xmb-profile-dots { position: absolute; left: 0; right: 0; top: 0; height: 19px; background: linear-gradient(180deg, #6c6c6c, #464646); display: flex; align-items: center; justify-content: center; gap: 14px; }
+.xmb-profile-dots span { width: 11px; height: 11px; border-radius: 50%; background: #252525; box-shadow: inset 0 1px 2px rgba(0,0,0,.6); }
+.xmb-profile-dots span.xmb-profile-dot-on { background: #4a8fee; box-shadow: 0 0 4px rgba(74,143,238,.8); }
+.xmb-profile-dots b { position: absolute; top: 2px; font-size: 13px; line-height: 15px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.7); }
+.xmb-profile-bar { position: absolute; left: 19px; width: 248px; top: 186px; height: 9px; border-radius: 5px; background: #6e6e6e; border: 1px solid rgba(255,255,255,.35); box-sizing: border-box; overflow: hidden; }
+.xmb-profile-bar div { height: 100%; background: linear-gradient(180deg, #f6dc52, #b89012); }
+.xmb-profile-act { position: absolute; height: 44px; border-radius: 6px; display: flex; align-items: center; justify-content: center; background: linear-gradient(180deg, rgba(150,150,150,.75), rgba(90,90,90,.75) 50%, rgba(60,60,60,.75) 50%, rgba(90,90,90,.75)); border: 1px solid rgba(255,255,255,.35); box-sizing: border-box; box-shadow: 0 3px 8px rgba(0,0,0,.45); opacity: .75; transition: opacity 120ms, box-shadow 120ms; }
+.xmb-profile-act-on { opacity: 1; box-shadow: 0 0 12px 2px rgba(255,255,255,.55); border-color: rgba(255,255,255,.85); }
+.xmb-profile-act > span { position: absolute; left: -9px; top: -11px; min-width: 20px; height: 23px; padding: 0 3px; box-sizing: border-box; border-radius: 3px; background: #f08a1d; color: #fff; font-size: 15px; line-height: 23px; text-align: center; }
+.xmb-profile-heads { position: absolute; left: 0; right: 0; top: 103px; height: 25px; background: linear-gradient(180deg, #c4c4c4, #7c7c7c); }
+.xmb-profile-value { position: absolute; top: 135px; height: 38px; display: flex; align-items: center; font-size: 38px; line-height: 38px; }
+.xmb-profile-heads span { position: absolute; top: 2px; font-size: 18px; line-height: 21px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.7); }
 /* (the card's top, whole in its corner, clipped by the card's own, and gone by its left and lower edges: nothing to cut off against the card) */
-.xmb-profile-video { position: absolute; top: 0; right: 0; width: 63%; height: 156px; overflow: hidden; pointer-events: none; transition: opacity 600ms ease-out; --fade: radial-gradient(ellipse 100% 100% at 100% 0%, #000 35%, rgba(0,0,0,.6) 65%, transparent 100%); -webkit-mask-image: var(--fade); mask-image: var(--fade); }
+.xmb-profile-video { position: absolute; top: 5px; right: 5px; width: 63%; height: 126px; overflow: hidden; pointer-events: none; transition: opacity 600ms ease-out; --fade: radial-gradient(ellipse 100% 100% at 100% 0%, #000 35%, rgba(0,0,0,.6) 65%, transparent 100%); -webkit-mask-image: var(--fade); mask-image: var(--fade); }
 .xmb-profile-video video { width: 100%; height: 100%; object-fit: cover; object-position: right top; display: block; }
-.xmb-profile-avatar { position: absolute; left: 8px; top: 8px; width: 106px; height: 106px; border-radius: 5px; overflow: hidden; background: rgba(0,0,0,.25); box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+.xmb-profile-avatar { position: absolute; left: 6px; top: 6px; width: 115px; height: 115px; border-radius: 7px; overflow: hidden; background: rgba(0,0,0,.25); box-shadow: 0 2px 8px rgba(0,0,0,.4); }
 /* View Profile: a small pill, the grey of the bars on the card. */
 /* (its right edge just inside the end of a full row of trophies under it) */
 .xmb-profile-button { position: absolute; right: 28px; top: 47px; height: 30px; padding: 0 14px 0 5px; border-radius: 15px; background: linear-gradient(180deg, #5a5a5a, #2e2e2e); box-shadow: 0 2px 7px rgba(0,0,0,.45); display: flex; align-items: center; gap: 8px; color: #fff; font-size: 15px; text-shadow: 0 1px 2px rgba(0,0,0,.7); white-space: nowrap; }

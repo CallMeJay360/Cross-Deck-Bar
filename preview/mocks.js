@@ -5,7 +5,7 @@
   const R = window.React;
   window.SP_REACT = R;
   // ?steamcord: as with the Steamcord plugin installed.
-  if (new URLSearchParams(location.search).has("steamcord")) { window.STEAMCORD = { dispatchNotification() {} }; localStorage.setItem("DeckyXMB.discordDms", JSON.stringify([{ account: 0xde000001, name: "Sample sender", text: "Are you on later?", icon: "", time: Math.floor(Date.now() / 1000) }])); }
+  if (new URLSearchParams(location.search).has("steamcord")) { window.STEAMCORD = { dispatchNotification() {} }; localStorage.setItem("DeckyXMB.discordDms", JSON.stringify([{ account: 0xde000001, name: "Sample sender", text: "Are you on later?", icon: "", time: Math.floor(Date.now() / 1000) }, { account: [..."Ash"].reduce((h, c) => (Math.imul(h, 33) ^ c.charCodeAt(0)) >>> 0, 5381) % 0x100000 + 0xde000000, name: "Ash", text: "You there?", icon: "", time: Math.floor(Date.now() / 1000), count: 3 }])); }
 
   function toast(msg) {
     let el = document.getElementById("toast");
@@ -543,6 +543,10 @@
 
   // (Alex and Jordan as the accounts with an invite and a message waiting)
   for (const [at, account] of [[4, 1], [3, 3], [5, 3000]]) window.friendStore.allFriends[at].steamid64 = String(76561197960265728n + BigInt(account));
+  // (profile cards: your and Alex's level progress and trophies by grade, as if just read)
+  window.friendStore.m_FriendsUIFriendStore.self.steamid64 = String(76561197960265728n + 5000n);
+  const cardStats = (level, percent, platinum, gold, silver, bronze) => ({ level, percent, tiers: { platinum, gold, silver, bronze }, levelAt: Date.now(), tiersAt: Date.now() });
+  localStorage.setItem("DeckyXMB.cardStats", JSON.stringify({ [String(76561197960265728n + 5000n)]: cardStats(55, 12, 8, 173, 239, 216), [String(76561197960265728n + 1n)]: cardStats(70, 73, 0, 5, 39, 130) }));
   // (Riley's Hades is in a lobby, so Join Game is offered on them)
   Object.assign(window.friendStore.allFriends[1].persona, { is_in_joinable_game: true, is_in_valid_lobby: true, m_game_lobby_id: "109775240000000000" });
   // (Notifications: an invite, a friend request and a message waiting; accepting or declining takes one away)

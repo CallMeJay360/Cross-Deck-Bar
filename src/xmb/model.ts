@@ -266,11 +266,15 @@ function steamCallAction(f: Friend): Action {
     label: "Call",
     icon: "headset",
     confirm: sure(f.name),
-    run: () => {
-      ringSteam(account);
-      showParty("steam");
-    },
+    run: () => callFriend(f),
   };
+}
+
+/** Into Party Chat's voice chat with a Steam friend, ringing them (unless you're on a call with them already). */
+export function callFriend(f: Friend) {
+  const account = Number(BigInt.asUintN(32, BigInt(f.steamid)));
+  if (callAccount() !== account) ringSteam(account);
+  showParty("steam");
 }
 
 /** Into the voice chat with them (rung, if you aren't) and invited: each only where the game being played has it. */
@@ -722,6 +726,13 @@ const systemFolder: Item = {
       ],
       () => getSettings().friendCard,
       (v) => updateSettings({ friendCard: v as "level" | "art" }),
+    ),
+    onOffSetting(
+      "sys-profile-background",
+      "Profile Background",
+      "Plays the animated background chosen on a Steam profile at the top of its card.",
+      () => getSettings().profileBackground,
+      (on) => updateSettings({ profileBackground: on }),
     ),
     onOffSetting(
       "sys-seamless",

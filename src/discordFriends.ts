@@ -1,5 +1,6 @@
 // Your Discord friends among Steam's in the Friends column (with the Steamcord plugin), the ways they're grouped and sorted, and
 // your chat with one opened as Steamcord shows it.
+import { accountOf, forgetDiscordDm } from "./discordInbox";
 import { useEffect, useState } from "react";
 import { page } from "./cover";
 import { hasSteamcord, openSteamcord } from "./discord";
@@ -253,6 +254,7 @@ export function openCallView(closed?: () => void) {
 
 /** Your chat with them: the small one, else in Steamcord's full view. */
 export function openDiscordChat(f: Friend, closed?: () => void) {
+  forgetDiscordDm(accountOf(f.name)); // (read: no longer waiting)
   void ask<any>("open_dm", f.steamid)
     .then((dm) => {
       if (!dm?.id) throw new Error("no conversation");

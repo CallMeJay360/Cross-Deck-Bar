@@ -123,7 +123,7 @@ function keepFriends() {
 const player = steamService("Player.GetOwnedGames#1", (v) => typeof v?.GetOwnedGames === "function" && typeof v?.GetTopAchievementsForGames === "function");
 
 /** A Player service method's reply, or null (not OK, e.g. a private profile's). */
-const ask = (method: string, body: Record<string, unknown>) => callService(player(), method, body);
+export const ask = (method: string, body: Record<string, unknown>) => callService(player(), method, body);
 
 /** A mini-profile (yours, or a friend's), once Steam's friends UI has loaded it (asked for, it loads in the background). */
 async function loadedMini(get: () => MiniProfile | undefined): Promise<MiniProfile | null> {

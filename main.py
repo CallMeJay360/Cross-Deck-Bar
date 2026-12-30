@@ -13,6 +13,7 @@ import edat  # py_modules/edat.py: unlocks licence-locked themes with their .rap
 import p3t  # py_modules/p3t.py: reads PS3 theme files
 import pkg  # py_modules/pkg.py: reads the theme out of a PS3 package
 import retro  # py_modules/retro.py: RetroAchievements, for games Emuchievements can't match
+import badges  # py_modules/badges.py: level progress, from an account's public badges page
 import selfupdate  # py_modules/selfupdate.py: the plugin's own updates, from its GitHub releases
 import soundtracks  # py_modules/soundtracks.py: Steam soundtracks
 import steamhunters  # py_modules/steamhunters.py: which achievements came with which DLC
@@ -647,6 +648,14 @@ class Plugin:
         try:
             return _data_uri(path, CHAT_IMAGE_TYPES[os.path.splitext(path)[1].lower()]) if path else None
         except OSError:
+            return None
+
+    async def get_level_progress(self, steamid: str):
+        # (None: not read, to be asked again; {}: the account doesn't show it)
+        try:
+            return await asyncio.to_thread(badges.progress, str(steamid))
+        except Exception as e:
+            decky.logger.warning(f"level progress not read: {e}")
             return None
 
     async def get_settings(self):

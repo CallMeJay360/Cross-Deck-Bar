@@ -7,7 +7,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 - The **Soundtracks** column is now **Music**.
 - While a song plays, its artist, album and title are at the top of **Music**, by the PS3's broken ring. ✕ on it opens a small control panel: previous, next, pause, stop, repeat, shuffle and volume, with how far into the song you are. **L1** and **R1** skip while it's open, ○ puts it away.
 - **Settings > Music Settings**: the **Music** folder is always searched for songs, and **Add Folder** adds others. Songs can be MP3, OGG, M4A, FLAC or WAV.
-- Your own songs are in **Music**: those loose in the Music folder under **Uncategorized**, and a folder for each folder of songs, by its name.
+- Your own songs are in **Music**: those loose in the Music folder under **Uncategorized**, and a folder for each folder of songs, by its name. A selected song shows its cover large (a grey note if it has none), with the artist and album, title and length, as on the PS3.
 - **Wallpaper Engine backgrounds:** Video and Web wallpapers downloaded through Steam are listed in **Theme Settings > Theme**, and take the theme's place. **Wallpaper Engine Settings**, under Install, switches either kind off or picks which to list. **Theme Shuffle** picks from the listed wallpapers too. Scene wallpapers can't be shown. They may affect performance and battery life.
 - With a side panel open, the description under the selected item is hidden, so it no longer runs into the panel.
 - The **Friends** list is more like the PS3's:

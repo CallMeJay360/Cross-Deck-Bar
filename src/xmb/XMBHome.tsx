@@ -162,6 +162,8 @@ const GLYPH = 40;
 const GLYPH_SEL = 84;
 const COVER = 44; // album covers (square, centred like glyphs)
 const COVER_SEL = 96;
+const SONG_SEL = 132; // a song's, selected (the PS3's is large)
+const SONG_ROOM = (SONG_SEL - 84) / 2; // the rows above and below it make way
 // A trophy's Sort By selected: every row the same size, between a selected one's and the rest's (the selected one
 // shrinking a little, the others growing to meet it), as the PS3 does.
 const ZOOM_COVER = 70;
@@ -2828,7 +2830,9 @@ function Row({
         : GAME_W
       : cover
         ? on
-          ? COVER_SEL
+          ? item.song
+            ? SONG_SEL
+            : COVER_SEL
           : COVER
         : on
           ? GLYPH_SEL
@@ -2843,13 +2847,15 @@ function Row({
   // with the move (on the GPU), where a new width and height must be laid out each frame, which falls behind the
   // move on the Deck (a game just left would slide over the next while still large).
   const picture = isGame || !!cover;
-  const wSel = isGame ? GAME_W_SEL : COVER_SEL;
-  const hSel = isGame ? Math.round(GAME_W_SEL * ratio) : COVER_SEL;
+  const coverSel = item.song ? SONG_SEL : COVER_SEL;
+  const wSel = isGame ? GAME_W_SEL : coverSel;
+  const hSel = isGame ? Math.round(GAME_W_SEL * ratio) : coverSel;
   const scale = w / wSel;
   const edge = item.download ? 0.5 - PILL_INSET : 0.5; // (art's right edge, from its centre: a download's pill is narrower)
-  const textLeft = isGame ? x + wSel * edge + 22 : x + (cover ? COVER_SEL : GLYPH_SEL) / 2 + 36;
+  const textLeft = isGame ? x + wSel * edge + 22 : x + (cover ? coverSel : GLYPH_SEL) / 2 + 36;
   const textShift = isGame ? `translateX(${(w - wSel) * edge}px)` : undefined;
-  const top = rowTop(d, inFolder, zoom, games);
+  // (a song's larger cover is centred where a glyph would be)
+  const top = rowTop(d, inFolder, zoom, games) + (item.song ? (d > 0 ? SONG_ROOM : -SONG_ROOM) : 0);
   const coming = item.game && progressOf(item.game.appid); // (its download, if it has one)
   const sub = item.game ? describeGame(item.game) : (item.description ?? item.sub);
   const choice = hideValue
@@ -2953,6 +2959,7 @@ function Row({
         {/* (a trophy's cup before its name, as on the PS3: dimmed until it's earned) */}
         {/* (what's playing: its artist and album over its title, as on the PS3) */}
         {item.playing && <div className="xmb-text" style={{ fontSize: on ? 17 : 14, opacity: 0.85 }}>{item.label}</div>}
+        {item.song && on && <div className="xmb-text" style={{ fontSize: 17, opacity: 0.9 }}>{item.song}</div>}
         <div style={{ display: "flex", alignItems: "center", gap: on ? 8 : 6 }}>
           {item.trophy && <Cup tier={item.trophy.tier} size={zoom ? 20 : on ? 22 : 17} dim={!item.trophy.earned} />}
           <Marquee

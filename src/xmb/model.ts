@@ -81,7 +81,7 @@ import { allScreenshots, Shot } from "../screenshots";
 import { addAccount, loadAccounts, switchAccount } from "../accounts";
 import { allWallpapers, applyWallpaper, listedWallpapers, toggleListed } from "../wallpapers";
 import { MovedTo, getSettings, Settings, ThemeKey, updateSettings } from "../settings";
-import { addMusicFolder, allSongs, readTags, removeMusicFolder, Song, tagsOf } from "../localMusic";
+import { addMusicFolder, allSongs, coverOf, readCovers, readTags, removeMusicFolder, Song, tagsOf } from "../localMusic";
 import { nowPlaying, playSong } from "../player";
 import { albumTracks, Track } from "../soundtracks";
 import * as sys from "../system";
@@ -172,6 +172,7 @@ export interface Item {
   collection?: Collection; // one of Steam's collections' folders: △ can rename, hide or delete it, □ groups what's in it
   logo?: string[]; // (in place of art, with Game Icons: Logo) a game's logo, then its art
   cover?: string[]; // square art in place of the icon (a soundtrack's album cover)
+  song?: string; // one of your own songs: its "artist / album", over its title, its cover large while selected
   playing?: "on" | "paused"; // what's playing: the broken ring, its album over its title (✕: the small control panel)
   run?: () => void;
   ownSound?: true; // what running it opens makes its own sound (a second from the XMB would be a double click)
@@ -1179,6 +1180,12 @@ function nowPlayingItem(): Item[] {
 }
 
 const UNCATEGORIZED = "";
+/** A song with no picture of its own: the PS3's, a big grey note on a dark square. */
+const NO_COVER = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200"><defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a4a4a"/><stop offset="1" stop-color="#0c0c0c"/></linearGradient><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#777"/></linearGradient></defs><rect width="200" height="200" fill="url(#a)"/><path fill="url(#b)" d="M140 0H200V98C196 150 148 198 84 198C38 198 14 176 14 146C14 94 72 34 140 33Z"/></svg>',
+)}`;
+/** A length as the PS3 wrote one: 3'56''. */
+const songLength = (s: number) => (s ? `${Math.floor(s / 60)}'${String(s % 60).padStart(2, "0")}''` : "");
 /** The folder a song is listed in: its own on disk, but for those loose in the Music folder. */
 const songFolder = (s: Song) => (s.top ? UNCATEGORIZED : s.dir);
 
@@ -1196,14 +1203,16 @@ function songFolders(): Item[] {
 function songItems(dir: string, folder: string): Item[] {
   const list = allSongs().filter((s) => songFolder(s) === dir);
   void readTags(list.map((s) => s.path)); // (names and artists, shown as they're read)
+  void readCovers(list.map((s) => s.path));
   const album = dir === UNCATEGORIZED ? "" : folder;
   const queue = list.map((s) => ({ path: s.path, title: s.name, album }));
   const now = nowPlaying();
   return list.map((s, i) => {
     const t = tagsOf(s.path);
     const here = now?.path === s.path;
-    const state = here ? (now!.paused ? "Paused" : "Playing") : [t?.artist, duration(t?.seconds ?? 0)].filter(Boolean).join("  ·  ");
-    return { id: `song:${s.path}`, label: t?.title || s.name, icon: here && !now!.paused ? "play" : "music", description: state || undefined, run: () => playSong(queue, i) };
+    const state = [songLength(t?.seconds ?? 0), here && (now!.paused ? "Paused" : "Playing")].filter(Boolean).join("  ·  ");
+    const own = coverOf(s.path);
+    return { id: `song:${s.path}`, label: t?.title || s.name, cover: own ? [own, NO_COVER] : [NO_COVER], song: `${t?.artist || "-"} / ${t?.album || album || "-"}`, description: state || undefined, run: () => playSong(queue, i) };
   });
 }
 

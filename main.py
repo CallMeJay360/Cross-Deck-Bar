@@ -464,6 +464,27 @@ def _music_tags(paths: list, folders: list) -> dict:
     return localmusic.tags([p for p in paths if p in listed or soundtracks.is_music_file(root, p)])
 
 
+def _music_cover(path: str, folders: list):
+    """The picture inside a song's file as a data URI (None: it has none), kept until the file changes."""
+    if not _is_song(path, folders):
+        return None
+    key = hashlib.sha1(f"{path}|{os.path.getmtime(path)}".encode("utf-8", "surrogateescape")).hexdigest()
+    out = os.path.join(_cache_dir("musiccovers"), key + ".jpg")
+    if not os.path.exists(out):
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        # (Decky's own library path would break the system's ffmpeg)
+        env = {k: v for k, v in os.environ.items() if k != "LD_LIBRARY_PATH"}
+        try:
+            subprocess.run(
+                ["ffmpeg", "-v", "error", "-y", "-i", path, "-an", "-frames:v", "1", "-vf", "scale=256:-2", out],
+                env=env, timeout=10, stdin=subprocess.DEVNULL, capture_output=True,
+            )
+        except (OSError, subprocess.SubprocessError) as e:
+            decky.logger.warning(f"no cover of {path}: {e}")
+            return None
+    return _data_uri(out, "image/jpeg") if os.path.exists(out) else None
+
+
 def _load_soundtrack_audio(path: str, folders: list):
     if not _is_song(path, folders):
         return None
@@ -756,6 +777,10 @@ class Plugin:
     async def list_music(self, folders: list):
         """Songs: those in the Music folder and in the folders added in Music Settings."""
         return await asyncio.to_thread(_list_music, folders if isinstance(folders, list) else [])
+
+    async def music_cover(self, path: str, folders: list):
+        """A listed song's own cover."""
+        return await asyncio.to_thread(_music_cover, path, folders if isinstance(folders, list) else [])
 
     async def music_tags(self, paths: list, folders: list):
         """Listed songs' tags."""

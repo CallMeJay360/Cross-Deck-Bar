@@ -75,6 +75,29 @@ export async function readTags(paths: string[]): Promise<void> {
   }
 }
 
+const covers = new Map<string, string>(); // a song's own picture, by its path ("": it has none)
+let covering = false;
+let coverWanted: string[] = [];
+
+/** A song's cover, if it has one and it's been read. */
+export const coverOf = (path: string) => covers.get(path) || undefined;
+
+/** Read the covers of these (the list last asked for first), shown as they come. */
+export async function readCovers(paths: string[]): Promise<void> {
+  coverWanted = paths;
+  if (covering) return;
+  covering = true;
+  try {
+    for (let path; (path = coverWanted.find((p) => !covers.has(p))); ) {
+      const uri = await timeout(call<[string, string[]], string | null>("music_cover", path, getSettings().musicFolders), WAIT_MS, "cover").catch(() => null);
+      covers.set(path, uri ?? "");
+      if (uri) changes.notify();
+    }
+  } finally {
+    covering = false;
+  }
+}
+
 const inHome = "/home/deck";
 
 /** Music Settings > Add Folder: chosen in Decky's file browser, then searched too. */

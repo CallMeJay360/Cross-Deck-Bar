@@ -8,7 +8,6 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 - When Decky updates, reloads or removes the plugin, **Spotify** and **Apple Music** are closed with it. An update could hang on this; that's fixed, but if it happens again, restart your Steam Deck.
 - **Spotify** and **Apple Music** say under their names whether each is running.
 - **Settings > Music Settings > Spotify and Apple Music Controls** (on) can be turned off, so selecting one of their songs doesn't open the control panel.
-- Fixed: a message or other notification just after starting a game could black out the screen.
 
 ## 1.0.8
 
@@ -60,6 +59,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 - Theme Settings: Icon Glow Size. Brighter makes the glow round a selected picture reach into its corners.
 - Fixed: the dark shadow behind menu text was cut flat on the left, where the text starts. It's rounded all the way now, in the side menus, the columns and other lists.
 - Tip: with **XMB in games** on, the Steam button in a game is the XMB's. For Steam's own menu there, open Quick Access first (the **⋯** button), then press the Steam button.
+- Fixed: a message or other notification just after starting a game could black out the screen.
 
 ## 1.0.7
 

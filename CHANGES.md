@@ -2,10 +2,6 @@
 
 On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCallum. By CallMeJay, made with help from Claude.
 
-## Unreleased
-
-- Fixed: a message or other notification just after starting a game could black out the screen.
-
 ## 1.0.8
 
 - **Spotify** is in **Music**, above your folders. **✕** offers to install it from the Discover store if you don't have it (then starts it), shows its sign-in QR code to scan with your phone, or opens Liked Songs, your playlists and albums; songs play with the XMB's own player while Spotify stays out of sight. It closes, and your own music stops, when you turn the plugin off, switch account, or go to Desktop Mode, and makes room, as your own music does, for a video or when you ring someone (**Video Music Volume Control**). **△** on it has **Close** (while it's running; **△** on the player, or **□** on its control panel, does the same), **Choose Executable** (a program or desktop shortcut of your own) and **Delete** (which also signs you out), and you can sort and group your music from it (**△** or **□**).
@@ -56,6 +52,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 - Theme Settings: Icon Glow Size. Brighter makes the glow round a selected picture reach into its corners.
 - Fixed: the dark shadow behind menu text was cut flat on the left, where the text starts. It's rounded all the way now, in the side menus, the columns and other lists.
 - Tip: with **XMB in games** on, the Steam button in a game is the XMB's. For Steam's own menu there, open Quick Access first (the **⋯** button), then press the Steam button.
+- Fixed: a message or other notification just after starting a game could black out the screen.
 
 ## 1.0.7
 

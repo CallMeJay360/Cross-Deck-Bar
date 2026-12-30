@@ -120,11 +120,15 @@ export function makeRoom(what: Taker) {
 const DUCKED = 5;
 let ducked: { by: Set<Taker>; spotify?: number } | null = null; // (turned down: by what, and Spotify's volume to put back, 0-100)
 
+// (each video or call turns it down afresh: one that rang unanswered is never left, and you may have turned it up since)
 function duck(what: Taker) {
-  if (ducked) return void ducked.by.add(what);
-  const theirs = spotifyNow() ? (spotifyState()?.volume ?? 100) : undefined;
-  ducked = { by: new Set([what]), spotify: theirs !== undefined && theirs > DUCKED * 10 ? theirs : undefined };
-  if (ducked.spotify !== undefined) spotifyVolume(DUCKED * 10);
+  ducked ??= { by: new Set() };
+  ducked.by.add(what);
+  const theirs = spotifyNow() ? (spotifyState()?.volume ?? 100) : 0;
+  if (theirs > DUCKED * 10) {
+    ducked.spotify = theirs; // (else it's down already: what's to put back stays as it was)
+    spotifyVolume(DUCKED * 10);
+  }
   if (playing?.audio) playing.audio.volume = volume();
   notify();
 }

@@ -5,7 +5,7 @@ import { tagsOf, readTags } from "./localMusic";
 import { audioUrl, setMusicBlocked } from "./music";
 import { getSettings, updateSettings } from "./settings";
 import { signal } from "./signal";
-import { onSpotify, playSpotifyTrack, SpotifyTrack, spotifyNow, spotifyPause, spotifyProgress, spotifyRepeat, spotifyShuffle, spotifySkip, spotifyState, spotifyStop, spotifyToggle, spotifyVolume } from "./spotify";
+import { closeSpotify, onSpotify, playSpotifyTrack, SpotifyTrack, spotifyNow, spotifyPause, spotifyProgress, spotifyRepeat, spotifyShuffle, spotifySkip, spotifyState, spotifyStop, spotifyToggle, spotifyVolume } from "./spotify";
 
 export interface Entry {
   appid?: number; // the soundtrack it is from
@@ -84,6 +84,12 @@ function silence() {
   p.audio.load();
   URL.revokeObjectURL(p.url);
   p.audio = null;
+}
+
+/** Close (△ or □ on the player): the XMB's own song stops; Spotify is shut down. */
+export function closePlayer() {
+  if (playing) stopPlayer();
+  else if (spotifyNow()) void closeSpotify();
 }
 
 export function stopPlayer() {

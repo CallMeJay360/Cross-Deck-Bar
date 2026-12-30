@@ -338,11 +338,12 @@
     spotify: async (what, args) => {
       const mode = new URLSearchParams(location.search).get("spotify");
       const sp = (window.__sp ??= { installed: mode !== "none", login: mode === "signin", playing: null, paused: false });
-      if (what === "state") return { installed: sp.installed, removable: sp.installed, running: sp.running, ready: sp.running && !sp.login, login: sp.running && sp.login, ...(sp.playing ? { status: sp.paused ? "Paused" : "Playing", uri: sp.playing.uri, title: sp.playing.name, artist: sp.playing.artist, album: sp.playing.album, length: 190, position: 5, volume: 100, shuffle: false, repeat: "off" } : {}) };
+      if (what === "state") return { installing: sp.installing, installed: sp.installed, removable: sp.installed, running: sp.running, ready: sp.running && !sp.login, login: sp.running && sp.login, ...(sp.playing ? { status: sp.paused ? "Paused" : "Playing", uri: sp.playing.uri, title: sp.playing.name, artist: sp.playing.artist, album: sp.playing.album, length: 190, position: 5, volume: 100, shuffle: false, repeat: "off" } : {}) };
       const songs = ["Night Runner", "Paper Moon", "Low Tide"].map((name, i) => ({ uri: `spotify:track:t${i}`, uid: "", name, artist: "The Examples", album: "City Lights", ms: 190000, img: "" }));
-      if (what === "install") return (sp.installed = true);
+      if (what === "install") return (sp.installing = true), setTimeout(() => ((sp.installed = true), (sp.installing = false), (sp.login = true)), 6000), true;
       if (what === "uninstall") return !(sp.installed = sp.running = false);
       if (what === "start") return (sp.running = true);
+      if (what === "close") return (sp.playing = null), (sp.running = false), true;
       if (what === "library") return [["liked", "Liked Songs", "Playlist"], ["spotify:playlist:a", "Late Night Drive", "Playlist  ·  Sample"], ["spotify:album:b", "City Lights", "Album  ·  The Examples"]].map(([uri, name, sub]) => ({ uri, name, sub, img: "" }));
       if (what === "tracks") return songs;
       if (what === "play") return !!(sp.playing = songs.find((t) => t.uri === args[1]));

@@ -121,8 +121,8 @@ import { InstallProgress, installProgress, themeSwitching, useThemes } from "../
 import { refreshWallpapers, useWallpapers } from "../wallpapers";
 import { useSoundtracks } from "../soundtracks";
 import { deleteMusicFolder, deleteSongs, refreshMusic, renameMusicFolder, tagsOf, useLocalMusic, writeTags } from "../localMusic";
-import { nowPlaying, playSong, stopPlayer, usePlayer } from "../player";
-import { chooseSpotify, refreshSpotify, signInShown, spotifyState, uninstallSpotify, useSpotifyAt } from "../spotify";
+import { closePlayer, nowPlaying, playSong, stopPlayer, usePlayer } from "../player";
+import { chooseSpotify, closeSpotify, refreshSpotify, signInShown, spotifyState, uninstallSpotify, useSpotifyAt } from "../spotify";
 import { SpotifySignIn } from "./SpotifySignIn";
 import { MusicInfo, MusicInfoScreen, MusicPickScreen, TagField } from "./MusicScreens";
 import { NowPlayingPanel, NowPlayingRing } from "./NowPlaying";
@@ -1273,9 +1273,10 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
     const st = spotifyState();
     return [
       ...viewRows(), // (the column is sorted and grouped from here too)
+      ...(st?.running || st?.starting ? [{ id: "close", label: "Close", icon: "quit" as const, run: () => void closeSpotify() }] : []),
       { id: "choose", label: "Choose Executable", icon: "folder", run: () => void chooseSpotify() },
       ...(st?.chosen ? [{ id: "default", label: "Use Default", icon: "setting" as const, run: () => void useSpotifyAt("") }] : []),
-      ...(st?.removable ? [deleteEntry("This will delete Spotify from your Steam Deck.", () => void uninstallSpotify().then((ok) => !ok && showBanner("Couldn't delete Spotify", "music")))] : []),
+      ...(st?.removable ? [deleteEntry("This will delete Spotify from your Steam Deck, and sign you out.", () => void uninstallSpotify().then((ok) => !ok && showBanner("Couldn't delete Spotify", "music")))] : []),
     ];
   };
 
@@ -1412,10 +1413,10 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
         playSound("options");
         return chooseFriendSort();
       }
-      // □ on what's playing, at the top of Music: stopped.
+      // □ on what's playing, at the top of Music: closed (Spotify shut down, your own song stopped).
       if (current?.playing && nowPlaying() && !(e?.detail?.is_repeat || playing || carry || panel || switching || info || confirm || viewing || screen || card)) {
         playSound("back");
-        return stopPlayer();
+        return closePlayer();
       }
       if ((current?.musicFolder || current?.library || current?.spotify) && !(e?.detail?.is_repeat || playing || carry || panel || switching || info || confirm || viewing || screen || card)) {
         playSound("options");
@@ -1767,6 +1768,10 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
       if (current?.library) {
         playSound("options");
         return setPanel({ column: true, sel: [...viewRows(), ...songRows(current)].findIndex((r) => !r.head) });
+      }
+      if (current?.playing) {
+        playSound("options");
+        return setPanel({ actions: [{ id: "close", label: "Close", icon: "quit", run: closePlayer }], plain: true, sel: 0 });
       }
       if (current?.spotify) {
         playSound("options");
@@ -2123,7 +2128,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
             {banner && <GroupBanner key={banner.n} label={banner.label} icon={banner.icon} options={banner.options} />}
             {s.clock && (
               <div className={opening || peek ? "xmb-open-clock" : undefined} style={{ opacity: barHidden ? 0 : 1, transition: "opacity 200ms" }}>
-                <StatusBar now={now} status={status} shown={clockShown} loading={peek || loading} />
+                <StatusBar now={now} status={status} shown={clockShown} loading={peek || loading || !!spotifyState()?.installing} />
               </div>
             )}
             {/* Switching theme, the XMB gives way to "Please wait..." and comes back with the new theme. */}

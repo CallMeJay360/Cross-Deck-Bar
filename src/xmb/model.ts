@@ -2173,9 +2173,13 @@ function spotifyItem(): Item {
           : "Not installed"
         : st.login
           ? "Sign in"
+          : st.starting
+            ? "Starting Spotify…"
           : "Playlists and Liked Songs";
   const item: Item = { id: "spotify", label: "Spotify", sub, icon: "spotify", spotify: true };
-  if (st && !st.installed && !st.installing) return { ...item, ...installIt };
+  // (installing: it sits there till it's done, ✕ doing nothing, the clock going round)
+  if (st?.installing) return { ...item, ownSound: true, run: () => {} };
+  if (st && !st.installed) return { ...item, ...installIt };
   if (st?.login) return { ...item, run: () => showSignIn(true) };
   return { ...item, children: spotifyFolders };
 }

@@ -103,21 +103,22 @@ def _command():
     return cmd
 
 
-def quit() -> None:
+def quit() -> bool:
     global _started
     _started = 0.0
     if shutil.which("flatpak"):
         _run(["flatpak", "kill", APP])
     _run(["pkill", "-x", "spotify"])
+    return True
 
 
 def uninstall() -> bool:
-    """Removes the Discover store's copy (a program you chose yourself is left alone)."""
+    """Removes the Discover store's copy and its saved sign-in (a program you chose yourself is left alone)."""
     where = _from_discover()
     if not where:
         return False
     quit()
-    ok = _run(["flatpak", "uninstall", where, "-y", "--noninteractive", APP], 120).returncode == 0
+    ok = _run(["flatpak", "uninstall", where, "--delete-data", "-y", "--noninteractive", APP], 120).returncode == 0
     _installed["at"] = -60.0
     return ok
 
@@ -251,6 +252,11 @@ def _user():
 
 
 def state() -> dict:
+    global _install
+    # (just finished: looked for again at once, not after the cache's half minute)
+    if _install and _install.poll() == 0:
+        _install = None
+        _installed["at"] = -60.0
     out = {
         "installed": bool(_command()),
         "installing": bool(_install and _install.poll() is None),

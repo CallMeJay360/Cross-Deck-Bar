@@ -84,8 +84,11 @@ export async function refreshSpotify() {
       const changed = about(next) !== about(state);
       // (moved within the song from elsewhere)
       const jumped = Math.abs((next.position ?? 0) - spotifyProgress().at) > 3;
+      // (just installed: started straight away, its sign-in screen up if it needs it)
+      const installed = !!state?.installing && next.installed && !next.installing;
       state = next;
       asked = Date.now();
+      if (installed) openSpotify();
       if (next.status === "Playing") dismissed = false;
       if (next.ready) signingIn = wantsIn = false;
       else if (next.login && wantsIn) {
@@ -128,7 +131,20 @@ export async function uninstallSpotify() {
   return !!ok;
 }
 
+/** △ > Close, or □ on the player: Spotify itself is shut down. */
+export async function closeSpotify() {
+  starting = 0;
+  wantsIn = false;
+  asking_for = null;
+  if (state) state = { ...state, running: false, ready: false, starting: false, status: "Stopped", title: "" };
+  changes.notify();
+  await ask("close");
+  await refreshSpotify();
+}
+
 export async function installSpotify() {
+  if (state) state = { ...state, installing: true, failed: false };
+  changes.notify();
   await ask("install");
   await refreshSpotify();
 }

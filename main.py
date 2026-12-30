@@ -785,7 +785,7 @@ class Plugin:
         calls = {
             "state": spotify.state, "install": spotify.install, "start": spotify.start, "control": spotify.control,
             "library": spotify.library, "tracks": spotify.tracks, "play": spotify.play,
-            "qr": lambda: spotify.qr(decky.logger.info), "choose": spotify.choose, "uninstall": spotify.uninstall,
+            "qr": lambda: spotify.qr(decky.logger.info), "choose": spotify.choose, "uninstall": spotify.uninstall, "close": spotify.quit,
         }
         if what not in calls:
             return None

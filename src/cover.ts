@@ -27,6 +27,9 @@ export function holdCover(always = false) {
     if (!xmb || !at?.width || !at.height) return;
     const picture = xmb.cloneNode(true) as HTMLElement;
     picture.removeAttribute("data-cdb-xmb");
+    // (a copied wallpaper would load afresh from a server that's going down, and show the browser's error face: left
+    // out, so it's black behind the menu until the new copy's is up)
+    picture.querySelectorAll("iframe, video").forEach((e) => e.remove());
     // (a copied canvas is blank, so each is painted from the one it's a copy of)
     const canvases = xmb.querySelectorAll("canvas");
     picture.querySelectorAll("canvas").forEach((c, i) => c.getContext("2d")?.drawImage(canvases[i], 0, 0));

@@ -5,7 +5,7 @@ import type { Game } from "../library";
 import { closePairing, Pairing, pcName } from "../pairing";
 import { playSound } from "../sound";
 import { systemHostname } from "../systemSettings";
-import { consume } from "./common";
+import { CLIP, consume } from "./common";
 import type { MenuInput } from "./GameMenu";
 import { Page, WAIT_RULE_TOP } from "./pages";
 
@@ -40,7 +40,7 @@ export function StartChoiceScreen({ input, game, pick, close }: { input: { curre
         ["face-rt", "Back", 770],
       ]}
     >
-      <div className="xmb-text" style={{ position: "absolute", left: 72, top: WAIT_RULE_TOP - 34, maxWidth: 800, fontSize: 18, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+      <div className="xmb-text" style={{ position: "absolute", left: 72, top: WAIT_RULE_TOP - 34, maxWidth: 800, fontSize: 18, whiteSpace: "nowrap", ...CLIP, textOverflow: "ellipsis" }}>
         {game.name}
       </div>
       <div className="xmb-text" style={{ position: "absolute", left: 0, width: 1280, top: 250, textAlign: "center", fontSize: 19 }}>
@@ -61,7 +61,7 @@ export function StartChoiceScreen({ input, game, pick, close }: { input: { curre
             fontSize: 18,
             borderRadius: 4,
             whiteSpace: "nowrap",
-            overflow: "hidden",
+            ...CLIP,
             textOverflow: "ellipsis",
             background: i === sel ? "rgba(255,255,255,.2)" : "rgba(255,255,255,.07)",
             boxShadow: i === sel ? "0 0 0 1.5px rgba(255,255,255,.85), 0 0 12px rgba(255,255,255,.45)" : "0 0 0 1px rgba(255,255,255,.25)",

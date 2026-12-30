@@ -23,7 +23,7 @@ import { musicFocus, musicLeave } from "../music";
 import { formatDateTime } from "../datetime";
 import { updateSettings, useSettings } from "../settings";
 import { playSound } from "../sound";
-import { BASE_CSS, consume, FallbackImg, FONT, hideFooter, hideHeader, Hint, IN_GAME_DIM, Marquee, Stage, useGamepadHandlers, useNow, useStageScale } from "./common";
+import { CLIP, BASE_CSS, consume, FallbackImg, FONT, hideFooter, hideHeader, Hint, IN_GAME_DIM, Marquee, Stage, useGamepadHandlers, useNow, useStageScale } from "./common";
 import { ThemedWave } from "./Wave";
 import { LOCKED_TROPHY } from "./locked";
 
@@ -346,7 +346,7 @@ export function TrophyPage({ appid, onBack }: { appid: number; onBack?: () => vo
             <div>
               <div
                 className="xmb-text"
-                style={{ fontSize: 28, marginBottom: 10, maxWidth: 820, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                style={{ fontSize: 28, marginBottom: 10, maxWidth: 820, ...CLIP, textOverflow: "ellipsis", whiteSpace: "nowrap" }}
               >
                 {game?.name ?? "Trophies"}
               </div>
@@ -547,7 +547,7 @@ function TrophyRow({ row, y, on }: { row: Row; y: number; on: boolean }) {
       </div>
       <div style={{ flex: 1, minWidth: 0, opacity: row.achieved || on ? 1 : 0.7 }}>
         <Marquee text={secret ? HIDDEN_NAME : row.name} on={on} className={on ? "xmb-text xmb-pulse" : "xmb-text"} style={{ fontSize: on ? 21 : 19 }} />
-        <div className="xmb-text" style={{ fontSize: 14, opacity: 0.75, marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+        <div className="xmb-text" style={{ fontSize: 14, opacity: 0.75, marginTop: 3, whiteSpace: "nowrap", ...CLIP, textOverflow: "ellipsis" }}>
           {detail}
         </div>
       </div>
@@ -587,7 +587,7 @@ function GroupRow({ row, y }: { row: Row; y: number }) {
       }}
     >
       <FallbackImg srcs={art} style={{ width: 96, height: 45, objectFit: "cover", borderRadius: 3, flex: "none", boxShadow: "0 1px 4px rgba(0,0,0,.5)" }} />
-      <div className="xmb-text" style={{ flex: 1, minWidth: 0, fontSize: 18, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+      <div className="xmb-text" style={{ flex: 1, fontSize: 18, whiteSpace: "nowrap", ...CLIP, textOverflow: "ellipsis" }}>
         {row.name}
       </div>
       <div className="xmb-text" style={{ fontSize: 15, opacity: 0.85, flex: "none" }}>

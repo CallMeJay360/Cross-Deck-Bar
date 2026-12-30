@@ -67,6 +67,7 @@ import { steamText } from "../steamText";
 import { isRunning, LAUNCH_ART_MS, LAUNCH_MENU_DELAY_MS, LAUNCH_MENU_MS, LAUNCH_START_MS, launchBehindXMB, LaunchNotice, joinGame, LaunchQuestion, LaunchStep, runLaunch, setJoinInstaller, setLaunchAnimator, SPLASH_MS, startGame, streamGame } from "../launch";
 import splashFont from "../fonts/webslinger-bold.ttf";
 import {
+  CLIP,
   BASE_CSS,
   consume,
   FallbackImg,
@@ -2734,11 +2735,11 @@ function PictureGrid({ items, sel, motion }: { items: Item[]; sel: number; motio
             overflow: "hidden",
           }}
         >
-          <div className="xmb-text" style={{ fontSize: 17, overflow: "hidden", textOverflow: "ellipsis" }}>
+          <div className="xmb-text" style={{ fontSize: 17, ...CLIP, textOverflow: "ellipsis" }}>
             {cur.label}
           </div>
           {cur.sub && (
-            <div className="xmb-text" style={{ fontSize: 13, opacity: 0.8, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis" }}>
+            <div className="xmb-text" style={{ fontSize: 13, opacity: 0.8, marginTop: 2, ...CLIP, textOverflow: "ellipsis" }}>
               {cur.sub}
             </div>
           )}
@@ -3278,7 +3279,7 @@ function FriendRow({
                 <Icon name="game" size={FRIEND_PAD} />
               </span>
             )}
-            <div style={{ display: "flex", minWidth: 0, overflow: "hidden" }}>
+            <div style={{ display: "flex", ...CLIP }}>
               <Marquee text={status} on={on} style={{ flex: "0 1 auto" }} />
             </div>
           </div>
@@ -4393,7 +4394,7 @@ function ProfileCard({
         </div>
         <div style={{ position: "absolute", left: 133, right: 16, top: 59, height: 30, display: "flex", alignItems: "center", gap: 11 }}>
           <PresenceDot presence={person.presence} size={15} />
-          <span className="xmb-text" style={{ fontSize: 22, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          <span className="xmb-text" style={{ fontSize: 22, ...CLIP, textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {person.name}
           </span>
         </div>
@@ -4567,7 +4568,7 @@ function InstallScreen({ p }: { p: InstallProgress }) {
           top: INSTALL_ICON.top + INSTALL_ICON.height + 22,
           textAlign: "center",
           fontSize: 16,
-          overflow: "hidden",
+          ...CLIP,
           textOverflow: "ellipsis",
           whiteSpace: "nowrap",
         }}

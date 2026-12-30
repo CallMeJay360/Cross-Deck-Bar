@@ -10,7 +10,7 @@ import { Friend, friendMiniProfile, loadFriends, myMiniProfile } from "../friend
 import { gameByAppid, lastTrophies, loadTrophies, sortTrophies, Trophy, TROPHY_SORTS } from "../library";
 import { updateSettings, useSettings } from "../settings";
 import { playSound } from "../sound";
-import { consume, FallbackImg, Hint } from "./common";
+import { CLIP, consume, FallbackImg, Hint } from "./common";
 import type { MenuInput } from "./GameMenu";
 import { LOCKED_TROPHY } from "./locked";
 import { Cup, Tier, tierOf, TrophyDetail } from "./TrophyPage";
@@ -30,7 +30,7 @@ const yOf = (d: number) => (d < 0 ? ONE.above + (d + 1) * ONE.row : d > 0 ? ONE.
 const art = (appid: number) =>
   gameByAppid(appid)?.icon ?? [`https://steamloopback.host/assets/${appid}/header.jpg`, `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${appid}/header.jpg`];
 
-const clip = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } as const;
+const clip = { ...CLIP, textOverflow: "ellipsis", whiteSpace: "nowrap" } as const;
 
 function At({ x, y, w, size = 17, dim, centre, children }: { x: number; y: number; w?: number; size?: number; dim?: boolean; centre?: boolean; children: any }) {
   return (

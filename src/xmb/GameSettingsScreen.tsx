@@ -9,7 +9,7 @@ import { openKeyboard, typeInto } from "../keyboard";
 import { isShortcut, type Game } from "../library";
 import { playSound } from "../sound";
 import { steamText } from "../steamText";
-import { consume, FallbackImg, Glyph } from "./common";
+import { CLIP, consume, FallbackImg, Glyph } from "./common";
 import type { MenuInput } from "./GameMenu";
 import { Page } from "./pages";
 
@@ -77,7 +77,7 @@ const box = (on: boolean, style: object = {}): object => ({
   boxShadow: on ? "0 0 10px rgba(255,255,255,.35)" : undefined,
   ...style,
 });
-const clip = { overflow: "hidden", textOverflow: "ellipsis" } as const;
+const clip = { ...CLIP, textOverflow: "ellipsis" } as const;
 const note = { fontSize: 16, lineHeight: "22px", opacity: 0.72, padding: "2px 18px 0", whiteSpace: "pre-line" } as const;
 
 /** A line with a name, and what it's set to at its right. */

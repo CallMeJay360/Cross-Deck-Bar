@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Licence, readLicence } from "../install";
 import { playSound } from "../sound";
 import { steamText } from "../steamText";
-import { consume } from "./common";
+import { CLIP, consume } from "./common";
 import type { MenuInput } from "./GameMenu";
 import { Page } from "./pages";
 
@@ -111,7 +111,7 @@ export function LicenceScreen({ input, licences, title, accept, cancel }: Props)
       }
     >
       {!reading && (
-        <div className="xmb-text" style={{ position: "absolute", left: BOX.left, width: BOX.width, top: 164, textAlign: "center", fontSize: 22, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+        <div className="xmb-text" style={{ position: "absolute", left: BOX.left, width: BOX.width, top: 164, textAlign: "center", fontSize: 22, whiteSpace: "nowrap", ...CLIP, textOverflow: "ellipsis" }}>
           EULA
           <div style={{ fontSize: 15, opacity: 0.85 }}>
             {title}

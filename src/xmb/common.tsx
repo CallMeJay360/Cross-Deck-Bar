@@ -309,6 +309,10 @@ const stepped = (n: number) => {
 /** For half of a 1.6s pulse: 24 points, 30 a second. */
 export const PULSE_EASE = stepped(24);
 
+// Text cut off at its box's edge, its dark shadow let past that edge: cut at the edge itself, the shadow ends flat where the
+// text starts. (overflow "clip" for "hidden": only that takes a margin.)
+export const CLIP = { overflow: "clip", overflowClipMargin: 16, minWidth: 0, minHeight: 0 } as const; // (the least sizes: shrunk in a row as "hidden" was)
+
 // The selected item's text flashes: a white glow round it swelling to bright and back, about every 1.6s.
 export const BASE_CSS = `
 .xmb-text { text-shadow: 0 0 6px rgba(255,255,255,.35), ${TEXT_SHADOW}; }
@@ -402,8 +406,9 @@ export function Marquee({ text, on, wrap, className, style }: { text: string; on
       className={className}
       style={{
         ...style,
+        // (scrolling, it's cut at the box as ever: the text mustn't show past it)
+        ...(on && over === 0 ? { overflow: "visible" } : over ? { overflow: "hidden" } : CLIP),
         minWidth: 0,
-        overflow: on && over === 0 ? "visible" : "hidden",
         whiteSpace: wrap ? "pre" : "nowrap",
         textOverflow: over || (wrap && on) ? "clip" : "ellipsis",
         padding: `${GLOW_ROOM}px 0`,

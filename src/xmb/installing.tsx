@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { downloadOf, resumeDownload, sizeOf, stillInstalled, uninstallGame } from "../downloads";
 import { gameByAppid, gameNeeds } from "../library";
-import { FallbackImg, Marquee } from "./common";
+import { CLIP, FallbackImg, Marquee } from "./common";
 import { Page } from "./pages";
 
 /** What stands in for a game's picture. */
@@ -130,7 +130,7 @@ export function GameDeleteScreen({ appid, title, art, onEnd }: { appid: number; 
           fontSize: 16,
           lineHeight: "38px",
           whiteSpace: "nowrap",
-          overflow: "hidden",
+          ...CLIP,
           textOverflow: "ellipsis",
         }}
       >
@@ -241,7 +241,7 @@ export function GameInstallScreen({ appid, title, art, button }: { appid: number
           fontSize: 16,
           lineHeight: "38px",
           whiteSpace: "nowrap",
-          overflow: "hidden",
+          ...CLIP,
           textOverflow: "ellipsis",
         }}
       >

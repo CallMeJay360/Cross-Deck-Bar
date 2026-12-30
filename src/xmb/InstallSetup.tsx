@@ -5,7 +5,7 @@ import { Asked, Hold, holdInstall, Licence } from "../install";
 import { bytes, installGame } from "../downloads";
 import { playSound } from "../sound";
 import { steamText } from "../steamText";
-import { consume, FallbackImg } from "./common";
+import { CLIP, consume, FallbackImg } from "./common";
 import type { MenuInput } from "./GameMenu";
 import { GameTile, INSTALL_ICON } from "./installing";
 import { LicenceScreen } from "./LicenceScreen";
@@ -119,7 +119,7 @@ export function InstallSetup({ input, appid, title, art, go, close }: Props) {
   const first = Math.max(0, Math.min(Math.min(sel, drives.length - 1) - SHOWN + 1, drives.length - SHOWN));
   const shown = drives.slice(first, first + SHOWN);
   const size = asked?.size ? bytes(asked.size) : "";
-  const line = { position: "absolute", left: INSTALL_ICON.left - 60, width: INSTALL_ICON.width + 120, textAlign: "center", fontSize: 16, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } as const;
+  const line = { position: "absolute", left: INSTALL_ICON.left - 60, width: INSTALL_ICON.width + 120, textAlign: "center", fontSize: 16, whiteSpace: "nowrap", ...CLIP, textOverflow: "ellipsis" } as const;
   if (licences && !agreed)
     return (
       <LicenceScreen
@@ -200,7 +200,7 @@ export function InstallSetup({ input, appid, title, art, go, close }: Props) {
                   boxShadow: on ? "0 0 0 1.5px rgba(255,255,255,.85), 0 0 12px rgba(255,255,255,.45)" : "0 0 0 1px rgba(255,255,255,.25)",
                 }}
               >
-                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                <span style={{ ...CLIP, textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {d.name}
                   {d.star ? "  ★" : ""}
                 </span>

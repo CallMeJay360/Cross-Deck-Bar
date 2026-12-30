@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { sizeOf } from "../downloads";
 import type { GlyphButton } from "../glyphs";
 import type { Game } from "../library";
-import { FallbackImg, Hint, STAGE_W } from "./common";
+import { CLIP, FallbackImg, Hint, STAGE_W } from "./common";
 import { Icon, IconName } from "./icons";
 
 // The PS3's "Please wait..." screen (measured from it, scaled to the stage): the setting's
@@ -101,7 +101,7 @@ function AskGame({ game }: { game: Game }) {
   const line = (top: number, text: string) => (
     <div
       className="xmb-text"
-      style={{ position: "absolute", left: ASK_GAME_X - 250, width: 500, top, textAlign: "center", fontSize: 18, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
+      style={{ position: "absolute", left: ASK_GAME_X - 250, width: 500, top, textAlign: "center", fontSize: 18, whiteSpace: "nowrap", ...CLIP, textOverflow: "ellipsis" }}
     >
       {text}
     </div>

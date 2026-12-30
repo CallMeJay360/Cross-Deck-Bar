@@ -6,7 +6,7 @@ import { openCallView } from "../discordFriends";
 import { callDiscordFriend, DiscordFriend, discordFriends, inDiscordCall, isAbout, recentFriends } from "../discordCall";
 import { backOverGame } from "../ingame";
 import { playSound } from "../sound";
-import { consume } from "./common";
+import { CLIP, consume } from "./common";
 import type { MenuInput } from "./GameMenu";
 import { Page } from "./pages";
 import { PARTY_CSS, PARTY_ROW as ROW } from "./PartyScreen";
@@ -141,7 +141,7 @@ export function DiscordCallScreen({ input, close, say }: { input: { current: Men
             {friends.slice(first, first + SHOWN).map((f, i) => (
               <div key={f.id} className={`xmb-party-row${first + i === picked ? " xmb-party-lit" : ""}`} onClick={() => (setPicked(first + i), ask(f))} style={{ ...middle, top: 170 + i * 68, height: ROW + 6, paddingRight: 18 }}>
                 <img src={f.avatar} style={{ width: ROW, height: ROW, marginLeft: 2 }} />
-                <span style={{ flex: 1, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>{f.name}</span>
+                <span style={{ flex: 1, ...CLIP, whiteSpace: "nowrap", textOverflow: "ellipsis" }}>{f.name}</span>
                 <span style={{ fontSize: 15, opacity: 0.7 }}>{STATUS[f.status] ?? "Offline"}</span>
               </div>
             ))}

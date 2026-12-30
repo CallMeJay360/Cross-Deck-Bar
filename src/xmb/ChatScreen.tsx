@@ -14,7 +14,7 @@ import { openKeyboard, typeInto } from "../keyboard";
 import type { Shot } from "../screenshots";
 import { copyToClipboard } from "../shotActions";
 import { playSound } from "../sound";
-import { consume, FallbackImg, Glyph, onScreen } from "./common";
+import { CLIP, consume, FallbackImg, Glyph, onScreen } from "./common";
 import type { MenuInput } from "./GameMenu";
 import { Page, WAIT_RULE_TOP } from "./pages";
 
@@ -489,7 +489,7 @@ export function ChatScreen({ account, attached, input, close }: { account: numbe
                 {file.kind === "video" && <div style={{ position: "absolute", left: 82, top: 46, borderTop: "14px solid transparent", borderBottom: "14px solid transparent", borderLeft: "24px solid rgba(255,255,255,.9)" }} />}
               </div>
               <div style={{ fontSize: 17, minWidth: 0, overflow: "hidden" }}>
-                <div style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{file.name}</div>
+                <div style={{ whiteSpace: "nowrap", ...CLIP, textOverflow: "ellipsis" }}>{file.name}</div>
                 <div style={{ opacity: 0.75, fontSize: 15, marginTop: 4 }}>{sending === null ? "Not sent yet" : `Sending... ${Math.round(sending * 100)}%`}</div>
               </div>
               {focus === "file" && sending === null && (

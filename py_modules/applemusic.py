@@ -246,7 +246,9 @@ def screen() -> dict:
     Presses "Continue with Password" and "Trust" (this device) when those are what's asked."""
     js = "(() => {" + _SHOWN + r"""const field = ['code', 'password', 'email'].find(k => first(FIELDS[k])) || '';
       if (!field || field === 'email') { const b = [...document.querySelectorAll('button')].find(e => shown(e) && !e.disabled && /^(trust|(continue|sign in) with password)$/i.test(e.innerText.trim())); b?.click(); }
-      const wrong = first('#errMsg, .form-message.is-error, .signin-error, [role=alert]');
+      // (a message can't be focused, so it's never "shown" as the fields are)
+      const wrong = [...document.querySelectorAll('#errMsg, .form-message.is-error, .signin-error, [role=alert]')]
+        .find(e => e.offsetWidth > 0 && e.innerText.trim() && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[aria-hidden="true"]'));
       return { field, error: (wrong?.innerText || '').trim().slice(0, 200) }; })()"""
     found = [value for _, value in _in_frames(js) if value]
     fields = [v["field"] for v in found]

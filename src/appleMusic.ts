@@ -132,7 +132,10 @@ export async function appleSignIn(email: string, password: string): Promise<Sign
   at = await next(["password", "code"]);
   if (at?.field !== "password" || at.error) return outcome(at);
   if (!(await ask<boolean>("enter", "password", password))) return NO_ANSWER;
-  return outcome(await next(["code"]));
+  const after = await next(["code"]);
+  // (a wrong password can leave Apple on the same box with nothing we can read)
+  if (after?.signedIn || after?.error || after?.field === "code") return outcome(after);
+  return { error: "Couldn't sign in. Check your email and password." };
 }
 
 export async function appleCode(code: string): Promise<SignInResult> {

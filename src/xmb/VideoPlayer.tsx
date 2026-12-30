@@ -1,6 +1,7 @@
 // A video file full screen, as the PS3 played one: ✕ pauses, ◀ ▶ skip ten seconds, ○ closes (XMBHome sends them).
 // Cutting one (△ > Edit): □ marks the start, △ the end, ▲ saves that part as a new file; ◀ ▶ go a second.
 import { RefObject, useEffect, useState } from "react";
+import { pauseMusic } from "../player";
 
 const SHOWN_MS = 3000;
 const clock = (t: number) => (Number.isFinite(t) ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}` : "0:00");
@@ -24,6 +25,7 @@ export function VideoPlayer({ video, src, label, cut }: { video: RefObject<HTMLV
     return () => clearTimeout(t);
   }, [shown]);
   const touched = () => setShown((n) => n + 1);
+  useEffect(() => pauseMusic(), []);
   return (
     <div style={{ position: "absolute", inset: 0, background: "#000", zIndex: 20 }}>
       <video

@@ -1,5 +1,6 @@
 // The Video column's videos: Steam's saved recordings (its Game Recording clips, opened in Steam's own player) and
 // the video files in the device's Videos folder and any added in Settings > Video Settings (played by the XMB).
+import { pauseMusic } from "./player";
 import { call, FileSelectionType, openFilePicker } from "@decky/api";
 import { timeout } from "./async";
 import { getSettings, updateSettings } from "./settings";
@@ -100,6 +101,7 @@ export function refreshVideos(): Promise<void> {
 
 /** A recording, in Steam's own player (as its Media page opens one). */
 export function openClip(id: string) {
+  pauseMusic();
   mainHistory()?.push(`/media/item/clip/${id}`, { item: { type: "clip", id } });
 }
 

@@ -1,6 +1,6 @@
 // Party Chat's Steam Call: a one-on-one voice chat with a friend, through Steam's own voice chat store and invites (what
 // its friends UI calls; names confirmed on device 2026-12).
-import { hushMusic } from "./player";
+import { pauseMusic } from "./player";
 import { findByAccount } from "./partyFriends";
 
 const global = () => globalThis as any;
@@ -22,7 +22,7 @@ export const callAccount = (): number => safely(() => voice().GetActiveOneOnOneV
 /** Whether they're on the line yet (till then, it's ringing). */
 export const callConnected = (account: number): boolean => safely(() => voice().BIsAccountFullyConnectedToActiveVoiceChat(account), false);
 /** Rings a friend (or answers, if they're already ringing you). */
-export const call = (account: number) => (void hushMusic(), safely(() => void voice().InitiateFriendChat(account), undefined));
+export const call = (account: number) => (pauseMusic(), safely(() => void voice().InitiateFriendChat(account), undefined));
 export const hangUp = () => safely(() => void voice().OnUserEndVoiceChat(), undefined);
 
 // The voice chat room: yours from opening Steam Call till you leave it, with someone in it or not (Steam has no call
@@ -127,7 +127,7 @@ export function onShowParty(open: (which: Party) => boolean) {
   return () => void openers.delete(open);
 }
 export const showParty = (which: Party) => {
-  void hushMusic();
+  pauseMusic();
   [...openers].some((open) => open(which));
 };
 

@@ -1,7 +1,7 @@
 // What's playing, in the Music column: the PS3's broken ring, and (✕ on it) its small control panel.
 import { GamepadButton } from "@decky/ui";
 import { MutableRefObject, useEffect, useState } from "react";
-import { changeVolume, cycleRepeat, nowPlaying, playModes, progress, skip, stopPlayer, togglePause, toggleShuffle, usePlayer } from "../player";
+import { changeVolume, closePlayer, cycleRepeat, nowPlaying, playModes, progress, skip, stopPlayer, togglePause, toggleShuffle, usePlayer } from "../player";
 import { playSound } from "../sound";
 import { MenuInput } from "./GameMenu";
 
@@ -56,6 +56,7 @@ export function NowPlayingPanel({ left, top, input, close }: { left: number; top
   usePlayer();
   const modes = playModes();
   const [sel, setSel] = useState(2);
+  const [louder, setLouder] = useState(false); // (the volume's box, open under its button)
   const [, tick] = useState(0);
   useEffect(() => {
     const t = setInterval(() => tick((n) => n + 1), 500);
@@ -79,15 +80,15 @@ export function NowPlayingPanel({ left, top, input, close }: { left: number; top
     dir: (e: any) => {
       e?.stopPropagation?.();
       const b = e.detail?.button;
-      if (b === GamepadButton.DIR_LEFT) move(-1);
-      else if (b === GamepadButton.DIR_RIGHT) move(1);
-      else if (button === "volume" && (b === GamepadButton.DIR_UP || b === GamepadButton.DIR_DOWN)) {
-        playSound("move");
-        changeVolume(b === GamepadButton.DIR_UP ? 1 : -1);
-      }
+      const way = b === GamepadButton.DIR_LEFT ? -1 : b === GamepadButton.DIR_RIGHT ? 1 : 0;
+      if (!way) return;
+      if (!louder) return move(way);
+      playSound("move");
+      changeVolume(way);
     },
     ok: () => {
       playSound(button === "stop" ? "back" : "move");
+      if (button === "volume") return setLouder(!louder);
       if (button === "previous") skip(-1);
       else if (button === "next") skip(1);
       else if (button === "pause") togglePause();
@@ -97,7 +98,17 @@ export function NowPlayingPanel({ left, top, input, close }: { left: number; top
       } else if (button === "repeat") cycleRepeat();
       else if (button === "shuffle") toggleShuffle();
     },
-    back,
+    back: () => {
+      if (!louder) return back();
+      playSound("back");
+      setLouder(false);
+    },
+    // □: the player closed (Spotify shut down, your own song stopped).
+    secondary: () => {
+      playSound("back");
+      closePlayer();
+      close();
+    },
     down: (e: any) => {
       const b = e.detail?.button;
       if (e.detail?.is_repeat || (b !== GamepadButton.BUMPER_LEFT && b !== GamepadButton.BUMPER_RIGHT)) return;
@@ -155,7 +166,19 @@ export function NowPlayingPanel({ left, top, input, close }: { left: number; top
           </div>
         ))}
       </div>
-      {button === "volume" && <div style={{ position: "absolute", right: 0, top: 114, fontSize: 15, whiteSpace: "nowrap" }}>Volume: {modes.volume}  (▲ ▼)</div>}
+      {louder && (
+        // (the PS3's: a black box under the panel, the level over a row of pills from - to +)
+        <div style={{ position: "absolute", left: 157, top: 138, width: 204, height: 66, borderRadius: 4, background: "rgba(0,0,0,.85)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 7, fontSize: 15 }}>
+          <div>{modes.volume}</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <span style={{ marginRight: 3 }}>-</span>
+            {Array.from({ length: 10 }, (_, i) => (
+              <span key={i} style={{ width: 8, height: 22, borderRadius: 4, background: i < modes.volume ? "linear-gradient(90deg, #6d8c0a, #cbe35a 50%, #6d8c0a)" : "linear-gradient(90deg, #2e2e2e, #6a6a6a 50%, #2e2e2e)" }} />
+            ))}
+            <span style={{ marginLeft: 3 }}>+</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

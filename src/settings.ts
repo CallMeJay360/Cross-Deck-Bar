@@ -57,7 +57,7 @@ export interface Settings {
   musicSort: "artist" | "album"; // the Music column's Sort By (△)
   musicGroup: "album" | "artist" | "genre" | "track" | "year" | "all"; // and Group Content
   musicPlays: Record<string, { n: number; at: number }>; // each song played: how often, and last when
-  musicVolume: number; // the XMB's player, 1-9
+  musicLevel: number; // the XMB's player, 0-10
   musicRepeat: "off" | "all" | "one";
   musicShuffle: boolean;
   videoFolders: string[]; // folders scanned for videos besides Videos (Video Settings)
@@ -129,7 +129,7 @@ export const DEFAULTS: Settings = {
   musicSort: "album",
   musicGroup: "album",
   musicPlays: {},
-  musicVolume: 9,
+  musicLevel: 5,
   musicRepeat: "off",
   musicShuffle: false,
   videoFolders: [],

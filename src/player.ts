@@ -74,7 +74,7 @@ export function progress(): { at: number; of: number } {
   return { at: a?.currentTime || 0, of: a && isFinite(a.duration) ? a.duration : 0 };
 }
 
-const volume = () => Math.max(1, Math.min(9, getSettings().musicVolume)) / 9;
+const volume = () => Math.max(0, Math.min(10, getSettings().musicLevel)) / 10;
 
 function silence() {
   const p = playing;
@@ -86,7 +86,7 @@ function silence() {
   p.audio = null;
 }
 
-/** Close (△ or □ on the player): the XMB's own song stops; Spotify is shut down. */
+/** Close (△ on the player, or □ on its control panel): the XMB's own song stops; Spotify is shut down. */
 export function closePlayer() {
   if (playing) stopPlayer();
   else if (spotifyNow()) void closeSpotify();
@@ -98,6 +98,17 @@ export function hushMusic(): Promise<void> {
   if (playing) stopPlayer();
   const closed = leaveSpotify().catch((e) => console.warn("[DeckyXMB] Spotify not closed", e));
   return Promise.race([closed, new Promise<void>((done) => setTimeout(done, 2000))]);
+}
+
+/** A video's taken the screen: the music waits, paused, where it was. */
+export function pauseMusic() {
+  if (playing && !playing.paused) {
+    playing.paused = true;
+    playing.audio?.pause();
+    notify();
+  }
+  const theirs = spotifyNow();
+  if (theirs && !theirs.paused) spotifyPause();
 }
 
 export function stopPlayer() {
@@ -192,12 +203,12 @@ export function playSpotify(context: string, track: SpotifyTrack) {
   void playSpotifyTrack(context, track);
 }
 
-/** Repeat, Shuffle and the volume (1-9), of whichever's playing. */
+/** Repeat, Shuffle and the volume (0-10), of whichever's playing. */
 export function playModes(): { repeat: "off" | "all" | "one"; shuffle: boolean; volume: number } {
   const s = getSettings();
   const theirs = !playing && spotifyNow() ? spotifyState() : null;
-  if (theirs) return { repeat: theirs.repeat ?? "off", shuffle: !!theirs.shuffle, volume: Math.round(((theirs.volume ?? 100) / 100) * 9) };
-  return { repeat: s.musicRepeat, shuffle: s.musicShuffle, volume: s.musicVolume };
+  if (theirs) return { repeat: theirs.repeat ?? "off", shuffle: !!theirs.shuffle, volume: Math.round((theirs.volume ?? 100) / 10) };
+  return { repeat: s.musicRepeat, shuffle: s.musicShuffle, volume: s.musicLevel };
 }
 /** Whether what's shown is Spotify's. */
 const theirs = () => !playing && !!spotifyNow();
@@ -246,8 +257,8 @@ export function toggleShuffle() {
 }
 
 export function changeVolume(by: 1 | -1) {
-  if (theirs()) return spotifyVolume(Math.round(((playModes().volume + by) / 9) * 100));
-  updateSettings({ musicVolume: Math.max(1, Math.min(9, getSettings().musicVolume + by)) });
+  if (theirs()) return spotifyVolume((playModes().volume + by) * 10);
+  updateSettings({ musicLevel: Math.max(0, Math.min(10, getSettings().musicLevel + by)) });
   if (playing?.audio) playing.audio.volume = volume();
   notify();
 }

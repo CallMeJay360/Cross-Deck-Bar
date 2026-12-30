@@ -121,7 +121,7 @@ import { InstallProgress, installProgress, themeSwitching, useThemes } from "../
 import { refreshWallpapers, useWallpapers } from "../wallpapers";
 import { useSoundtracks } from "../soundtracks";
 import { deleteMusicFolder, deleteSongs, refreshMusic, renameMusicFolder, tagsOf, useLocalMusic, writeTags } from "../localMusic";
-import { closePlayer, hushMusic, nowPlaying, playSong, stopPlayer, usePlayer } from "../player";
+import { closePlayer, nowPlaying, pauseMusic, playSong, stopPlayer, usePlayer } from "../player";
 import { chooseSpotify, closeSpotify, refreshSpotify, signInShown, spotifyState, uninstallSpotify, useSpotifyAt } from "../spotify";
 import { SpotifySignIn } from "./SpotifySignIn";
 import { MusicInfo, MusicInfoScreen, MusicPickScreen, TagField } from "./MusicScreens";
@@ -803,7 +803,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
       else setStoreOpen(true);
     } else if (it.video) {
       playSound("open");
-      void hushMusic();
+      pauseMusic();
       const win = rootRef.current!.ownerDocument.defaultView!;
       videoUrl(it.video, win, rootRef.current!)
         .then((url) => setPlaying({ url, label: it.label }))
@@ -1413,11 +1413,6 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
       if (cat.id === "friends" && !level && hasDiscordFriends() && !(e?.detail?.is_repeat || playing || carry || panel || switching || info || confirm || viewing || screen || card)) {
         playSound("options");
         return chooseFriendSort();
-      }
-      // □ on what's playing, at the top of Music: closed (Spotify shut down, your own song stopped).
-      if (current?.playing && nowPlaying() && !(e?.detail?.is_repeat || playing || carry || panel || switching || info || confirm || viewing || screen || card)) {
-        playSound("back");
-        return closePlayer();
       }
       if ((current?.musicFolder || current?.library || current?.spotify) && !(e?.detail?.is_repeat || playing || carry || panel || switching || info || confirm || viewing || screen || card)) {
         playSound("options");

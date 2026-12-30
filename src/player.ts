@@ -5,6 +5,7 @@ import { tagsOf, readTags } from "./localMusic";
 import { audioUrl, setMusicBlocked } from "./music";
 import { getSettings, updateSettings } from "./settings";
 import { signal } from "./signal";
+import { onSpotify, playSpotifyTrack, SpotifyTrack, spotifyNow, spotifyPause, spotifyProgress, spotifyRepeat, spotifyShuffle, spotifySkip, spotifyState, spotifyStop, spotifyToggle, spotifyVolume } from "./spotify";
 
 export interface Entry {
   appid?: number; // the soundtrack it is from
@@ -49,9 +50,18 @@ function urlFor(path: string): Promise<string> {
   return load(path);
 }
 
-/** What's playing (or paused), if anything. */
-export function nowPlaying() {
-  if (!playing) return null;
+// Spotify's changes are the player's too: while the XMB plays nothing of its own, what's shown is Spotify's.
+let spotifySounding = false;
+onSpotify(() => {
+  const sounding = !playing && spotifyNow()?.paused === false;
+  if (!playing && (sounding || spotifySounding)) setMusicBlocked(sounding);
+  spotifySounding = sounding;
+  notify();
+});
+
+/** What's playing (or paused), if anything: the XMB's own song, or else Spotify's. */
+export function nowPlaying(): { path: string; appid?: number; title: string; artist: string; album: string; paused: boolean } | null {
+  if (!playing) return spotifyNow();
   const e = playing.queue[playing.order[playing.at]];
   const t = tagsOf(e.path);
   return { path: e.path, appid: e.appid, title: t?.title || e.title, artist: t?.artist ?? "", album: t?.album || e.album, paused: playing.paused };
@@ -59,6 +69,7 @@ export function nowPlaying() {
 
 /** How far into the song, and how long it is (seconds; 0 while it loads). */
 export function progress(): { at: number; of: number } {
+  if (!playing) return spotifyProgress();
   const a = playing?.audio;
   return { at: a?.currentTime || 0, of: a && isFinite(a.duration) ? a.duration : 0 };
 }
@@ -78,7 +89,7 @@ function silence() {
 export function stopPlayer() {
   generation++;
   dropUpcoming();
-  if (!playing) return;
+  if (!playing) return void (spotifyNow() && spotifyStop());
   silence();
   playing = null;
   setMusicBlocked(false);
@@ -155,10 +166,30 @@ export function playSong(queue: Entry[], index: number) {
   silence();
   playing = { queue, order, at: order.indexOf(index), audio: null, url: "", paused: false };
   setMusicBlocked(true);
+  if (spotifyNow()?.paused === false) spotifyPause();
   void start();
 }
 
+/** ✕ on a Spotify song: the XMB's own stops, and Spotify plays it (the one playing carries on; a paused one resumes). */
+export function playSpotify(context: string, track: SpotifyTrack) {
+  if (playing) stopPlayer();
+  const now = spotifyNow();
+  if (now?.path === track.uri) return void (now.paused && spotifyToggle());
+  void playSpotifyTrack(context, track);
+}
+
+/** Repeat, Shuffle and the volume (1-9), of whichever's playing. */
+export function playModes(): { repeat: "off" | "all" | "one"; shuffle: boolean; volume: number } {
+  const s = getSettings();
+  const theirs = !playing && spotifyNow() ? spotifyState() : null;
+  if (theirs) return { repeat: theirs.repeat ?? "off", shuffle: !!theirs.shuffle, volume: Math.round(((theirs.volume ?? 100) / 100) * 9) };
+  return { repeat: s.musicRepeat, shuffle: s.musicShuffle, volume: s.musicVolume };
+}
+/** Whether what's shown is Spotify's. */
+const theirs = () => !playing && !!spotifyNow();
+
 export function togglePause() {
+  if (theirs()) return spotifyToggle();
   if (!playing) return;
   playing.paused = !playing.paused;
   if (playing.paused) playing.audio?.pause();
@@ -168,6 +199,7 @@ export function togglePause() {
 
 /** The next song, or back: to this one's start, or if it has only just begun, the one before. */
 export function skip(way: 1 | -1) {
+  if (theirs()) return spotifySkip(way);
   if (!playing) return;
   if (way < 0 && progress().at > 3 && playing.audio) {
     playing.audio.currentTime = 0;
@@ -180,12 +212,14 @@ export function skip(way: 1 | -1) {
 }
 
 export function cycleRepeat() {
+  if (theirs()) return spotifyRepeat();
   const next = { off: "all", all: "one", one: "off" } as const;
   updateSettings({ musicRepeat: next[getSettings().musicRepeat] });
   notify();
 }
 
 export function toggleShuffle() {
+  if (theirs()) return spotifyShuffle();
   const mixed = !getSettings().musicShuffle;
   updateSettings({ musicShuffle: mixed });
   if (playing) {
@@ -198,6 +232,7 @@ export function toggleShuffle() {
 }
 
 export function changeVolume(by: 1 | -1) {
+  if (theirs()) return spotifyVolume(Math.round(((playModes().volume + by) / 9) * 100));
   updateSettings({ musicVolume: Math.max(1, Math.min(9, getSettings().musicVolume + by)) });
   if (playing?.audio) playing.audio.volume = volume();
   notify();

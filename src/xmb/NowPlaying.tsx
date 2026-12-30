@@ -1,8 +1,7 @@
 // What's playing, in the Music column: the PS3's broken ring, and (✕ on it) its small control panel.
 import { GamepadButton } from "@decky/ui";
 import { MutableRefObject, useEffect, useState } from "react";
-import { getSettings } from "../settings";
-import { changeVolume, cycleRepeat, nowPlaying, progress, skip, stopPlayer, togglePause, toggleShuffle, usePlayer } from "../player";
+import { changeVolume, cycleRepeat, nowPlaying, playModes, progress, skip, stopPlayer, togglePause, toggleShuffle, usePlayer } from "../player";
 import { playSound } from "../sound";
 import { MenuInput } from "./GameMenu";
 
@@ -55,6 +54,7 @@ const BUTTONS = ["previous", "next", "pause", "stop", "repeat", "shuffle", "volu
 
 export function NowPlayingPanel({ left, top, input, close }: { left: number; top: number; input: MutableRefObject<MenuInput | undefined>; close: () => void }) {
   usePlayer();
+  const modes = playModes();
   const [sel, setSel] = useState(2);
   const [, tick] = useState(0);
   useEffect(() => {
@@ -107,7 +107,6 @@ export function NowPlayingPanel({ left, top, input, close }: { left: number; top
   };
 
   if (!now) return null;
-  const s = getSettings();
   const { at, of } = progress();
   const drawn = { previous: PREVIOUS, next: NEXT, pause: PAUSE, stop: STOP, repeat: REPEAT, shuffle: SHUFFLE, volume: SPEAKER };
   // (measured from the PS3's, at the Deck's size)
@@ -121,13 +120,13 @@ export function NowPlayingPanel({ left, top, input, close }: { left: number; top
       </div>
       <div style={{ position: "absolute", left: 24, top: 29, display: "flex", alignItems: "center", gap: 14 }}>
         {glyph(now.paused ? PAUSE : PLAY, 24)}
-        {s.musicRepeat !== "off" && (
+        {modes.repeat !== "off" && (
           <span style={{ display: "flex", alignItems: "center", gap: 2, fontSize: 13 }}>
             {glyph(REPEAT, 32)}
-            {s.musicRepeat === "one" && "1"}
+            {modes.repeat === "one" && "1"}
           </span>
         )}
-        {s.musicShuffle && glyph(SHUFFLE, 32)}
+        {modes.shuffle && glyph(SHUFFLE, 32)}
       </div>
       <div style={{ position: "absolute", left: 172, right: 18, top: 32, height: 9, borderRadius: 5, overflow: "hidden", background: "linear-gradient(#444, #777)", border: "1px solid rgba(255,255,255,.45)" }}>
         <div style={{ height: "100%", width: `${of ? Math.min(100, (at / of) * 100) : 0}%`, background: "linear-gradient(#cbe35a, #8aad12 55%, #6d8c0a)" }} />
@@ -156,7 +155,7 @@ export function NowPlayingPanel({ left, top, input, close }: { left: number; top
           </div>
         ))}
       </div>
-      {button === "volume" && <div style={{ position: "absolute", right: 0, top: 114, fontSize: 15, whiteSpace: "nowrap" }}>Volume: {s.musicVolume}  (▲ ▼)</div>}
+      {button === "volume" && <div style={{ position: "absolute", right: 0, top: 114, fontSize: 15, whiteSpace: "nowrap" }}>Volume: {modes.volume}  (▲ ▼)</div>}
     </div>
   );
 }

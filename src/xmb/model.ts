@@ -82,7 +82,8 @@ import { addAccount, loadAccounts, switchAccount } from "../accounts";
 import { allWallpapers, applyWallpaper, listedWallpapers, toggleListed } from "../wallpapers";
 import { MovedTo, getSettings, Settings, ThemeKey, updateSettings } from "../settings";
 import { addMusicFolder, allSongs, coverOf, readCovers, readTags, removeMusicFolder, Song, tagsOf } from "../localMusic";
-import { nowPlaying, playSong } from "../player";
+import { nowPlaying, playSong, playSpotify } from "../player";
+import { installSpotify, openSpotify, playlists, playlistTracks, showSignIn, spotifyState } from "../spotify";
 import { NO_COVER, songLength } from "./MusicScreens";
 import { albumTracks, Track } from "../soundtracks";
 import * as sys from "../system";
@@ -181,6 +182,7 @@ export interface Item {
   soundtrack?: number | "all"; // a soundtrack's folder, or the folder of them all
   song?: string; // one of your own songs: its "artist / album", over its title, its cover large while selected
   player?: true; // a song to play here: ✕ brings up the music's control panel with it
+  spotify?: true; // Spotify itself: △ has Choose Executable and Delete
   playing?: "on" | "paused"; // what's playing: the broken ring, its album over its title (✕: the small control panel)
   run?: () => void;
   ownSound?: true; // what running it opens makes its own sound (a second from the XMB would be a double click)
@@ -1205,6 +1207,7 @@ export function hasOrb(item: Item): boolean {
   const now = nowPlaying();
   if (!now) return false;
   if (item.playing) return true;
+  if (item.spotify) return now.path.startsWith("spotify:");
   const own = item.file ?? item.trackPath;
   if (own) return own === now.path;
   if (item.musicFolder?.songs) return item.musicFolder.songs.some((s) => s.path === now.path);
@@ -2157,6 +2160,64 @@ export const settingsCategory = (): Category => ({
 const movedItems = (id: MovedTo, recent: Game[] = recentGames(false)) => recent.filter((g) => getSettings().movedGames[g.appid] === id).map((g) => gameItem(g, id));
 
 /** The Music column alone (rebuilt as songs start, change and stop). `listening`: games moved there. */
+/** Spotify, above your own folders: ✕ installs it if it isn't, signs you in if you aren't, and opens your library. */
+function spotifyItem(): Item {
+  const st = spotifyState();
+  const sub = !st
+    ? "Checking for Spotify…"
+    : st.installing
+      ? "Installing from the Discover Store…"
+      : !st.installed
+        ? st.failed
+          ? "Couldn't install it"
+          : "Not installed"
+        : st.login
+          ? "Sign in"
+          : "Playlists and Liked Songs";
+  const item: Item = { id: "spotify", label: "Spotify", sub, icon: "spotify", spotify: true };
+  if (st && !st.installed && !st.installing) return { ...item, ...installIt };
+  if (st?.login) return { ...item, run: () => showSignIn(true) };
+  return { ...item, children: spotifyFolders };
+}
+
+const installIt = {
+  confirm: "Spotify isn't installed on your Steam Deck.\nDo you want to install it from the Discover Store?",
+  confirmScreen: true,
+  confirmNo: true as const,
+  run: () => void installSpotify(),
+};
+
+const note = (label: string): Item[] => [{ id: "sp-note", label, icon: "info" }];
+
+/** Liked Songs and your playlists and albums, each a folder; before that, what's in the way. */
+function spotifyFolders(): Item[] {
+  const st = spotifyState();
+  if (!st) return note("Checking for Spotify…");
+  if (st.installing) return note("Installing from the Discover Store…");
+  if (!st.installed) return [{ id: "sp-install", label: "Install Spotify", icon: "info", ...installIt }];
+  if (st.login) return [{ id: "sp-login", label: "Sign in to Spotify", icon: "spotify", run: () => showSignIn(true) }];
+  if (!st.ready) {
+    openSpotify();
+    return note("Starting Spotify…");
+  }
+  const lists = playlists();
+  if (lists === "failed") return note("Your library couldn't be read");
+  if (!lists) return note("Loading…");
+  return lists.map((l) => ({ id: `spl:${l.uri}`, label: l.name, sub: l.sub, icon: "musicFolder" as const, folderCover: l.img ? [l.img] : undefined, children: () => spotifyTracks(l.uri) }));
+}
+
+function spotifyTracks(context: string): Item[] {
+  const tracks = playlistTracks(context);
+  if (tracks === "failed") return note("Its songs couldn't be read");
+  if (!tracks) return note("Loading…");
+  if (!tracks.length) return note("No songs");
+  const now = nowPlaying();
+  return tracks.map((t, i) => {
+    const state = [songLength(t.ms / 1000), now?.path === t.uri && (now!.paused ? "Paused" : "Playing")].filter(Boolean).join("  ·  ");
+    return { id: `sp:${i}:${t.uri}`, label: t.name, cover: t.img ? [t.img, NO_COVER] : [NO_COVER], song: `${t.artist || "-"} / ${t.album || "-"}`, description: state || undefined, player: true as const, trackPath: t.uri, run: () => playSpotify(context, t) };
+  });
+}
+
 export const musicCategory = (listening: Item[] = movedItems("music")): Category => ({
   id: "music",
   label: "Music",
@@ -2164,6 +2225,7 @@ export const musicCategory = (listening: Item[] = movedItems("music")): Category
   // (no "No soundtracks" line over anything else there is to see)
   items: [
     ...nowPlayingItem(),
+    spotifyItem(),
     ...songFolders(),
     ...(musicView().group === "all" && allSongs().length ? [] : steamFolder()),
     ...listening,

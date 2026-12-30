@@ -18,6 +18,7 @@ import badges  # py_modules/badges.py: level progress, from an account's public 
 import selfupdate  # py_modules/selfupdate.py: the plugin's own updates, from its GitHub releases
 import localmusic  # py_modules/localmusic.py: the Music folder's songs
 import soundtracks  # py_modules/soundtracks.py: Steam soundtracks
+import spotify  # py_modules/spotify.py: the Spotify app, in the Music column
 import steamhunters  # py_modules/steamhunters.py: which achievements came with which DLC
 import wallpapers  # py_modules/wallpapers.py: Wallpaper Engine's Video and Web wallpapers
 
@@ -777,6 +778,22 @@ class Plugin:
     async def list_music(self, folders: list):
         """Songs: those in the Music folder and in the folders added in Music Settings."""
         return await asyncio.to_thread(_list_music, folders if isinstance(folders, list) else [])
+
+    async def spotify(self, what: str, args: list):
+        """Spotify in the Music column: its state, installing and starting it, its library and what it plays."""
+        spotify.CONFIG = os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "spotify.json")
+        calls = {
+            "state": spotify.state, "install": spotify.install, "start": spotify.start, "control": spotify.control,
+            "library": spotify.library, "tracks": spotify.tracks, "play": spotify.play,
+            "qr": lambda: spotify.qr(decky.logger.info), "choose": spotify.choose, "uninstall": spotify.uninstall,
+        }
+        if what not in calls:
+            return None
+        try:
+            return await asyncio.to_thread(calls[what], *(args if isinstance(args, list) else []))
+        except Exception as e:
+            decky.logger.warning(f"spotify {what}: {e}")
+            return None
 
     async def delete_songs(self, paths: list, folders: list):
         """Listed songs' files, deleted."""

@@ -334,6 +334,21 @@
     load_soundtrack_audio: (path) => ({ data: toneWav(330 + 55 * Number(path.split("/").pop()[0])), mime: "audio/wav" }),
     // One installed PS3 theme (no art), slow to load so the "Please wait..." screen shows.
     // Songs' tags: a made-up artist for the soundtracks' tracks.
+    // Spotify: ?spotify=none (not installed), signin, or signed in with a made-up library.
+    spotify: async (what, args) => {
+      const mode = new URLSearchParams(location.search).get("spotify");
+      const sp = (window.__sp ??= { installed: mode !== "none", login: mode === "signin", playing: null, paused: false });
+      if (what === "state") return { installed: sp.installed, removable: sp.installed, running: sp.running, ready: sp.running && !sp.login, login: sp.running && sp.login, ...(sp.playing ? { status: sp.paused ? "Paused" : "Playing", uri: sp.playing.uri, title: sp.playing.name, artist: sp.playing.artist, album: sp.playing.album, length: 190, position: 5, volume: 100, shuffle: false, repeat: "off" } : {}) };
+      const songs = ["Night Runner", "Paper Moon", "Low Tide"].map((name, i) => ({ uri: `spotify:track:t${i}`, uid: "", name, artist: "The Examples", album: "City Lights", ms: 190000, img: "" }));
+      if (what === "install") return (sp.installed = true);
+      if (what === "uninstall") return !(sp.installed = sp.running = false);
+      if (what === "start") return (sp.running = true);
+      if (what === "library") return [["liked", "Liked Songs", "Playlist"], ["spotify:playlist:a", "Late Night Drive", "Playlist  ·  Sample"], ["spotify:album:b", "City Lights", "Album  ·  The Examples"]].map(([uri, name, sub]) => ({ uri, name, sub, img: "" }));
+      if (what === "tracks") return songs;
+      if (what === "play") return !!(sp.playing = songs.find((t) => t.uri === args[1]));
+      if (what === "control") return (sp.paused = args[0] === "toggle" ? !sp.paused : args[0] === "pause" || args[0] === "stop"), true;
+      return null;
+    },
     delete_songs: async (p) => p.length,
     write_music_tags: async () => true,
     delete_music_folder: async () => true,

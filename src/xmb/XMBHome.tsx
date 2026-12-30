@@ -122,6 +122,8 @@ import { refreshWallpapers, useWallpapers } from "../wallpapers";
 import { useSoundtracks } from "../soundtracks";
 import { deleteMusicFolder, deleteSongs, refreshMusic, renameMusicFolder, tagsOf, useLocalMusic, writeTags } from "../localMusic";
 import { nowPlaying, playSong, stopPlayer, usePlayer } from "../player";
+import { chooseSpotify, refreshSpotify, signInShown, spotifyState, uninstallSpotify, useSpotifyAt } from "../spotify";
+import { SpotifySignIn } from "./SpotifySignIn";
 import { MusicInfo, MusicInfoScreen, MusicPickScreen, TagField } from "./MusicScreens";
 import { NowPlayingPanel, NowPlayingRing } from "./NowPlaying";
 import { allScreenshots, cloudScreenshotsAsked, refreshScreenshots, Shot, useScreenshots } from "../screenshots";
@@ -565,6 +567,9 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   }, [themesVer]);
 
   const cat = cats[Math.min(catIdx, cats.length - 1)];
+  // (Spotify is asked how it is as Music is come to; its sign-in screen shows till you're in or back out)
+  useEffect(() => void (cat.id === "music" && refreshSpotify()), [cat.id]);
+  const signingIn = signInShown();
   // Friends come and go and start or stop games: refresh while the Friends column is open (and on screen).
   const refreshFriends = () => rebuild("friends", friendsCategory);
   useEffect(() => {
@@ -1252,6 +1257,16 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
     ];
   };
 
+  // △ on Spotify: which program is Spotify, and removing the Discover store's.
+  const spotifyRows = (): PanelEntry[] => {
+    const st = spotifyState();
+    return [
+      { id: "choose", label: "Choose Executable", icon: "folder", run: () => void chooseSpotify() },
+      ...(st?.chosen ? [{ id: "default", label: "Use Default", icon: "setting" as const, run: () => void useSpotifyAt("") }] : []),
+      ...(st?.removable ? [deleteEntry("This will delete Spotify from your Steam Deck.", () => void uninstallSpotify().then((ok) => !ok && showBanner("Couldn't delete Spotify", "music")))] : []),
+    ];
+  };
+
   const panelItems: PanelEntry[] = panel?.from
     ? panel.from.panel!()
     : panel?.actions
@@ -1741,6 +1756,10 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
         playSound("options");
         return setPanel({ column: true, sel: [...viewRows(), ...songRows(current)].findIndex((r) => !r.head) });
       }
+      if (current?.spotify) {
+        playSound("options");
+        return setPanel({ actions: spotifyRows(), plain: true, sel: 0 });
+      }
       if (current?.player) {
         playSound("options");
         const rows = songRows(current);
@@ -1985,9 +2004,10 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   const setupInput = useRef<MenuInput>(); // (and a game about to be installed)
   const tuningInput = useRef<MenuInput>(); // (and a game's settings)
   const musicInput = useRef<MenuInput>(); // (and a song's Information, or Delete Multiple)
+  const signInInput = useRef<MenuInput>();
   const cartInput = useRef<MenuInput>(); // (the shopping cart likewise, while it's open)
   const storeInput = useRef<MenuInput>(); // (and the Store, the cart over it)
-  const passTo = pairing ? pairingInput : installAsk ? askInput : choosing ? chooseInput : holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : pluginUpdating ? pluginInput : musicInfo || picking ? musicInput : controls ? controlsInput : chatting !== null ? chatInput : adding ? addInput : comparing ? compareInput : renaming ? renameInput : calling ? partyInput : setup ? setupInput : tuning ? tuningInput : undefined;
+  const passTo = pairing ? pairingInput : installAsk ? askInput : choosing ? chooseInput : holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : pluginUpdating ? pluginInput : signingIn ? signInInput : musicInfo || picking ? musicInput : controls ? controlsInput : chatting !== null ? chatInput : adding ? addInput : comparing ? compareInput : renaming ? renameInput : calling ? partyInput : setup ? setupInput : tuning ? tuningInput : undefined;
   const toMenu = (k: keyof MenuInput) => (passTo ? (e: any) => (storeAway() ? consume : (passTo.current?.[k] ?? consume))(e) : undefined);
   const idle = covered || passTo ? consume : undefined;
 
@@ -1997,7 +2017,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   const themeBusy = panel?.setting?.id === "th-theme" || !!installing || themeSwitching();
   const blurred = stack[0]?.folder.id === "achievements" || !!comparing || !!(card && current?.friend) || themeBusy || updating || pluginUpdating;
   // The clock's hands wind round again each time it comes back (from a page over it, a photo, a menu), as on the PS3.
-  const clockHidden = !!(musicInfo || picking || comparing || panel || screen || card || asking || viewing || switching || cartOpen || storeOpen || (updating && !updateGoing) || pluginUpdating || chatting !== null || adding || renaming || calling || setup || tuning || installAsk || pairing || choosing);
+  const clockHidden = !!(signingIn || musicInfo || picking || comparing || panel || screen || card || asking || viewing || switching || cartOpen || storeOpen || (updating && !updateGoing) || pluginUpdating || chatting !== null || adding || renaming || calling || setup || tuning || installAsk || pairing || choosing);
   // (and a notification's banner takes the status bar's place while it's up)
   const barHidden = clockHidden || bannerUp;
   const [clockShown, setClockShown] = useState(0);
@@ -2098,8 +2118,8 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
               style={{
                 position: "absolute",
                 inset: 0,
-                opacity: musicInfo || picking || switching || screen || comparing || card || asking || updating || pluginUpdating || chatting !== null || adding || calling || setup || tuning || installAsk || pairing || choosing ? 0 : 1,
-                transition: musicInfo || picking || switching || screen || comparing || card || asking || updating || pluginUpdating || chatting !== null || adding || calling || setup || tuning || installAsk || pairing || choosing ? "opacity 200ms ease-out" : "opacity 500ms ease-in",
+                opacity: signingIn || musicInfo || picking || switching || screen || comparing || card || asking || updating || pluginUpdating || chatting !== null || adding || calling || setup || tuning || installAsk || pairing || choosing ? 0 : 1,
+                transition: signingIn || musicInfo || picking || switching || screen || comparing || card || asking || updating || pluginUpdating || chatting !== null || adding || calling || setup || tuning || installAsk || pairing || choosing ? "opacity 200ms ease-out" : "opacity 500ms ease-in",
               }}
             >
               {/* (faint behind the column at full size, which runs over it, as on the PS3) */}
@@ -2248,6 +2268,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
                 }}
               />
             )}
+            {signingIn && <SpotifySignIn input={signInInput} />}
             {picking && <MusicPickScreen songs={picking} input={musicInput} close={() => setPicking(null)} remove={removeSongs} />}
             {asking && <ConfirmScreen text={confirm!.item.confirm!} yes={confirm!.yes} game={confirm!.game} />}
           </Stage>

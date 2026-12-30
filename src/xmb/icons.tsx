@@ -115,6 +115,7 @@ export type IconName =
   | "videoSettings"
   | "musicSettings"
   | "musicFolder"
+  | "spotify"
   | "setting";
 
 /** One edge of the Video icon's film, its left side at x: 13.5 wide, notched top and bottom, with three rounded holes. */
@@ -430,6 +431,20 @@ const GLYPHS: Record<Exclude<IconName, "setting">, JSX.Element> = {
   videoSettings: <path fill="currentColor" d="M10 14h44v36H10zM18 20v10h28V20zm0 16v8h28v-8z" />,
   musicSettings: <path fill="currentColor" d="M24 10l28-4v34a9 8 0 1 1-6-7.5V18l-16 2.3V48a9 8 0 1 1-6-7.5z" />,
   musicFolder: <path fill="currentColor" d="M8 14h18l5 6h25v34H8zM14 26v22h36V26z" />,
+  // (Spotify's mark, white like the rest: its three arcs cut out of the disc)
+  spotify: (
+    <>
+      <mask id="xmb-spotify">
+        <rect width="64" height="64" fill="#fff" />
+        <g fill="none" stroke="#000" strokeLinecap="round">
+          <path d="M14 23.5C26 20 41 21 51 27.5" strokeWidth="5.5" />
+          <path d="M16 34.5C26 32 38 33.5 46.5 38.5" strokeWidth="4.6" />
+          <path d="M18 44C26 42 35 43.5 42 47.5" strokeWidth="3.8" />
+        </g>
+      </mask>
+      <circle cx="32" cy="32" r="29" fill="currentColor" mask="url(#xmb-spotify)" />
+    </>
+  ),
   theme: (
     <g {...S}>
       <rect x="8" y="14" width="48" height="36" rx="3" />

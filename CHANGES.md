@@ -4,7 +4,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## Unreleased
 
-- **Wallpaper Engine backgrounds:** Video and Web wallpapers downloaded through Steam are listed in **Theme Settings > Theme**, and take the theme's place. **Wallpaper Engine Settings**, under Install, switches either kind off or picks which to list. **Theme Shuffle** picks from the listed wallpapers too. Moving with the D-pad or stick moves a pointer over a Web wallpaper, so ones that follow a mouse react. Scene wallpapers can't be shown. They may affect performance and battery life.
+- **Wallpaper Engine backgrounds:** Video and Web wallpapers downloaded through Steam are listed in **Theme Settings > Theme**, and take the theme's place. **Wallpaper Engine Settings**, under Install, switches either kind off or picks which to list. **Theme Shuffle** picks from the listed wallpapers too. Scene wallpapers can't be shown. They may affect performance and battery life.
 - With a side panel open, the description under the selected item is hidden, so it no longer runs into the panel.
 - The **Friends** list is more like the PS3's:
   - The selected card is shorter and taller, and has your or your friend's **Steam level** by a trophy star at the top right. **Settings > System Settings > Friend Card** shows the art of the game being played there instead.

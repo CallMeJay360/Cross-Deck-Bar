@@ -6,7 +6,7 @@ import { activeTheme, Assets, sceneDrawn, stagedTheme, useThemes } from "../them
 import { onScreen } from "./common";
 import { brightnessOf, fadesToBlack, rgb, themeColor } from "./theme";
 import { LAUNCH_BLACK_MS, LAUNCH_SPARKS_MS } from "../launch";
-import { activeWallpaper, onNudge, refreshWallpapers, useWallpapers, Wallpaper } from "../wallpapers";
+import { activeWallpaper, refreshWallpapers, useWallpapers, Wallpaper } from "../wallpapers";
 
 /**
  * The background of every XMB screen: the wave in the user's theme colour, or an installed theme's.
@@ -139,8 +139,6 @@ function WallpaperView({ wallpaper, still, gone }: { wallpaper: Wallpaper; still
   const root = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const [seen, setSeen] = useState(true);
-  const page = useRef<HTMLIFrameElement>(null);
-  useEffect(() => onNudge((n) => page.current?.contentWindow?.postMessage({ type: "xmb-nudge", ...n }, "*")), []);
   useEffect(() => {
     const look = () => setSeen(onScreen(root.current));
     const id = setInterval(look, 500);
@@ -185,7 +183,7 @@ function WallpaperView({ wallpaper, still, gone }: { wallpaper: Wallpaper; still
       {ready !== wallpaper.url ? null : wallpaper.type === "video" ? (
         <video ref={video} src={wallpaper.url} muted loop playsInline style={{ ...style, objectFit: "cover" }} />
       ) : gone ? null : (
-        <iframe ref={page} src={wallpaper.url} tabIndex={-1} sandbox="allow-scripts allow-same-origin" style={style} />
+        <iframe src={wallpaper.url} tabIndex={-1} sandbox="allow-scripts allow-same-origin" style={style} />
       )}
     </div>
   );

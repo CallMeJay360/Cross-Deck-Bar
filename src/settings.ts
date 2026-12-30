@@ -31,7 +31,8 @@ export interface Settings {
   storeList: boolean; // the Store's categories as lists, not grids (its View Mode)
   addOnsList: boolean; // and a game's add-ons
   gameInstalled: boolean;
-  gameCollections: boolean;
+  gameCollections: boolean; // the Collections folder: every collection, and Collection Settings
+  shownCollections: string[]; // collections (by id) set On there: a folder each in the Game column By Album, with or without that one
   inGameReopen: boolean; // over a game, the XMB opens where it was left, not on the game (System Settings)
   seamlessRefresh: boolean; // a still of the XMB held while the plugin is updated or reloaded (cover.ts)
   gameDemos: boolean; // the Demos folder (not used By Album, which has its own)
@@ -89,6 +90,7 @@ export const DEFAULTS: Settings = {
   addOnsList: false,
   gameInstalled: false,
   gameCollections: false,
+  shownCollections: [],
   seamlessRefresh: true,
   inGameReopen: false,
   gameDemos: false,

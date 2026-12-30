@@ -279,7 +279,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       clearInterval(early);
       doc.removeEventListener("visibilitychange", onVis);
     };
-  }, [s.installedOnly, s.gameFavorites, s.gameInstalled, s.gameCollections, s.gameDemos, s.movedGames, s.gameSort, s.gameGroup, s.gameFolderViews, arriving, uninstalls]);
+  }, [s.installedOnly, s.gameFavorites, s.gameInstalled, s.gameCollections, s.shownCollections, s.gameDemos, s.movedGames, s.gameSort, s.gameGroup, s.gameFolderViews, arriving, uninstalls]);
   useEffect(() => watchAudioVolumes(), []); // (Sound Settings' volumes follow the volume buttons)
   useEffect(() => watchBluetooth(), []); // (Bluetooth's devices, as they connect and disconnect)
   useEffect(() => watchNetwork(), []); // (and the networks, as they come and go)
@@ -480,6 +480,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const inboxVer = useInbox();
   const openIn = cats[Math.min(catIdx, cats.length - 1)].id;
   const folderVer: Record<string, unknown> = {
+    game: `${s.shownCollections.join()}|${JSON.stringify(s.gameFolderViews)}`, // (Collection Settings, and a collection sorted in the Collections folder)
     settings: `${themesVer}|${systemVer}|${s.customTheme}|${s.videoFolders.join()}`,
     music: soundtracksVer,
     photo: `${shotsVer}|${savedVer}`,
@@ -544,6 +545,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   useEffect(() => onPlace(() => (onScreen(rootRef.current) ? placeRef.current : undefined)), []);
   // △ on a folder in the Game column (All Games and those listed after it) chooses which folders it lists.
   const columnMenu = cat.id === "game" && !level && !!current?.children && !current.search;
+  const collectionMenu = level?.folder.id === "collections" && !!current?.folderView; // (a collection's own Sort By and Group Content)
   // Search: its text box's words, typed on Steam's keyboard (put away with ○, to go through what's found).
   const [words, setWords] = useState(() => ({ text: searchQuery(), at: [...searchQuery()].length }));
   const wordsNow = useRef(words); // (keys can come quicker than it's drawn)
@@ -1055,7 +1057,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   const panelItems: PanelEntry[] = panel?.actions
     ? panel.actions
     : panel?.column
-      ? [...folderRows(current?.folderView), ...gameColumnOptions(s)]
+      ? [...folderRows(current?.folderView), ...(level ? [] : gameColumnOptions(s))]
       : panel?.game
         ? [...gameOptions(panel.game, nativeMenu, install, getReady, () => current && pickUp(current), deleteGame)].flatMap((e, i) => (i === 0 && sortable ? [e, ...gameRows(true)] : [e]))
         : panel?.setting
@@ -1473,7 +1475,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
           ),
         });
       }
-      if (current?.folderArt) {
+      if (current?.folderArt && !current.folderView) {
         playSound("options");
         return setPanel({ actions: gameRows(false), plain: true, sel: 0 });
       }
@@ -1496,7 +1498,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
         playSound("options");
         return setPanel({ actions: shotRows(), plain: true, sel: 0 });
       }
-      if (columnMenu) {
+      if (columnMenu || collectionMenu) {
         playSound("options");
         return setPanel({ column: true, sel: 0 });
       }
@@ -1701,7 +1703,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
       onCancelButton={toMenu("back") ?? idle ?? h.back}
       onCancelActionDescription={inFolder || confirm || panel || screen || card || chatting !== null || adding || calling || setup ? "Back" : undefined}
       onOptionsButton={toMenu("options") ?? idle ?? h.options}
-      onOptionsActionDescription={card ? undefined : (current?.options?.label ?? (current?.game || current?.picture || columnMenu || shotMenu || cat.id === "video" ? "Options" : undefined))}
+      onOptionsActionDescription={card ? undefined : (current?.options?.label ?? (current?.game || current?.picture || columnMenu || collectionMenu || shotMenu || cat.id === "video" ? "Options" : undefined))}
       onMenuButton={toMenu("options") ?? idle ?? h.options}
       onSecondaryButton={toMenu("secondary") ?? (launching ? consume : h.secondary)}
       onSecondaryActionDescription={current?.dismiss && !panel ? "Dismiss" : searching && !panel ? "Filter" : level || panel ? undefined : cat.id === "game" ? "Group Content" : cat.id === "photo" ? "Change View" : cat.id === "video" ? "Group Content" : undefined}

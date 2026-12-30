@@ -17,6 +17,7 @@ import {
   isDemo,
   CDN,
   collections,
+  Collection,
   Game,
   gameByAppid,
   openAchievements,
@@ -1589,6 +1590,45 @@ function gamesFolder(id: string, label: string, icon: IconName, load: () => Game
   };
 }
 
+/** Steam's collections that have no folder of their own: yours, and Uncategorized. */
+const otherCollections = (cols = collections()) => cols.filter((c) => !NOT_COLLECTIONS.includes(c.id));
+
+/** A collection's folder: a game's art in it, as By Album's folders have (empty: a plain folder). */
+function collectionFolder(c: Collection): Item {
+  const id = `col-${c.id}`;
+  const games = inOrder(unmoved(c.games()), folderView(id).sort);
+  const folder = gamesFolder(id, c.name, "folder", c.games);
+  const sub = `${games.length} ${games.length === 1 ? "Title" : "Titles"}`;
+  return games.length ? { ...folder, sub, art: games[0].icon, folderArt: true } : { ...folder, sub };
+}
+
+/** The Collections folder: Collection Settings (which have a folder in the Game column), then every collection. */
+function collectionsFolder(): Item {
+  const note = "Collections set to On stay in the Game column By Album, even with the Collections folder hidden.";
+  const toggles = () =>
+    otherCollections().map((c): Item => {
+      const on = getSettings().shownCollections.includes(c.id);
+      return {
+        id: `colset-${c.id}`,
+        label: c.name,
+        icon: "folder",
+        value: on ? "On" : "Off",
+        description: note,
+        run: () => {
+          const shown = getSettings().shownCollections;
+          updateSettings({ shownCollections: on ? shown.filter((id) => id !== c.id) : [...shown, c.id] });
+        },
+      };
+    });
+  return {
+    id: "collections",
+    label: "Collections",
+    icon: "folder",
+    sub: "Folder",
+    children: () => [{ id: "collection-settings", label: "Collection Settings", icon: "setting", description: note, children: toggles }, ...otherCollections().map(collectionFolder)],
+  };
+}
+
 /** A folder's Sort By and Group Content: as it always was (by name, one by one) till chosen. */
 export const folderView = (id: string): { sort: Settings["gameSort"]; group: Settings["gameGroup"] } => ({ sort: "az", group: "all", ...getSettings().gameFolderViews[id] });
 
@@ -1666,7 +1706,7 @@ export function inGameCategories(cats: Category[], appid: number): Category[] {
   });
 }
 
-export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorites" | "gameInstalled" | "gameCollections" | "gameDemos" | "movedGames" | "gameSort" | "gameGroup">): Category[] {
+export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorites" | "gameInstalled" | "gameCollections" | "shownCollections" | "gameDemos" | "movedGames" | "gameSort" | "gameGroup">): Category[] {
   const cols = collections();
   const fav = s.gameFavorites ? cols.find((c) => c.id === "favorite") : undefined;
   const installed = cols.find((c) => c.id === "local-install");
@@ -1723,13 +1763,15 @@ export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorit
               ),
             ]
           : []),
-        ...(s.gameCollections ? cols.filter((c) => !NOT_COLLECTIONS.includes(c.id)).map((c) => gamesFolder(`col-${c.id}`, c.name, "folder", c.games)) : []),
+        ...(s.gameCollections && otherCollections(cols).length ? [collectionsFolder()] : []),
         ...pinned,
         // (games on their way for the first time come first, as the PS3 put them)
         ...groupGames(() => {
           const all = recentGames(false);
           return unmoved([...all.filter(arriving), ...all.filter((g) => !arriving(g) && (!s.installedOnly || g.installed))], s.movedGames);
         }, s.gameGroup).filter((it) => !isPinned.has(it.id)),
+        // (the collections set On in Collection Settings, after By Album's own folders)
+        ...(s.gameGroup === "album" ? otherCollections(cols).filter((c) => s.shownCollections.includes(c.id)).map(collectionFolder) : []),
       ],
     },
     {

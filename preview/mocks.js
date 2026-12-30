@@ -397,6 +397,7 @@
       { id: "favorite", displayName: "Favorites", allApps: [] },
       { id: "rpg", displayName: "RPGs", allApps: pick(1245620, 292030, 1086940, 1091500) },
       { id: "indie", displayName: "Indies", allApps: pick(1145360, 367520, 413150, 504230, 588650) },
+      { id: "emu", displayName: "Emulation", allApps: [] },
     ],
   };
   // ThemeDeck's backend, reached through Decky (a short tone stands in for a track).

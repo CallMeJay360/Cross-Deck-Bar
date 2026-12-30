@@ -2035,7 +2035,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
                 {searching && <SearchField text={words.text} at={words.at} typing={typing} faded={!!panel} selected={onBox && !panel} kind={searchKind()} typed={typed} />}
               </div>
               {carry && <HeldGame carry={carry} column={cat.label} />}
-              {controls && <NowPlayingPanel left={COL_X - 34} top={SEL_TOP + GLYPH_SEL + 10} input={controlsInput} close={() => setControls(false)} />}
+              {controls && <NowPlayingPanel left={COL_X + 108} top={SEL_TOP + GLYPH_SEL + 10} input={controlsInput} close={() => setControls(false)} />}
               {panel && swatch && <ColourPanel entries={panelItems} sel={panel.sel} swatch={swatch} />}
               {/* Plain lists of names: Theme (with Install above), Brightness, Deep Blacks. */}
               {panel && !swatch && plainList && (

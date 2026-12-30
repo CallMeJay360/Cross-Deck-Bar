@@ -297,10 +297,22 @@ _LIBRARY = r"""(async () => {""" + _PAGES + r"""
   return JSON.stringify([...lists.map(x => row('playlist', x)), ...albums.map(x => row('album', x))]);
 })()"""
 
+# Greyed out on Apple Music (not offered in your country, or taken down): a library song still says it can be played, so
+# the country's catalogue is asked for each. (Your own uploads have no catalogue id, and are left as playable.)
 _TRACKS = r"""(async (kind, id) => {""" + _PAGES + r"""
-  return JSON.stringify((await all(`/v1/me/library/${kind}s/${id}/tracks`)).map(x => ({ uri: 'apple:track:' + x.id, uid: '',
+  const songs = await all(`/v1/me/library/${kind}s/${id}/tracks`);
+  const inShop = (x) => x.attributes?.playParams?.catalogId;
+  const ids = songs.map(inShop).filter(Boolean), offered = new Set();
+  let asked = true;
+  try {
+    for (let i = 0; i < ids.length; i += 100)
+      for (const c of (await k.api.music(`/v1/catalog/${k.storefrontId}/songs`, { ids: ids.slice(i, i + 100).join(',') })).data.data || [])
+        if (c.attributes?.playParams) offered.add(c.id);
+  } catch (e) { asked = false; }  // (not known: none dimmed)
+  return JSON.stringify(songs.map(x => ({ uri: 'apple:track:' + x.id, uid: '',
     name: x.attributes?.name || '', artist: x.attributes?.artistName || '', album: x.attributes?.albumName || '',
-    ms: x.attributes?.durationInMillis || 0, img: img(x.attributes?.artwork), playable: !!x.attributes?.playParams })));
+    ms: x.attributes?.durationInMillis || 0, img: img(x.attributes?.artwork),
+    playable: !!x.attributes?.playParams && (!asked || !inShop(x) || offered.has(String(inShop(x)))) })));
 })"""
 
 _LIST = r"apple:(playlist|album):([A-Za-z0-9._-]+)"

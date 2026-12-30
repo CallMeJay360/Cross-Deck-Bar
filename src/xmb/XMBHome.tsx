@@ -110,7 +110,7 @@ import onlinePng from "../icons/online.png";
 import { useSelfUpdate } from "../selfUpdate";
 import { PluginUpdateScreen } from "./PluginUpdateScreen";
 import { GAME_GROUPS, GAME_SORTS, SHOT_VIEWS, VIDEO_GROUPS, buildCategories, callFriend, Category, friendsCategory, inGameCategories, inGameId, Item, letterFrom, GAME_COLUMNS, GameColumn, columnOf, folderView, screenshotsCategory, musicCategory, MUSIC_GROUPS, MUSIC_SORTS, musicView, settingsCategory, SubOption, systemUpdateItem, pluginUpdateItem, hasOrb } from "./model";
-import { LiveMark, RunMark } from "./RunMark";
+import { RunMark } from "./RunMark";
 import { Orb, orbAt } from "./Orb";
 import { GameBadges } from "./GameBadges";
 import { useRunningGames } from "../running";
@@ -3130,7 +3130,6 @@ function Row({
           </div>
         )}
         {item.game && <RunMark appid={item.game.appid} scale={scale} height={hgt} />}
-        {item.dot && <LiveMark scale={scale} />}
       </div>
       {hasOrb(item) && <Orb x={x + orbAt(w).x} y={hgt / 2 + orbAt(w).y} />}
       {/* Same timing as the icon (xmb-anim), so the text moves and resizes in step with the art. A game's title shows

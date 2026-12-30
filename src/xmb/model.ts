@@ -168,7 +168,7 @@ export interface Item {
   badge?: boolean; // the PS3's small wrench disc on Settings-column icons
   game?: Game;
   art?: string[]; // landscape art, drawn like a game's
-  dot?: true; // the running game's blue mark on its icon (Party Chat with a call on)
+  dot?: true; // the orb on its icon (Party Chat with a call on)
   folderView?: string; // a Game column folder with a Sort By and Group Content of its own (△): its id
   folderArt?: true; // (in a folder's shape: a group of games, its first one's art in it)
   collection?: Collection; // one of Steam's collections' folders: △ can rename, hide or delete it, □ groups what's in it
@@ -1202,8 +1202,9 @@ const albumOf = (s: Song) => tagsOf(s.path)?.album || (s.top ? "" : folderName(s
 /** A-Z (numbers by their value), with nothing last. */
 const byName = (a: string, b: string) => (!a || !b ? (a ? -1 : b ? 1 : 0) : a.localeCompare(b, undefined, { numeric: true }));
 
-/** Whether the PS3's orb turns by this: what's playing now (paused too), and the folders it's in. */
+/** Whether the PS3's orb turns by this: what's playing now (paused too), and the folders it's in; Party Chat with a call on. */
 export function hasOrb(item: Item): boolean {
+  if (item.dot) return true;
   const now = nowPlaying();
   if (!now) return false;
   if (item.playing) return true;

@@ -4,7 +4,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## Unreleased
 
-- **Spotify** is in **Music**, above your folders. **✕** offers to install it from the Discover store if you don't have it (then starts it), shows its sign-in QR code to scan with your phone, or opens Liked Songs, your playlists and albums; songs play with the XMB's own player while Spotify stays out of sight. **△** on it has **Close** (while it's running; **△** or **□** on the player does the same), **Choose Executable** (a program or desktop shortcut of your own) and **Delete** (which also signs you out), and you can sort and group your music from it (**△** or **□**).
+- **Spotify** is in **Music**, above your folders. **✕** offers to install it from the Discover store if you don't have it (then starts it), shows its sign-in QR code to scan with your phone, or opens Liked Songs, your playlists and albums; songs play with the XMB's own player while Spotify stays out of sight. It closes, and your own music stops, when you turn the plugin off, switch account, go to Desktop Mode, play a video or go into a call. **△** on it has **Close** (while it's running; **△** or **□** on the player does the same), **Choose Executable** (a program or desktop shortcut of your own) and **Delete** (which also signs you out), and you can sort and group your music from it (**△** or **□**).
 - Coming back from Desktop Mode gets to the XMB sooner: Steam's home gives way to a brief black screen, without the Library showing in between.
 - **Screenshots > Group Content** has **All**: every picture, with no folders.
 - The **Soundtracks** column is now **Music**.

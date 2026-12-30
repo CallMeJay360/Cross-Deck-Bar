@@ -5,7 +5,7 @@ import { tagsOf, readTags } from "./localMusic";
 import { audioUrl, setMusicBlocked } from "./music";
 import { getSettings, updateSettings } from "./settings";
 import { signal } from "./signal";
-import { closeSpotify, onSpotify, playSpotifyTrack, SpotifyTrack, spotifyNow, spotifyPause, spotifyProgress, spotifyRepeat, spotifyShuffle, spotifySkip, spotifyState, spotifyStop, spotifyToggle, spotifyVolume } from "./spotify";
+import { closeSpotify, leaveSpotify, onSpotify, playSpotifyTrack, SpotifyTrack, spotifyNow, spotifyPause, spotifyProgress, spotifyRepeat, spotifyShuffle, spotifySkip, spotifyState, spotifyStop, spotifyToggle, spotifyVolume } from "./spotify";
 
 export interface Entry {
   appid?: number; // the soundtrack it is from
@@ -90,6 +90,14 @@ function silence() {
 export function closePlayer() {
   if (playing) stopPlayer();
   else if (spotifyNow()) void closeSpotify();
+}
+
+/** Something else is taking over (a video, a call, the desktop...): your own song stops and Spotify is closed.
+ *  Settles once that's done, or after a moment at most. */
+export function hushMusic(): Promise<void> {
+  if (playing) stopPlayer();
+  const closed = leaveSpotify().catch((e) => console.warn("[DeckyXMB] Spotify not closed", e));
+  return Promise.race([closed, new Promise<void>((done) => setTimeout(done, 2000))]);
 }
 
 export function stopPlayer() {

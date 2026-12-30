@@ -142,6 +142,18 @@ export async function closeSpotify() {
   await refreshSpotify();
 }
 
+/** Close the Spotify started from here (leaving: the plugin off, another account, the desktop, a video or call). */
+export async function leaveSpotify() {
+  starting = 0;
+  wantsIn = false;
+  asking_for = null;
+  if (state?.running) {
+    state = { ...state, running: false, ready: false, starting: false, status: "Stopped", title: "" };
+    changes.notify();
+  }
+  if (await ask<boolean>("leave")) await refreshSpotify();
+}
+
 export async function installSpotify() {
   if (state) state = { ...state, installing: true, failed: false };
   changes.notify();

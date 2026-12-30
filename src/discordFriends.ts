@@ -1,5 +1,6 @@
 // Your Discord friends among Steam's in the Friends column (with the Steamcord plugin), the ways they're grouped and sorted, and
 // your chat with one opened as Steamcord shows it.
+import { hushMusic } from "./player";
 import { accountOf, forgetDiscordDm } from "./discordInbox";
 import { useEffect, useState } from "react";
 import { page } from "./cover";
@@ -239,6 +240,7 @@ function backCloses(view: Element): (() => void) | undefined {
 
 /** Steamcord's view over the XMB, on the call. `closed`: called as it goes. */
 export function openCallView(closed?: () => void) {
+  void hushMusic();
   let undo: (() => void) | undefined;
   openSteamcord(() => {
     undo?.();

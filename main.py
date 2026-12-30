@@ -7,6 +7,7 @@ import shutil
 import signal
 import subprocess
 import tempfile
+import threading
 
 import decky
 import edat  # py_modules/edat.py: unlocks licence-locked themes with their .rap
@@ -785,7 +786,7 @@ class Plugin:
         calls = {
             "state": spotify.state, "install": spotify.install, "start": spotify.start, "control": spotify.control,
             "library": spotify.library, "tracks": spotify.tracks, "play": spotify.play,
-            "qr": lambda: spotify.qr(decky.logger.info), "choose": spotify.choose, "uninstall": spotify.uninstall, "close": spotify.quit,
+            "qr": lambda: spotify.qr(decky.logger.info), "choose": spotify.choose, "uninstall": spotify.uninstall, "close": spotify.quit, "leave": spotify.leave,
         }
         if what not in calls:
             return None
@@ -897,10 +898,18 @@ class Plugin:
             decky.logger.error(f"DeckyXMB's settings not copied: {e}")
 
     async def _main(self):
-        pass
+        # (Spotify is closed on the way to the desktop or another account: a thread looking out for that)
+        self._leaving = threading.Event()
+        threading.Thread(target=spotify.watch, args=(self._leaving,), daemon=True).start()
 
     async def _unload(self):
         wallpapers.stop()
+        if getattr(self, "_leaving", None):
+            self._leaving.set()
+        try:
+            await asyncio.to_thread(spotify.leave)
+        except Exception as e:
+            decky.logger.warning(f"spotify not closed: {e}")
 
     # No _uninstall: Decky runs it on every update too (it uninstalls the old version first), so anything
     # deleted there would be lost with each one.

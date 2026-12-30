@@ -82,7 +82,7 @@ import { addAccount, loadAccounts, switchAccount } from "../accounts";
 import { allWallpapers, applyWallpaper, listedWallpapers, toggleListed } from "../wallpapers";
 import { MovedTo, getSettings, Settings, ThemeKey, updateSettings } from "../settings";
 import { addMusicFolder, allSongs, coverOf, readCovers, readTags, removeMusicFolder, Song, tagsOf } from "../localMusic";
-import { nowPlaying, playSong, playSpotify } from "../player";
+import { hushMusic, nowPlaying, playSong, playSpotify } from "../player";
 import { installSpotify, openSpotify, playlists, playlistTracks, showSignIn, spotifyState } from "../spotify";
 import { NO_COVER, songLength } from "./MusicScreens";
 import { albumTracks, Track } from "../soundtracks";
@@ -1995,7 +1995,7 @@ export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorit
           icon: "desktop",
           confirmScreen: true,
           ...(sys.canSwitchToDesktop()
-            ? { label: "Switch to Desktop", confirm: "Do you want to switch to Desktop Mode?", run: sys.switchToDesktop }
+            ? { label: "Switch to Desktop", confirm: "Do you want to switch to Desktop Mode?", run: () => void hushMusic().then(sys.switchToDesktop) }
             : { label: "Exit Big Picture Mode", confirm: "Do you want to exit Big Picture Mode?", run: sys.exitBigPicture }),
         },
         { id: "off", label: "Turn Off System", icon: "power", confirm: "Do you want to turn off the system?", confirmScreen: true, run: sys.shutdown },

@@ -1,6 +1,7 @@
 // The Steam accounts saved on this device, as Steam's own user chooser lists them (its login store), and switching
 // between them or adding one, by the calls its Change Account box makes. Either one restarts Steam. (Confirmed on
 // device 2026-12.)
+import { hushMusic } from "./player";
 import { loadMe } from "./friends";
 import { userName } from "./system";
 
@@ -44,7 +45,7 @@ export function loadAccounts(): Account[] {
 }
 
 /** Restarts Steam signed in to another saved account (asking for its sign-in or PIN first, if it needs one). */
-export const switchAccount = (accountName: string) => SteamClient.User.RestartAsUser(accountName);
+export const switchAccount = (accountName: string) => hushMusic().then(() => SteamClient.User.RestartAsUser(accountName));
 
 /** Restarts Steam at its sign-in screen, to add an account (the saved ones stay). */
-export const addAccount = () => SteamClient.User.RestartToLoginScreen();
+export const addAccount = () => hushMusic().then(() => SteamClient.User.RestartToLoginScreen());

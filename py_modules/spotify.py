@@ -112,6 +112,45 @@ def quit() -> bool:
     return True
 
 
+def leave() -> bool:
+    """Closes the Spotify started from here (it has the debugger; one you opened yourself hasn't, and is left alone)."""
+    if not _targets():
+        return False
+    return quit()
+
+
+def _session() -> tuple:
+    """Whether Game Mode is up (its compositor), and which run of Steam this is."""
+    game, steam = False, ""
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f"/proc/{pid}/comm", encoding="utf-8", errors="replace") as f:
+                name = f.read().strip()
+        except OSError:
+            continue
+        if name in ("gamescope", "gamescope-wl"):
+            game = True
+        elif name == "steam":
+            steam = pid
+    return game, steam
+
+
+def watch(stop) -> None:
+    """Till `stop` is set: Game Mode left for the desktop, or Steam restarted (another account), closes Spotify."""
+    was = None
+    while not stop.wait(3):
+        try:
+            now = _session()
+            if was and ((was[0] and not now[0]) or (was[1] and now[1] != was[1])):
+                leave()
+            # (Steam gone for a moment, restarting: still the old one to compare with)
+            was = (now[0], now[1] or (was[1] if was else ""))
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+
 def uninstall() -> bool:
     """Removes the Discover store's copy and its saved sign-in (a program you chose yourself is left alone)."""
     where = _from_discover()

@@ -119,7 +119,7 @@ export function NowPlayingPanel({ left, top, input, close }: { left: number; top
 
   if (!now) return null;
   const { at, of } = progress();
-  const drawn = { previous: PREVIOUS, next: NEXT, pause: PAUSE, stop: STOP, repeat: REPEAT, shuffle: SHUFFLE, volume: SPEAKER };
+  const drawn = { previous: PREVIOUS, next: NEXT, pause: now.paused ? PAUSE : PLAY, stop: STOP, repeat: REPEAT, shuffle: SHUFFLE, volume: SPEAKER };
   // (measured from the PS3's, at the Deck's size)
   return (
     <div

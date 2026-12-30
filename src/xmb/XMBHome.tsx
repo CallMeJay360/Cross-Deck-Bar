@@ -2174,6 +2174,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
                     hideValues={!!panel?.setting || !!panel?.plain} // (and your trophies and level, under your status list)
                     hideText={!!panel || !!controls} // (the help text under the selected one would run into the side panel)
                     raised={!!panel?.actions && !!items[sel]?.friend && !items[sel].notice} // (△ on a profile)
+                    dimProgress={!!panel && items[sel]?.trophies !== undefined} // (△ in Trophy Collection)
                     zoom={zoom}
                     motion={motion}
                     held={carry && !carry.landing ? items[sel]?.id : undefined}
@@ -2789,6 +2790,7 @@ function Column({
   inFolder,
   hideValues,
   hideText,
+  dimProgress,
   zoom = false,
   motion,
   held,
@@ -2804,6 +2806,7 @@ function Column({
   inFolder: boolean;
   hideValues?: boolean;
   hideText?: boolean; // no description under any row (a side panel's open)
+  dimProgress?: boolean; // the percentages faded, for the menu over them
   zoom?: boolean; // every row at full size (a trophy's Sort By selected)
   motion?: "open" | "close" | null;
   held?: string; // the one picked up: its place is left empty (HeldGame draws it)
@@ -2840,7 +2843,7 @@ function Column({
         ({ i, d }) =>
           items[i].id !== held && (
             <div key={items[i].id} style={{ opacity: solo && d !== 0 ? 0 : !raised || d === 0 ? 1 : items[i].friend ? 0.65 : 0.25, transition: "opacity 220ms ease-out" }}>
-              <Row item={items[i]} d={d} x={x} room={roomFor(items[sel])} inFolder={inFolder} hideValue={hideValues} hideText={hideText} zoom={zoom} games={games} motion={motion} sliding={jumping} raised={raised && d === 0} bare={raised && d !== 0} />
+              <Row item={items[i]} d={d} x={x} room={roomFor(items[sel])} inFolder={inFolder} hideValue={hideValues} hideText={hideText} dimProgress={dimProgress} zoom={zoom} games={games} motion={motion} sliding={jumping} raised={raised && d === 0} bare={raised && d !== 0} />
             </div>
           ),
       )}
@@ -2970,6 +2973,7 @@ function Row({
   raised,
   bare,
   hideText,
+  dimProgress,
   zoom = false,
   games,
   motion,
@@ -2984,6 +2988,7 @@ function Row({
   raised?: boolean;
   bare?: boolean;
   hideText?: boolean;
+  dimProgress?: boolean;
   zoom?: boolean;
   games?: boolean; // (at full size, among games)
   motion?: "open" | "close" | null;
@@ -3181,8 +3186,12 @@ function Row({
           </div>
         )}
       </div>
-      {item.trophies !== undefined && <GameProgress appid={item.trophies} on={on} height={hgt} />}
-      {item.groupProgress && <TrophyProgress p={item.groupProgress} on={on} height={hgt} />}
+      {(item.trophies !== undefined || item.groupProgress) && (
+        <div style={{ opacity: dimProgress ? 0.25 : 1, transition: "opacity 200ms ease-out" }}>
+          {item.trophies !== undefined && <GameProgress appid={item.trophies} on={on} height={hgt} />}
+          {item.groupProgress && <TrophyProgress p={item.groupProgress} on={on} height={hgt} />}
+        </div>
+      )}
       {/* A setting's current value, in its own column as on the PS3. */}
       {choice && (
         <div

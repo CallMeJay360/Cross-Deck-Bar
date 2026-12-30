@@ -118,8 +118,9 @@ import { colourShuffleSecond } from "../shuffle";
 import { InstallProgress, installProgress, themeSwitching, useThemes } from "../themes";
 import { refreshWallpapers, useWallpapers } from "../wallpapers";
 import { useSoundtracks } from "../soundtracks";
-import { deleteMusicFolder, deleteSong, refreshMusic, renameMusicFolder, useLocalMusic } from "../localMusic";
-import { nowPlaying, stopPlayer, usePlayer } from "../player";
+import { deleteMusicFolder, deleteSongs, refreshMusic, renameMusicFolder, tagsOf, useLocalMusic, writeTags } from "../localMusic";
+import { nowPlaying, playSong, stopPlayer, usePlayer } from "../player";
+import { MusicInfo, MusicInfoScreen, MusicPickScreen, TagField } from "./MusicScreens";
 import { NowPlayingPanel, NowPlayingRing } from "./NowPlaying";
 import { allScreenshots, cloudScreenshotsAsked, refreshScreenshots, Shot, useScreenshots } from "../screenshots";
 import { allVideos, openClip, refreshVideos, useVideos, Video, videoUrl } from "../videos";
@@ -399,6 +400,8 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
     install?: true;
   } | null>(null);
   const [info, setInfo] = useState<{ title: string; lines: [string, string][] } | null>(null); // Information
+  const [musicInfo, setMusicInfo] = useState<MusicInfo | null>(null); // (△ > Information on a song or music folder)
+  const [picking, setPicking] = useState<{ path: string; label: string }[] | null>(null); // (△ > Delete Multiple)
   const [setup, setSetup] = useState<Game | null>(null); // a game about to be installed: its warning, and where to
   const [tuning, setTuning] = useState<Game | null>(null); // a game whose settings are open (△ > Game Settings)
   const [updating, setUpdating] = useState(false); // System Update, in place of the XMB
@@ -433,7 +436,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
       }),
     [],
   );
-  const [renaming, setRenaming] = useState<Collection | "new" | { folder: string; name: string } | null>(null); // a collection being named: renamed (△ > Rename), or a new one; or a music folder
+  const [renaming, setRenaming] = useState<Collection | "new" | null>(null); // a collection being named: renamed (△ > Rename), or a new one
   useEffect(() => onNewCollection(() => onScreen(rootRef.current) && setRenaming("new")), []);
   const [calling, setCalling] = useState<false | "steam" | "discord">(false); // Party Chat's call screens
   useEffect(
@@ -1154,54 +1157,62 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
     chooseMusicView(key, { group });
     showBanner(label, "music");
   };
+  const deleteEntry = (question: string, run: () => void): PanelEntry => ({ id: "delete", label: "Delete", icon: "quit", confirm: `${question} This can't be undone.\nAre you sure you want to continue?`, confirmScreen: true, confirmNo: true, run });
+  const removeSongs = (paths: string[]) => {
+    paths.forEach(stopIfPlaying);
+    void deleteSongs(paths).catch(musicFailed("Couldn't delete"));
+  };
   const musicRows = (item: Item): PanelEntry[] => {
-    const { key, groups, dir } = item.musicFolder!;
+    const { key, groups, dir, songs, loose } = item.musicFolder!;
     const view = musicView(key);
+    const paths = songs?.map((s) => s.path) ?? [];
     return [
       { id: "sort", label: "Sort By", icon: "setting", head: true, zoom: true, more: MUSIC_SORTS.map(([sort, label]) => ({ id: sort, label, checked: view.sort === sort, run: () => chooseMusicView(key, { sort }) })), run: () => {} },
       ...(groups
         ? [{ id: "group", label: "Group Content", icon: "setting" as const, head: true, zoom: true, square: true, more: MUSIC_GROUPS.map(([group, label]) => ({ id: group, label, checked: view.group === group, run: () => chooseMusicView(key, { group }) })), run: () => {} }]
         : []),
-      ...(dir
+      ...(songs
         ? [
-            { id: "rename", label: "Rename", icon: "setting" as const, run: () => setRenaming({ folder: dir, name: item.label }) },
             {
-              id: "delete",
-              label: "Delete",
-              icon: "quit" as const,
-              confirm: `This will delete the songs in "${item.label}" from your Steam Deck. This can't be undone.\nAre you sure you want to continue?`,
-              confirmScreen: true,
-              confirmNo: true as const,
+              id: "play",
+              label: "Play",
+              icon: "play" as const,
               run: () => {
-                stopIfPlaying(dir);
-                void deleteMusicFolder(dir).catch(musicFailed("Couldn't delete it"));
+                playSong(songs.map((s) => ({ path: s.path, title: tagsOf(s.path)?.title || s.name, album: item.label })), 0);
+                setControls("song");
               },
             },
+            deleteEntry(`This will delete the songs in "${item.label}" from your Steam Deck.`, () => {
+              if (!dir) return removeSongs(paths);
+              stopIfPlaying(dir);
+              void deleteMusicFolder(dir).catch(musicFailed("Couldn't delete it"));
+            }),
           ]
         : []),
-      { id: "information", label: "Information", icon: "info", run: () => setInfo({ title: item.label, lines: [] }) },
+      {
+        id: "information",
+        label: "Information",
+        icon: "info",
+        run: () => setMusicInfo(songs ? { kind: "folder", label: item.label, songs, dir, loose } : { kind: "fixed", label: item.label, cover: item.folderCover, rows: [["Album", item.label], ["Soundtracks", item.sub?.split(" ")[0] ?? "-"]] }),
+      },
     ];
   };
-  // △ on a song: Play, Delete (your own: Steam's soundtracks are Steam's), Information.
+  // △ on a song: Delete Multiple above, then Play, Delete (your own: Steam's soundtracks are Steam's), Information.
   const songRows = (item: Item): PanelEntry[] => [
+    ...(item.file ? [{ id: "many", label: "Delete Multiple", icon: "quit" as const, head: true, run: () => setPicking(items.filter((it) => it.file).map((it) => ({ path: it.file!, label: it.label }))) }] : []),
     { id: "play", label: "Play", icon: "play", select: true, run: () => {} },
-    ...(item.file
-      ? [
-          {
-            id: "delete",
-            label: "Delete",
-            icon: "quit" as const,
-            confirm: `This will delete "${item.label}" from your Steam Deck. This can't be undone.\nAre you sure you want to continue?`,
-            confirmScreen: true,
-            confirmNo: true as const,
-            run: () => {
-              stopIfPlaying(item.file!);
-              void deleteSong(item.file!).catch(musicFailed("Couldn't delete it"));
-            },
-          },
-        ]
-      : []),
-    { id: "information", label: "Information", icon: "info", run: () => setInfo({ title: item.label, lines: [] }) },
+    ...(item.file ? [deleteEntry(`This will delete "${item.label}" from your Steam Deck.`, () => removeSongs([item.file!]))] : []),
+    {
+      id: "information",
+      label: "Information",
+      icon: "info",
+      run: () =>
+        setMusicInfo(
+          item.file
+            ? { kind: "song", path: item.file, label: item.label }
+            : { kind: "fixed", label: item.label, rows: [["Track", item.label], ["Length", item.description || "-"]] },
+        ),
+    },
   ];
   // △ on a collection set On, below Sort By and Group Content.
   const collectionRows = (c: Collection): PanelEntry[] => {
@@ -1714,11 +1725,13 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
       }
       if (current?.musicFolder) {
         playSound("options");
-        return setPanel({ column: true, sel: 0 });
+        // (on Play, below the ones listed apart)
+        return setPanel({ column: true, sel: current.musicFolder.songs ? musicRows(current).filter((r) => r.head).length : 0 });
       }
       if (current?.player) {
         playSound("options");
-        return setPanel({ actions: songRows(current), plain: true, sel: 0 });
+        const rows = songRows(current);
+        return setPanel({ actions: rows, plain: true, sel: rows.findIndex((r) => !r.head) });
       }
       if (current?.folderArt && !current.folderView) {
         playSound("options");
@@ -1958,9 +1971,10 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   const chooseInput = useRef<MenuInput>(); // (and Play or Stream)
   const setupInput = useRef<MenuInput>(); // (and a game about to be installed)
   const tuningInput = useRef<MenuInput>(); // (and a game's settings)
+  const musicInput = useRef<MenuInput>(); // (and a song's Information, or Delete Multiple)
   const cartInput = useRef<MenuInput>(); // (the shopping cart likewise, while it's open)
   const storeInput = useRef<MenuInput>(); // (and the Store, the cart over it)
-  const passTo = pairing ? pairingInput : installAsk ? askInput : choosing ? chooseInput : holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : pluginUpdating ? pluginInput : controls ? controlsInput : chatting !== null ? chatInput : adding ? addInput : comparing ? compareInput : renaming ? renameInput : calling ? partyInput : setup ? setupInput : tuning ? tuningInput : undefined;
+  const passTo = pairing ? pairingInput : installAsk ? askInput : choosing ? chooseInput : holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : pluginUpdating ? pluginInput : musicInfo || picking ? musicInput : controls ? controlsInput : chatting !== null ? chatInput : adding ? addInput : comparing ? compareInput : renaming ? renameInput : calling ? partyInput : setup ? setupInput : tuning ? tuningInput : undefined;
   const toMenu = (k: keyof MenuInput) => (passTo ? (e: any) => (storeAway() ? consume : (passTo.current?.[k] ?? consume))(e) : undefined);
   const idle = covered || passTo ? consume : undefined;
 
@@ -1970,7 +1984,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   const themeBusy = panel?.setting?.id === "th-theme" || !!installing || themeSwitching();
   const blurred = stack[0]?.folder.id === "achievements" || !!comparing || !!(card && current?.friend) || themeBusy || updating || pluginUpdating;
   // The clock's hands wind round again each time it comes back (from a page over it, a photo, a menu), as on the PS3.
-  const clockHidden = !!(comparing || panel || screen || card || asking || viewing || switching || cartOpen || storeOpen || (updating && !updateGoing) || pluginUpdating || chatting !== null || adding || renaming || calling || setup || tuning || installAsk || pairing || choosing);
+  const clockHidden = !!(musicInfo || picking || comparing || panel || screen || card || asking || viewing || switching || cartOpen || storeOpen || (updating && !updateGoing) || pluginUpdating || chatting !== null || adding || renaming || calling || setup || tuning || installAsk || pairing || choosing);
   // (and a notification's banner takes the status bar's place while it's up)
   const barHidden = clockHidden || bannerUp;
   const [clockShown, setClockShown] = useState(0);
@@ -2071,8 +2085,8 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
               style={{
                 position: "absolute",
                 inset: 0,
-                opacity: switching || screen || comparing || card || asking || updating || pluginUpdating || chatting !== null || adding || calling || setup || tuning || installAsk || pairing || choosing ? 0 : 1,
-                transition: switching || screen || comparing || card || asking || updating || pluginUpdating || chatting !== null || adding || calling || setup || tuning || installAsk || pairing || choosing ? "opacity 200ms ease-out" : "opacity 500ms ease-in",
+                opacity: musicInfo || picking || switching || screen || comparing || card || asking || updating || pluginUpdating || chatting !== null || adding || calling || setup || tuning || installAsk || pairing || choosing ? 0 : 1,
+                transition: musicInfo || picking || switching || screen || comparing || card || asking || updating || pluginUpdating || chatting !== null || adding || calling || setup || tuning || installAsk || pairing || choosing ? "opacity 200ms ease-out" : "opacity 500ms ease-in",
               }}
             >
               {/* (faint behind the column at full size, which runs over it, as on the PS3) */}
@@ -2160,15 +2174,11 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
             {comparing?.game && <FriendsCompareScreen me={comparing.me} game={comparing.game} input={compareInput} close={() => setComparing(null)} />}
             {renaming && (
               <RenameField
-                title={renaming === "new" ? "Create Collection" : "folder" in renaming ? "Rename Folder" : "Rename Collection"}
+                title={renaming === "new" ? "Create Collection" : "Rename Collection"}
                 enterLabel={renaming === "new" ? "Create" : "Rename"}
                 name={renaming === "new" ? "" : renaming.name}
                 input={renameInput}
                 accept={(name) => {
-                  if (renaming !== "new" && "folder" in renaming) {
-                    stopIfPlaying(renaming.folder);
-                    return void renameMusicFolder(renaming.folder, name).catch(musicFailed("Couldn't rename it"));
-                  }
                   const failed = renaming === "new" ? "Couldn't create it" : "Couldn't rename it";
                   void (renaming === "new" ? createCollection(name) : renameCollection(renaming.id, name)).catch((e) => (console.warn(`[DeckyXMB] ${failed}`, e), showBanner(failed, "game")));
                 }}
@@ -2211,6 +2221,20 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
                 <FriendProfileScreen friend={current.friend} page={card.page ?? 0} btn={card.btn ?? 0} />
               ))}
             {inGame && !clockHidden && !confirm && <BackToGame />}
+            {musicInfo && (
+              <MusicInfoScreen
+                info={musicInfo}
+                input={musicInput}
+                close={() => setMusicInfo(null)}
+                retag={(paths: string[], field: TagField, value: string) => void writeTags(paths, field, value).catch(musicFailed("Couldn't change it"))}
+                rename={(dir, name) => {
+                  setMusicInfo(null); // (its songs are somewhere else now)
+                  stopIfPlaying(dir);
+                  void renameMusicFolder(dir, name).catch(musicFailed("Couldn't rename it"));
+                }}
+              />
+            )}
+            {picking && <MusicPickScreen songs={picking} input={musicInput} close={() => setPicking(null)} remove={removeSongs} />}
             {asking && <ConfirmScreen text={confirm!.item.confirm!} yes={confirm!.yes} game={confirm!.game} />}
           </Stage>
         </div>

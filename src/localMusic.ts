@@ -20,6 +20,11 @@ export interface Tags {
   number: number;
   disc: number;
   seconds: number;
+  released: string;
+  codec: string;
+  rate: number; // samples a second
+  bitrate: number;
+  size: number; // bytes
 }
 
 const WAIT_MS = 30000;
@@ -105,9 +110,19 @@ async function change<A extends unknown[]>(method: string, ...args: A) {
   return done;
 }
 
-export async function deleteSong(path: string) {
-  await change("delete_song", path, getSettings().musicFolders);
+export async function deleteSongs(paths: string[]) {
+  await change("delete_songs", paths, getSettings().musicFolders);
   await refreshMusic();
+}
+
+/** Change a tag of these songs, and read theirs again. */
+export async function writeTags(paths: string[], field: string, value: string) {
+  try {
+    await change("write_music_tags", paths, field, value, getSettings().musicFolders);
+  } finally {
+    for (const p of paths) known.delete(p);
+    await readTags(paths);
+  }
 }
 
 export async function deleteMusicFolder(dir: string) {
@@ -119,8 +134,9 @@ export async function renameMusicFolder(dir: string, name: string) {
   const to = String(await change("rename_music_folder", dir, name, getSettings().musicFolders));
   // (added folders at or under it moved with it, and so did how each was sorted)
   const moved = (p: string) => (p === dir || p.startsWith(`${dir}/`) ? to + p.slice(dir.length) : p);
-  const { musicFolders, musicFolderViews } = getSettings();
-  updateSettings({ musicFolders: musicFolders.map(moved), musicFolderViews: Object.fromEntries(Object.entries(musicFolderViews).map(([k, v]) => [moved(k), v])) });
+  const { musicFolders, musicFolderViews, musicPlays } = getSettings();
+  const rekey = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [moved(k), v]));
+  updateSettings({ musicFolders: musicFolders.map(moved), musicFolderViews: rekey(musicFolderViews), musicPlays: rekey(musicPlays) });
   await refreshMusic();
 }
 

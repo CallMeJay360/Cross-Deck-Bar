@@ -121,6 +121,8 @@ async function start() {
   });
   p.audio = audio;
   p.url = url;
+  const plays = getSettings().musicPlays;
+  updateSettings({ musicPlays: { ...plays, [e.path]: { n: (plays[e.path]?.n ?? 0) + 1, at: Date.now() } } });
   if (!p.paused) audio.play().catch((err) => console.warn("[DeckyXMB] music playback blocked", err));
   notify();
   const next = after(p, p.at);

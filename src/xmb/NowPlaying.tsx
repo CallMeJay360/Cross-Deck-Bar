@@ -16,19 +16,39 @@ export function NowPlayingRing({ size, paused }: { size: number; paused: boolean
   );
 }
 
-const glyph = (d: string) => (
-  <svg viewBox="0 0 24 24" width={22} height={22}>
-    <path d={d} fill="currentColor" />
+// The PS3's glyphs, drawn in a 32 x 24 box.
+const glyph = (child: any, size = 30) => (
+  <svg viewBox="0 0 32 24" width={size} height={size * 0.75} fill="#fff" style={{ display: "block" }}>
+    {child}
   </svg>
 );
-const PREVIOUS = "M5 5h2.5v14H5zM19 5v14L8.5 12z";
-const NEXT = "M16.500 5H19v14h-2.5zM5 5l10.5 7L5 19z";
-const PLAY = "M7 5l12 7-12 7z";
-const PAUSE = "M6 5h4v14H6zM14 5h4v14h-4z";
-const STOP = "M6 6h12v12H6z";
-const REPEAT = "M7 6h10a4 4 0 0 1 4 4v3h-2.5v-3a1.500 1.500 0 0 0-1.5-1.5H7V11L2.500 7.200 7 3.500zM17 18H7a4 4 0 0 1-4-4v-3h2.500v3A1.500 1.500 0 0 0 7 15.500h10V13l4.500 3.800L17 20.500z";
-const SHUFFLE = "M3 6h4l8 10h2v-3l5 4.200-5 4.200v-3h-3L6 8.500H3zM3 16h3l2.500-3 1.600 2L7 18.500H3zM17 3l5 4.200-5 4.200v-3h-2l-2 2.400-1.600-2L14 6h3z";
-const SPEAKER = "M4 9h4l6-5v16l-6-5H4zM16.500 8a6 6 0 0 1 0 8z";
+const path = (d: string) => <path d={d} />;
+const PREVIOUS = path("M4 6h3v12H4zM7 12l10-6v12zM17 12l10-6v12z");
+const NEXT = path("M25 6h3v12h-3zM25 12L15 18V6zM15 12L5 18V6z");
+const PLAY = path("M9 4l17 8-17 8z");
+const PAUSE = path("M9 5h5v14H9zM18 5h5v14h-5z");
+const STOP = path("M9 5h14v14H9z");
+// (a flat loop with an arrowhead at each end of its gap)
+const REPEAT = (
+  <>
+    <path d="M12 7h12a5 5 0 0 1 0 10H12M20 17H8a5 5 0 0 1 0-10" fill="none" stroke="#fff" strokeWidth="2.4" />
+    <path d="M15 3.5L8.500 7l6.500 3.500zM17 13.500l6.500 3.500-6.500 3.500z" />
+  </>
+);
+const SHUFFLE = (
+  <>
+    <rect x="1" y="5.5" width="30" height="13" rx="6.5" />
+    <text x="16" y="15.6" textAnchor="middle" fontSize="10.5" fontWeight="bold" fontFamily="Arial, sans-serif" fill="#111">
+      SHUF
+    </text>
+  </>
+);
+const SPEAKER = (
+  <>
+    <path d="M5 9h5l7-5v16l-7-5H5z" />
+    <path d="M20 8.500a5 5 0 0 1 0 7M23 6a9 9 0 0 1 0 12" fill="none" stroke="#fff" strokeWidth="2" />
+  </>
+);
 
 const time = (s: number) => `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(Math.floor(s) % 60).padStart(2, "0")}`;
 
@@ -90,54 +110,54 @@ export function NowPlayingPanel({ left, top, input, close }: { left: number; top
   if (!now) return null;
   const s = getSettings();
   const { at, of } = progress();
-  const names = {
-    previous: "Previous",
-    next: "Next",
-    pause: now.paused ? "Play" : "Pause",
-    stop: "Stop",
-    repeat: `Repeat: ${{ off: "Off", all: "All", one: "One" }[s.musicRepeat]}`,
-    shuffle: `Shuffle: ${s.musicShuffle ? "On" : "Off"}`,
-    volume: `Volume: ${s.musicVolume}  (▲ ▼)`,
-  };
-  const paths = { previous: PREVIOUS, next: NEXT, pause: now.paused ? PLAY : PAUSE, stop: STOP, repeat: REPEAT, shuffle: SHUFFLE, volume: SPEAKER };
+  const drawn = { previous: PREVIOUS, next: NEXT, pause: PAUSE, stop: STOP, repeat: REPEAT, shuffle: SHUFFLE, volume: SPEAKER };
+  // (measured from the PS3's, at the Deck's size)
   return (
     <div
       className="xmb-enter xmb-text"
-      style={{ position: "absolute", left, top, width: 392, padding: "10px 12px", borderRadius: 6, background: "rgba(0,0,0,.82)", border: "1px solid rgba(255,255,255,.25)" }}
+      style={{ position: "absolute", left, top, width: 520, height: 110, boxSizing: "border-box", borderRadius: 16, background: "rgba(8,8,8,.82)", border: "1px solid rgba(255,255,255,.16)", boxShadow: "inset 0 0 14px rgba(255,255,255,.1)" }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14 }}>
-        {glyph(now.paused ? PAUSE : PLAY)}
-        {s.musicRepeat !== "off" && <span>{s.musicRepeat === "one" ? "REPEAT 1" : "REPEAT ALL"}</span>}
-        {s.musicShuffle && <span>SHUFFLE</span>}
-        <span style={{ marginLeft: "auto" }}>
-          {time(at)} / {time(of)}
-        </span>
+      <div style={{ position: "absolute", right: 18, top: 9, fontSize: 15 }}>
+        {time(at)} / {time(of)}
       </div>
-      <div style={{ height: 6, margin: "6px 0 10px", background: "rgba(255,255,255,.22)" }}>
-        <div style={{ height: "100%", width: `${of ? Math.min(100, (at / of) * 100) : 0}%`, background: "#c3d94a" }} />
+      <div style={{ position: "absolute", left: 24, top: 29, display: "flex", alignItems: "center", gap: 14 }}>
+        {glyph(now.paused ? PAUSE : PLAY, 24)}
+        {s.musicRepeat !== "off" && (
+          <span style={{ display: "flex", alignItems: "center", gap: 2, fontSize: 13 }}>
+            {glyph(REPEAT, 32)}
+            {s.musicRepeat === "one" && "1"}
+          </span>
+        )}
+        {s.musicShuffle && glyph(SHUFFLE, 32)}
       </div>
-      <div style={{ display: "flex", gap: 4 }}>
+      <div style={{ position: "absolute", left: 172, right: 18, top: 32, height: 9, borderRadius: 5, overflow: "hidden", background: "linear-gradient(#444, #777)", border: "1px solid rgba(255,255,255,.45)" }}>
+        <div style={{ height: "100%", width: `${of ? Math.min(100, (at / of) * 100) : 0}%`, background: "linear-gradient(#cbe35a, #8aad12 55%, #6d8c0a)" }} />
+      </div>
+      <div style={{ position: "absolute", left: 11, right: 11, top: 53, display: "flex", gap: 9 }}>
         {BUTTONS.map((b, i) => (
           <div
             key={b}
             className={i === sel ? "xmb-glow" : undefined}
             style={{
               flex: 1,
-              height: 34,
+              height: 44,
+              boxSizing: "border-box",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              borderRadius: 4,
-              border: i === sel ? "1px solid #fff" : "1px solid rgba(255,255,255,.25)",
-              background: i === sel ? "rgba(255,255,255,.28)" : "rgba(255,255,255,.08)",
-              opacity: (b === "repeat" && s.musicRepeat !== "off") || (b === "shuffle" && s.musicShuffle) || i === sel ? 1 : 0.8,
+              borderRadius: 7,
+              border: `2px solid ${i === sel ? "#fff" : "rgba(200,200,200,.5)"}`,
+              background:
+                i === sel
+                  ? "linear-gradient(rgba(255,255,255,.55), rgba(255,255,255,.38) 49%, rgba(255,255,255,.2) 51%, rgba(255,255,255,.32))"
+                  : "linear-gradient(rgba(255,255,255,.3), rgba(255,255,255,.16) 49%, rgba(0,0,0,.35) 51%, rgba(255,255,255,.08))",
             }}
           >
-            {glyph(paths[b])}
+            {glyph(drawn[b])}
           </div>
         ))}
       </div>
-      <div style={{ fontSize: 15, marginTop: 8, textAlign: "center" }}>{names[button]}</div>
+      {button === "volume" && <div style={{ position: "absolute", right: 0, top: 114, fontSize: 15, whiteSpace: "nowrap" }}>Volume: {s.musicVolume}  (▲ ▼)</div>}
     </div>
   );
 }

@@ -54,6 +54,7 @@ export interface Settings {
   videoGroup: "all" | "album" | "game"; // how the Video column is grouped into folders (△ > Group Content, or □)
   musicFolders: string[]; // folders searched for songs besides Music (Music Settings)
   musicFolderViews: Record<string, { sort?: "az" | "za"; group?: "name" | "artist" | "album" | "genre" }>; // each Music column folder's own (△)
+  musicPlays: Record<string, { n: number; at: number }>; // each song played: how often, and last when
   musicVolume: number; // the XMB's player, 1-9
   musicRepeat: "off" | "all" | "one";
   musicShuffle: boolean;
@@ -124,6 +125,7 @@ export const DEFAULTS: Settings = {
   shotView: "all",
   musicFolders: [],
   musicFolderViews: {},
+  musicPlays: {},
   musicVolume: 9,
   musicRepeat: "off",
   musicShuffle: false,

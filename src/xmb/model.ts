@@ -83,6 +83,7 @@ import { allWallpapers, applyWallpaper, listedWallpapers, toggleListed } from ".
 import { MovedTo, getSettings, Settings, ThemeKey, updateSettings } from "../settings";
 import { addMusicFolder, allSongs, coverOf, readCovers, readTags, removeMusicFolder, Song, tagsOf } from "../localMusic";
 import { nowPlaying, playSong } from "../player";
+import { NO_COVER, songLength } from "./MusicScreens";
 import { albumTracks, Track } from "../soundtracks";
 import * as sys from "../system";
 import { cartSummary } from "../cart";
@@ -173,7 +174,7 @@ export interface Item {
   logo?: string[]; // (in place of art, with Game Icons: Logo) a game's logo, then its art
   cover?: string[]; // square art in place of the icon (a soundtrack's album cover)
   folderCover?: string[]; // a music folder's: the first cover among its songs, shown in the folder
-  musicFolder?: { key: string; groups: boolean; dir?: string }; // △: Sort By, Group Content; `dir`: on disk, so Rename and Delete too
+  musicFolder?: { key: string; groups: boolean; songs?: Song[]; dir?: string; loose?: boolean }; // △: Sort By, Group Content, then Play, Delete (your songs) and Information
   file?: string; // one of your own songs' file (△ > Delete)
   song?: string; // one of your own songs: its "artist / album", over its title, its cover large while selected
   player?: true; // a song to play here: ✕ brings up the music's control panel with it
@@ -1180,16 +1181,10 @@ const duration = (s: number) => (s ? `${Math.floor(s / 60)}:${String(s % 60).pad
 function nowPlayingItem(): Item[] {
   const now = nowPlaying();
   if (!now) return [];
-  return [{ id: "mu-now", label: [now.artist, now.album].filter(Boolean).join(" / "), sub: now.title, icon: "music", playing: now.paused ? "paused" : "on" }];
+  return [{ id: "mu-now", label: `${now.artist || "-"} / ${now.album || "-"}`, sub: now.title, icon: "music", playing: now.paused ? "paused" : "on" }];
 }
 
 const UNCATEGORIZED = "";
-/** A song with no picture of its own: the PS3's, a big grey note on a dark square. */
-const NO_COVER = `data:image/svg+xml,${encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200"><defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a4a4a"/><stop offset="1" stop-color="#0c0c0c"/></linearGradient><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#777"/></linearGradient></defs><rect width="200" height="200" fill="url(#a)"/><path fill="url(#b)" d="M140 0H200V98C196 150 148 198 84 198C38 198 14 176 14 146C14 94 72 34 140 33Z"/></svg>',
-)}`;
-/** A length as the PS3 wrote one: 3'56''. */
-const songLength = (s: number) => (s ? `${Math.floor(s / 60)}'${String(s % 60).padStart(2, "0")}''` : "");
 /** The folder a song is listed in: its own on disk, but for those loose in the Music folder. */
 const songFolder = (s: Song) => (s.top ? UNCATEGORIZED : s.dir);
 
@@ -1223,8 +1218,8 @@ function songFolders(): Item[] {
     .sort(byFolderName("az"))
     .map(([dir, label]) => ({
       ...folderOf(`muf:${dir}`, label, folders.get(dir)!, () => songItems(dir, label)),
-      // (Uncategorized isn't a folder on disk: nothing to rename or delete)
-      musicFolder: { key: dir, groups: true, dir: dir === UNCATEGORIZED ? undefined : dir },
+      // (Uncategorized isn't a folder on disk: nothing to rename)
+      musicFolder: { key: dir, groups: true, songs: folders.get(dir)!, dir: dir === UNCATEGORIZED ? undefined : dir, loose: dir === UNCATEGORIZED },
     }));
 }
 
@@ -1248,7 +1243,10 @@ function songItems(dir: string, folder: string, only?: (s: Song) => boolean): It
     return [...new Set(list.map(by))]
       .map((k): [string, string] => [k, k || "Uncategorized"])
       .sort(byFolderName(view.sort))
-      .map(([k, label]) => folderOf(`mug:${dir}:${group}:${k}`, label, list.filter((s) => by(s) === k), () => songItems(dir, folder, (s) => by(s) === k)));
+      .map(([k, label]) => {
+        const own = list.filter((s) => by(s) === k);
+        return { ...folderOf(`mug:${dir}:${group}:${k}`, label, own, () => songItems(dir, folder, (s) => by(s) === k)), musicFolder: { key: dir, groups: true, songs: own } };
+      });
   }
   const album = dir === UNCATEGORIZED ? "" : folder;
   const queue = list.map((s) => ({ path: s.path, title: s.name, album }));

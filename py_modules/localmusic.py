@@ -46,7 +46,7 @@ def _probe(path: str) -> dict:
     env = {k: v for k, v in os.environ.items() if k != "LD_LIBRARY_PATH"}
     try:
         r = subprocess.run(
-            ["ffprobe", "-v", "error", "-of", "json", "-show_entries", "format=duration:format_tags:stream_tags", path],
+            ["ffprobe", "-v", "error", "-of", "json", "-show_entries", "format=duration,bit_rate:format_tags:stream_tags:stream=codec_type,codec_name,sample_rate,bit_rate", path],
             env=env, timeout=10, stdin=subprocess.DEVNULL, capture_output=True,
         )
         data = json.loads(r.stdout or b"{}")
@@ -66,7 +66,16 @@ def _probe(path: str) -> dict:
         seconds = int(float((data.get("format") or {}).get("duration") or 0))
     except ValueError:
         seconds = 0
+    audio = next((s for s in data.get("streams") or [] if s.get("codec_type") == "audio"), {})
+
+    def whole(v):
+        return int(v) if str(v or "").isdigit() else 0
+
     return {
+        "released": found.get("date") or found.get("year", ""),
+        "codec": audio.get("codec_name", ""),
+        "rate": whole(audio.get("sample_rate")),
+        "bitrate": whole(audio.get("bit_rate")) or whole((data.get("format") or {}).get("bit_rate")),
         "title": found.get("title", ""),
         "artist": found.get("artist") or found.get("album_artist", ""),
         "album": found.get("album", ""),
@@ -87,16 +96,59 @@ def tags(paths: list) -> dict:
             continue
         if key not in _tags:
             _tags[key] = _probe(p)
-        out[p] = _tags[key]
+        try:
+            out[p] = {**_tags[key], "size": os.path.getsize(p)}
+        except OSError:
+            continue
     return out
 
 
-def delete_song(home: str, folders: list, path: str) -> bool:
-    """Deletes a listed song's file."""
-    if not any(s["path"] == path for s in songs(home, folders)):
+def delete_songs(home: str, folders: list, paths: list) -> int:
+    """Deletes these listed songs' files; how many went."""
+    listed = {s["path"] for s in songs(home, folders)}
+    gone = 0
+    for p in paths:
+        if p in listed:
+            os.remove(p)
+            gone += 1
+    return gone
+
+
+FIELDS = ("title", "album", "artist", "genre", "date", "disc", "track")
+
+
+def write_tags(home: str, folders: list, paths: list, field: str, value: str) -> bool:
+    """Writes one tag into these listed songs (copied by ffmpeg, the sound untouched); False if any couldn't be."""
+    if field not in FIELDS or not paths:
         return False
-    os.remove(path)
-    return True
+    listed = {s["path"] for s in songs(home, folders)}
+    env = {k: v for k, v in os.environ.items() if k != "LD_LIBRARY_PATH"}
+    done = True
+    for p in paths:
+        if p not in listed:
+            done = False
+            continue
+        root, ext = os.path.splitext(os.path.basename(p))
+        out = os.path.join(os.path.dirname(p), f".{root}.tagging{ext}")
+        where = ["-metadata", f"{field}={value}"]
+        if ext.lower() in (".ogg", ".oga", ".opus"):
+            where += ["-metadata:s:a:0", f"{field}={value}"]  # (Ogg keeps them on the stream)
+        try:
+            r = subprocess.run(
+                ["ffmpeg", "-v", "error", "-y", "-i", p, "-map", "0", "-c", "copy", *where, out],
+                env=env, timeout=60, stdin=subprocess.DEVNULL, capture_output=True,
+            )
+            # (the song is only replaced by a whole copy of itself)
+            if r.returncode == 0 and os.path.getsize(out) > os.path.getsize(p) // 2:
+                os.replace(out, p)
+            else:
+                done = False
+        except (OSError, subprocess.SubprocessError):
+            done = False
+        finally:
+            if os.path.exists(out):
+                os.remove(out)
+    return done
 
 
 def delete_folder(home: str, folders: list, path: str) -> bool:

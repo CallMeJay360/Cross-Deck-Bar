@@ -17,7 +17,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 - With a side panel open, the description under the selected item is hidden, so it no longer runs into the panel.
 - The **Friends** list is more like the PS3's:
   - Your entry has the PlayStation Plus mark and a small silver diamond beside it; friends at Steam level 30 or higher have the mark. The mark is in the status bar too. Their messages' envelope sits under it.
-  - △ on a profile makes its card grow while the rest of the list fades back.
+  - △ on a profile makes its card and picture grow, leaving only the others' pictures behind it.
   - The selected card is shorter and taller, and has your or your friend's **Steam level** by a trophy star at the top right. **Settings > System Settings > Friend Card** shows the art of the game being played there instead.
   - An offline friend has a red dot with a white ✕ and **Last Sign-In**, when Steam says how long it's been.
   - A friend who has sent you a message or an invite you haven't read has a mail mark left of their picture, with how many on the selected one. With Steamcord, Discord friends have it too, for messages that have come while Cross-Deck-Bar is running.

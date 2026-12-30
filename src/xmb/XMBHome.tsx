@@ -2801,8 +2801,8 @@ function Column({
       {rows.map(
         ({ i, d }) =>
           items[i].id !== held && (
-            <div key={items[i].id} style={{ opacity: raised && d !== 0 ? 0.35 : 1, transition: "opacity 220ms ease-out" }}>
-              <Row item={items[i]} d={d} x={x} room={roomFor(items[sel])} inFolder={inFolder} hideValue={hideValues} hideText={hideText} zoom={zoom} games={games} motion={motion} sliding={jumping} raised={raised && d === 0} />
+            <div key={items[i].id} style={{ opacity: !raised || d === 0 ? 1 : items[i].friend ? 0.65 : 0.25, transition: "opacity 220ms ease-out" }}>
+              <Row item={items[i]} d={d} x={x} room={roomFor(items[sel])} inFolder={inFolder} hideValue={hideValues} hideText={hideText} zoom={zoom} games={games} motion={motion} sliding={jumping} raised={raised && d === 0} bare={raised && d !== 0} />
             </div>
           ),
       )}
@@ -2930,6 +2930,7 @@ function Row({
   inFolder,
   hideValue,
   raised,
+  bare,
   hideText,
   zoom = false,
   games,
@@ -2943,6 +2944,7 @@ function Row({
   inFolder: boolean;
   hideValue?: boolean;
   raised?: boolean;
+  bare?: boolean;
   hideText?: boolean;
   zoom?: boolean;
   games?: boolean; // (at full size, among games)
@@ -2953,7 +2955,7 @@ function Row({
   // animation over: the fade-in, the whole column blinking); once played it's dropped, so it can't be played again.
   const [entered, setEntered] = useState(motion === "open" ? "xmb-enter-late" : motion === "close" ? "xmb-travel" : sliding ? "" : "xmb-enter");
   const from = useRef<Record<string, string | number>>();
-  if (item.friend) return <FriendRow friend={item.friend} me={!!item.me} notice={!!item.notice} d={d} x={x} inFolder={inFolder} hideExtras={!!hideValue} raised={!!raised} />;
+  if (item.friend) return <FriendRow friend={item.friend} me={!!item.me} notice={!!item.notice} d={d} x={x} inFolder={inFolder} hideExtras={!!hideValue} raised={!!raised} bare={!!bare} />;
   const on = d === 0;
   const logos = logoOf(item);
   const art = logos ?? item.game?.icon ?? item.art; // (artOf, the logo setting read once)
@@ -3251,6 +3253,7 @@ const AVATAR_SEL = 100;
 const CARD_W = 540; // (the card as the PS3's: about 4.7 times as long as it is tall)
 const MAIL_W = 30; // messages waiting from them, left of the avatar
 const CARD_PAD = 8;
+const RAISE = { left: 26, width: 31, height: 28, picture: 25 }; // how much △'s options grow the selected card
 const FRIEND_DROP = 6; // (the selected friend a little lower, so its card clears the category label above)
 const FRIEND_LIFT = 4; // the selected name and status, raised a little off the card's middle line
 const FRIEND_DOT = 17;
@@ -3377,6 +3380,7 @@ function FriendRow({
   inFolder,
   hideExtras,
   raised,
+  bare,
 }: {
   friend: Friend;
   me: boolean;
@@ -3386,15 +3390,25 @@ function FriendRow({
   inFolder: boolean;
   hideExtras: boolean;
   raised: boolean; // (△'s options are open on it)
+  bare: boolean; // (on another's: only pictures and marks are left)
 }) {
   const on = d === 0;
   const top = rowTop(d, inFolder);
   const av = on ? AVATAR_SEL : AVATAR;
-  const textLeft = x + av / 2 + (on ? 13 : 11);
+  // Raised (△), as the PS3's: the card a quarter taller, grown mostly leftwards, the picture with it; the words a
+  // little smaller.
+  const grow = raised ? RAISE : { left: 0, width: 0, height: 0, picture: 0 };
+  const picture = av + grow.picture;
+  const textLeft = x + av / 2 + (on ? 13 : 11) + (raised ? 2 : 0);
+  const dot = raised ? FRIEND_DOT - 2 : FRIEND_DOT;
+  const pad = raised ? FRIEND_PAD - 3 : FRIEND_PAD;
   const status = friendStatus(f);
   const opacity = on ? 1 : d < 0 ? 0.55 : 0.85;
-  const cardLeft = x - AVATAR_SEL / 2 - CARD_PAD - 2;
+  const cardAt = x - AVATAR_SEL / 2 - CARD_PAD - 2;
   const drop = on ? FRIEND_DROP : 0;
+  const cardLeft = cardAt - (raised ? RAISE.left : 0);
+  const cardTop = drop - CARD_PAD - (raised ? RAISE.height / 2 + 3 : 0);
+  const cardHigh = AVATAR_SEL + CARD_PAD * 2 + (raised ? RAISE.height : 0);
   const ease = "190ms ease-out";
   const avatarRgb = useAvatarColour(f.avatar || f.avatarFull);
   const [s] = useSettings();
@@ -3409,20 +3423,20 @@ function FriendRow({
   // (with a plus, the mail mark goes under it, as on the PS3; yours never has one, so the diamond has that place)
 
   return (
-    <div className="xmb-anim xmb-enter" style={{ position: "absolute", left: 0, top: 0, transform: `translateY(${top}px) scale(${raised ? 1.04 : 1})`, transformOrigin: `${cardLeft}px ${drop + AVATAR_SEL / 2}px`, opacity }}>
+    <div className="xmb-anim xmb-enter" style={{ position: "absolute", left: 0, top: 0, transform: `translateY(${top}px)`, opacity }}>
       <div
         className="xmb-friend-card"
         style={{
           left: cardLeft,
-          top: drop - CARD_PAD - (raised ? 6 : 0),
-          width: CARD_W,
-          height: AVATAR_SEL + CARD_PAD * 2 + (raised ? 12 : 0),
-          transition: `opacity ${ease}, top ${ease}, height ${ease}, background-color 600ms ease-out`,
+          top: cardTop,
+          width: CARD_W + grow.width,
+          height: cardHigh,
+          transition: `opacity ${ease}, left ${ease}, top ${ease}, width ${ease}, height ${ease}, background-color 600ms ease-out`,
           opacity: on ? 1 : 0,
           backgroundColor: chosen ? `rgba(${hexRgb(s.profileColour).join(",")}, .85)` : avatarRgb ? `rgba(${avatarRgb.join(",")}, .7)` : undefined,
         }}
       />
-      <div className="xmb-anim" style={{ position: "absolute", left: x - av / 2, top: drop, width: av, height: av }}>
+      <div className="xmb-anim" style={{ position: "absolute", left: x - av / 2 - (raised ? RAISE.left - 3 : 0), top: drop - (raised ? grow.picture / 2 + 3 : 0), width: picture, height: picture }}>
         <Avatar srcs={[f.avatarFull, f.avatar]} />
       </div>
       <div
@@ -3436,6 +3450,7 @@ function FriendRow({
           flexDirection: "column",
           justifyContent: "center",
           whiteSpace: "nowrap",
+          opacity: bare ? 0 : 1,
           maxWidth: CARD_W - (textLeft - cardLeft) - (on && star ? 24 : 140),
         }}
       >
@@ -3447,13 +3462,13 @@ function FriendRow({
               {discordPath}
             </svg>
           ) : (
-            <PresenceDot presence={f.presence} size={FRIEND_DOT} />
+            <PresenceDot presence={f.presence} size={dot} />
           )}
           <Marquee
             text={f.name}
             on={on}
             className={on ? "xmb-text xmb-pulse" : "xmb-text"}
-            style={{ fontSize: on ? 29 : 23, transition: `font-size ${ease}` }}
+            style={{ fontSize: raised ? 26 : on ? 29 : 23, transition: `font-size ${ease}` }}
           />
         </div>
         {/* (as the PS3's: lined up with the name, a game's controller under the dot) */}
@@ -3465,16 +3480,16 @@ function FriendRow({
               display: "flex",
               flex: "none",
               alignItems: "center",
-              fontSize: on ? 17 : 13,
+              fontSize: raised ? 15 : on ? 17 : 13,
               opacity: 0.85,
               marginTop: on ? 6 : 0,
               transition: `font-size ${ease}, margin-top ${ease}`,
-              marginLeft: FRIEND_DOT + FRIEND_DOT_GAP,
+              marginLeft: dot + FRIEND_DOT_GAP,
             }}
           >
             {f.presence === "ingame" && (
-              <span style={{ position: "absolute", left: (FRIEND_DOT - FRIEND_PAD) / 2 - FRIEND_DOT - FRIEND_DOT_GAP, display: "flex" }}>
-                <Icon name="game" size={FRIEND_PAD} />
+              <span style={{ position: "absolute", left: (dot - pad) / 2 - dot - FRIEND_DOT_GAP, display: "flex" }}>
+                <Icon name="game" size={pad} />
               </span>
             )}
             <div style={{ display: "flex", ...CLIP }}>
@@ -3484,7 +3499,7 @@ function FriendRow({
         )}
       </div>
       {plus && (
-        <PlusMarks on={on} mine={me} edge={on ? cardLeft : x - av / 2} top={on ? drop - CARD_PAD : drop} height={on ? AVATAR_SEL + CARD_PAD * 2 : av} />
+        <PlusMarks on={on} mine={me} edge={on ? cardLeft : x - av / 2} top={on ? cardTop : drop} height={on ? cardHigh : av} />
       )}
       {mail > 0 && (
         <div
@@ -3509,10 +3524,10 @@ function FriendRow({
         </div>
       )}
       {/* Their level: on the selected card only, as the PS3 shows it, and there at once. */}
-      {on && star && !hideExtras && !raised && level !== null && (
-        <div style={{ position: "absolute", left: cardLeft, width: CARD_W - 18, top: drop + 2, display: "flex", justifyContent: "flex-end", pointerEvents: "none" }}>
-          <div className="xmb-text" style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 34, lineHeight: "34px" }}>
-            <LevelStar size={32} />
+      {on && star && (raised || !hideExtras) && level !== null && (
+        <div style={{ position: "absolute", left: cardLeft, width: CARD_W + grow.width - 18, top: cardTop + CARD_PAD + 2, display: "flex", justifyContent: "flex-end", pointerEvents: "none" }}>
+          <div className="xmb-text" style={{ display: "flex", alignItems: "center", gap: 7, fontSize: raised ? 30 : 34, lineHeight: "34px" }}>
+            <LevelStar size={raised ? 28 : 32} />
             {level}
           </div>
         </div>

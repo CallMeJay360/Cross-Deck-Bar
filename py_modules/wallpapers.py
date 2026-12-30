@@ -30,6 +30,7 @@ window.addEventListener("load", function () {
 
 _server = None
 _port = 0
+_starting = asyncio.Lock()  # (two listings at once start one server)
 _token = os.urandom(16).hex()
 _folders: dict = {}  # a listed wallpaper's id → its folder
 
@@ -169,9 +170,10 @@ async def list_wallpapers(home: str) -> list:
     """The wallpapers there are, each with the address its file is at (the server is started for the first)."""
     global _server, _port
     found = await asyncio.to_thread(scan, home)
-    if found and not _server:
-        _server = await asyncio.start_server(_serve, "127.0.0.1", 0)
-        _port = _server.sockets[0].getsockname()[1]
+    async with _starting:
+        if found and not _server:
+            _server = await asyncio.start_server(_serve, "127.0.0.1", 0)
+            _port = _server.sockets[0].getsockname()[1]
     return [
         {"id": w["id"], "title": w["title"], "type": w["type"], "url": f"http://127.0.0.1:{_port}/{_token}/{w['id']}/{quote(w['file'])}"}
         for w in found

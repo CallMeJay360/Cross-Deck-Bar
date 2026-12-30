@@ -6,6 +6,7 @@ import { getSettings, ThemeKey, updateSettings } from "./settings";
 import { COLOUR_OPTIONS, themeColor } from "./xmb/theme";
 import { installedThemes, installProgress, themeSwitching } from "./themes";
 import { findExport, lookup } from "./webpack";
+import { applyWallpaper, listedWallpapers, refreshWallpapers } from "./wallpapers";
 
 declare const SteamClient: any;
 
@@ -13,9 +14,16 @@ declare const SteamClient: any;
 /** A theme other than the one on show, if there is one (and Theme Shuffle is on). */
 export function shuffleTheme() {
   if (!getSettings().enabled || getSettings().themeShuffle !== "on" || themeSwitching() || installProgress()) return;
-  const current = getSettings().wallpaper ? null : getSettings().customTheme; // (a wallpaper on show: any theme is another)
-  const others = ["", ...installedThemes().map((t) => t.id)].filter((id) => id !== current);
-  if (others.length) updateSettings({ customTheme: others[Math.floor(Math.random() * others.length)], wallpaper: "" });
+  const s = getSettings();
+  // Original, the installed themes, and the wallpapers listed in Theme; all but the one on show.
+  const others = [
+    ...["", ...installedThemes().map((t) => t.id)].map((id) => ({ theme: id, wallpaper: "" })),
+    ...listedWallpapers().map((w) => ({ theme: "", wallpaper: w.id })),
+  ].filter((o) => (s.wallpaper ? o.wallpaper !== s.wallpaper : o.wallpaper !== "" || o.theme !== s.customTheme));
+  if (!others.length) return;
+  const next = others[Math.floor(Math.random() * others.length)];
+  if (next.wallpaper) applyWallpaper(next.wallpaper);
+  else updateSettings({ customTheme: next.theme, wallpaper: "" });
 }
 
 /** A colour other than the one on show, out of the squares (not Original), if Colour Shuffle is on. */
@@ -52,6 +60,7 @@ export async function shuffleAtStart() {
   const w = globalThis as any;
   if (w.__xmbStarted) return;
   w.__xmbStarted = true;
+  await refreshWallpapers(); // (they take part too)
   const mode = await Promise.resolve(SteamClient?.UI?.GetUIMode?.()).catch(() => undefined);
   if (mode === undefined || mode === BIG_PICTURE) shuffle();
 }

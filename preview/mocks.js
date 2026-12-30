@@ -405,7 +405,15 @@
     Object.assign(c, { bIsEditable: true, bIsDeletable: true, Save: async () => {} });
     c.Delete = async () => void window.collectionStore.userCollections.splice(window.collectionStore.userCollections.indexOf(c), 1);
   }
-  const named = window.collectionStore.GetCollection;
+  const made = window.collectionStore.GetCollection;
+  const favorite = { ...made("favorite"), bAllowsDragAndDrop: true };
+  for (const c of window.collectionStore.userCollections.slice(1)) c.bAllowsDragAndDrop = true;
+  window.collectionStore.AddOrRemoveApp = (ids, on, id) => {
+    const c = window.collectionStore.GetCollection(id);
+    const all = window.collectionStore.allAppsCollection.allApps;
+    c.allApps = c.allApps.filter((a) => !ids.includes(a.appid)).concat(on ? all.filter((a) => ids.includes(a.appid)) : []);
+  };
+  const named = (id) => (id === "favorite" ? favorite : made(id));
   window.collectionStore.GetCollection = (id) => window.collectionStore.userCollections.slice(1).find((c) => c.id === id) ?? named(id);
   // ThemeDeck's backend, reached through Decky (a short tone stands in for a track).
   function toneWav(freq) {

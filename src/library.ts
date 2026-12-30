@@ -44,6 +44,8 @@ export interface Collection {
   id: string;
   name: string;
   games: () => Game[];
+  holds?: boolean; // games can be put in it and taken out (not one Steam fills itself)
+  has: (appid: number) => boolean;
   renames?: boolean;
   deletes?: boolean;
 }
@@ -200,12 +202,13 @@ export function collections(): Collection[] {
   return safe(() => {
     const out: Collection[] = [];
     const gamesOf = (c: any) => () => safe(() => toGames(shown(c)).sort(byName), []);
+    const hasOf = (c: any) => (appid: number) => !!c.allApps?.some((a: any) => a?.appid === appid);
     const fav = collectionStore?.GetCollection?.("favorite");
-    if (fav) out.push({ id: "favorite", name: fav.displayName || "Favorites", games: gamesOf(fav) });
+    if (fav) out.push({ id: "favorite", name: fav.displayName || "Favorites", games: gamesOf(fav), has: hasOf(fav), holds: !!fav.bAllowsDragAndDrop });
     for (const c of collectionStore?.userCollections ?? []) {
       if (!c?.id || c.id === "favorite" || c.id === "hidden") continue;
       // (Uncategorized is Steam's own: it can't be renamed or deleted)
-      out.push({ id: String(c.id), name: c.displayName || String(c.id), games: gamesOf(c), renames: !!c.bIsEditable, deletes: !!c.bIsDeletable });
+      out.push({ id: String(c.id), name: c.displayName || String(c.id), games: gamesOf(c), has: hasOf(c), holds: !!c.bAllowsDragAndDrop, renames: !!c.bIsEditable, deletes: !!c.bIsDeletable });
     }
     return out;
   }, []);

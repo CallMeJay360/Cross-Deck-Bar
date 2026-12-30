@@ -4,6 +4,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## Unreleased
 
+- △ on a game has **Collection Settings**: tick the collections it belongs in, untick to take it out. Saved as you tick.
 - **Search for Game** is now **Search** (at the top of the **Game** column), and it finds more than games:
   - **□** switches between **All**, **Games**, **Software** and **Tools**. The box says which you're in, and what's listed changes with it, keeping what you've typed.
   - It opens with the keyboard down: press ✕ on the box to type. ○ puts the keyboard away, and up from the first result goes back to the box.

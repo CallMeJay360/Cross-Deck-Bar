@@ -6,7 +6,7 @@ import { openKeyboard, typeInto } from "../keyboard";
 import { newSearch, nextSearchKind, searchKind, searchQuery, setSearchQuery } from "../search";
 import { FIELD, SearchField } from "./SearchField";
 import { RenameField } from "./RenameField";
-import { deleteCollection, renameCollection } from "../collectionActions";
+import { deleteCollection, renameCollection, setInCollection } from "../collectionActions";
 import { Focusable, GamepadButton } from "@decky/ui";
 import { ComponentProps, CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Friend, friendGameArt, loadFriends, loadMe, openProfile, Presence, useMyStatus } from "../friends";
@@ -41,6 +41,7 @@ import {
   useAchievementProgressChanges,
   useTrophyLists,
   Collection,
+  collections,
   collectionsChanged,
 } from "../library";
 import { Cup } from "./TrophyPage";
@@ -487,7 +488,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
   useEffect(() => void (collectionsVer && setCats(build(getSettings()))), [collectionsVer]);
   const openIn = cats[Math.min(catIdx, cats.length - 1)].id;
   const folderVer: Record<string, unknown> = {
-    game: `${s.shownCollections.join()}|${JSON.stringify(s.gameFolderViews)}`, // (Collection Settings, and a collection sorted in the Collections folder)
+    game: `${collectionsVer}|${s.shownCollections.join()}|${JSON.stringify(s.gameFolderViews)}`, // (Collection Settings, and a collection sorted in the Collections folder)
     settings: `${themesVer}|${systemVer}|${s.customTheme}|${s.videoFolders.join()}`,
     music: soundtracksVer,
     photo: `${shotsVer}|${savedVer}`,
@@ -841,7 +842,7 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
 
   // Sort By and Group Content: the Game column's (and its groups'). □ goes to the next group, a label saying which.
   const sortable = cat.id === "game" && (!level || level.folder.id.startsWith("grp:"));
-  const gameSel = sortable ? 3 : 1; // (a game's options open on the first below those listed apart: Play)
+  const gameSel = sortable ? 4 : 2; // (a game's options open on the first below those listed apart: Play)
   const [banner, setBanner] = useState<{ n: number; label: string; icon: IconName; options?: boolean } | null>(null);
   useEffect(() => {
     if (!banner) return;
@@ -1140,6 +1141,10 @@ export function XMBHome({ inGame, resumed }: { inGame?: number; resumed?: boolea
     playSound("back");
   };
   const runSub = (o: SubOption) => {
+    if (o.tick) {
+      playSound("move");
+      return o.run?.();
+    }
     playSound(o.confirm ? "dialog" : "open");
     if (o.info) return setInfo(o.info());
     if (o.confirm) {
@@ -3512,6 +3517,18 @@ const GET_READY = { update: "Update", resume: "Resume Download", downloading: "D
 /** The PS3-style options for a game (△): Move Category apart at the top; Play, Trophies, details, Steam's own menu, Delete. */
 function gameOptions(g: Game, nativeMenu: (g: Game, e?: any) => void, install: (g: Game) => void, getReady: (g: Game) => void, pickUp: () => void, remove: (g: Game) => void): PanelEntry[] {
   const out: PanelEntry[] = [{ id: "move", label: "Move Category", icon: "move", head: true, run: pickUp }];
+  // (the collections it can be in, ticked where it is: after Sort By and Group Content, where those are listed)
+  const holding = collections().filter((c) => c.holds);
+  out.push({
+    id: "collections",
+    label: "Collection Settings",
+    icon: "folder",
+    head: true,
+    more: holding.length
+      ? holding.map((c) => ({ id: c.id, label: c.name, tick: true as const, checked: c.has(g.appid), run: () => setInCollection(c.id, g.appid, !c.has(g.appid)) }))
+      : [{ id: "none", label: "No collections", disabled: true }],
+    run: () => {},
+  });
   const needs = isRunning(g) || g.streamed ? null : gameNeeds(g);
   // (only on the PC: it's streamed, not played; here as well: either)
   const stream: PanelEntry = { id: "stream", label: "Stream", icon: "play", sound: "launch", run: () => streamGame(g) };
@@ -3828,19 +3845,21 @@ function ListPanel({
             </div>
           )}
           {sub.options.map((o, i) => (
+            // (a long list of ticks scrolls, the selected one staying level with what opened it)
             <div
               key={o.id}
               className={i === sub.sel ? "xmb-list-name xmb-pulse" : "xmb-list-name"}
               style={{
                 position: "absolute",
                 left: 11,
-                top: 40 + rowY(sel) + i * LIST_STEP - LIST_STEP / 2,
+                top: 40 + rowY(sel) + (o.tick ? i - sub.sel : i) * LIST_STEP - LIST_STEP / 2,
                 height: LIST_STEP,
                 display: "flex",
                 alignItems: "center",
                 opacity: o.disabled ? 0.4 : undefined,
               }}
             >
+              {o.tick && <span style={{ width: 26, flex: "none", visibility: o.checked ? undefined : "hidden" }}>✓</span>}
               {o.label}
             </div>
           ))}

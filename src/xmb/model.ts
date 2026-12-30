@@ -487,6 +487,7 @@ export interface SubOption {
   label: string;
   run?: () => void;
   checked?: boolean; // the current choice: the submenu opens on it (Sort By)
+  tick?: true; // one of several to tick on or off (checked): ✕ does it, the list staying open
   disabled?: boolean; // shown dimmed, and can't be chosen
   confirm?: string; // ask first (Delete)
   confirmScreen?: boolean; // ask it as the PS3 does: the whole screen, not a dialog over the XMB (a theme's Delete)

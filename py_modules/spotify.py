@@ -437,7 +437,8 @@ def play(context: str, uri: str, uid: str = "") -> bool:
 
 # --- signing in ------------------------------------------------------------------------------------------------------
 # The QR code on the sign-in page ("Scan code to log in"): its drawing carries no name saying so, so it's the biggest
-# square of a fair size there, a drawing or the white card one sits on.
+# square of a fair size there, a drawing or the white card one sits on. Taken a little inside its edges: the card's
+# corners are rounded, and the dark page showed in them.
 _FIND_QR = r"""(() => {
   if (!/scan/i.test(document.body.innerText)) return null;
   const white = (e) => getComputedStyle(e).backgroundColor === 'rgb(255, 255, 255)';
@@ -446,7 +447,7 @@ _FIND_QR = r"""(() => {
     .map(e => e.getBoundingClientRect())
     .filter(r => r.width >= 90 && r.width <= 500 && Math.abs(r.width - r.height) < 6)
     .sort((a, b) => b.width - a.width)[0];
-  return found ? { x: found.x, y: found.y, width: found.width, height: found.height } : null;
+  return found ? { x: found.x + 4, y: found.y + 4, width: found.width - 8, height: found.height - 8 } : null;
 })()"""
 
 

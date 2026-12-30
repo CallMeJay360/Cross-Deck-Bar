@@ -1,4 +1,4 @@
-// Renaming a collection: a bar in Search's style at the top, the name it has in it, and Steam's keyboard up.
+// Renaming a collection: a bar in Search's style at the top with the name it has in it; ✕ brings up Steam's keyboard.
 import { useEffect, useRef, useState } from "react";
 import { openKeyboard, typeInto } from "../keyboard";
 import { playSound } from "../sound";
@@ -25,16 +25,12 @@ export function RenameField({ name, input, accept, close }: { name: string; inpu
     if (keep && next && next !== name) accept(next);
     close();
   };
-  // Accepted from the keyboard; put away without that (○), it's left as it was. Without Steam's keyboard the bar stays, for
-  // one that's plugged in.
+  // Accepted from the keyboard; put away without that, the bar stays (✕ types again, ○ leaves the name as it was).
   const open = () => {
     if (hideKeys.current) return;
-    hideKeys.current = openKeyboard({ typed, enter: () => finish(true), enterLabel: "Rename", closed: () => ((hideKeys.current = null), finish(false)) });
+    hideKeys.current = openKeyboard({ typed, enter: () => finish(true), enterLabel: "Rename", closed: () => (hideKeys.current = null) });
   };
-  useEffect(() => {
-    open();
-    return () => hideKeys.current?.();
-  }, []);
+  useEffect(() => () => hideKeys.current?.(), []);
   useEffect(() => {
     const win = root.current?.ownerDocument.defaultView;
     if (!win) return;

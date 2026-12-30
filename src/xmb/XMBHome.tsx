@@ -163,7 +163,10 @@ const GLYPH_SEL = 84;
 const COVER = 44; // album covers (square, centred like glyphs)
 const COVER_SEL = 96;
 const SONG_SEL = 132; // a song's, selected (the PS3's is large)
-const SONG_ROOM = (SONG_SEL - 84) / 2; // the rows above and below it make way
+const MUSIC_FOLDER_SEL = 150; // a music folder's icon, selected (as large as the PS3's; the picture has room around it)
+const MUSIC_FOLDER = 60;
+/** How much further off the rows above and below sit, for a selected song or music folder to fit. */
+const roomFor = (it: Item | undefined) => (it?.song ? (SONG_SEL - 84) / 2 : it?.icon === "musicFolder" && it.children ? (MUSIC_FOLDER_SEL - 84) / 2 : 0);
 // A trophy's Sort By selected: every row the same size, between a selected one's and the rest's (the selected one
 // shrinking a little, the others growing to meet it), as the PS3 does.
 const ZOOM_COVER = 70;
@@ -2665,7 +2668,7 @@ function Column({
     <div ref={root} className={jumping ? "xmb-jump" : undefined}>
       {rows.map(
         ({ i, d }) =>
-          items[i].id !== held && <Row key={items[i].id} item={items[i]} d={d} x={x} inFolder={inFolder} hideValue={hideValues} hideText={hideText} zoom={zoom} games={games} motion={motion} sliding={jumping} />,
+          items[i].id !== held && <Row key={items[i].id} item={items[i]} d={d} x={x} room={roomFor(items[sel])} inFolder={inFolder} hideValue={hideValues} hideText={hideText} zoom={zoom} games={games} motion={motion} sliding={jumping} />,
       )}
     </div>
   );
@@ -2787,6 +2790,7 @@ function Row({
   item,
   d,
   x,
+  room = 0,
   inFolder,
   hideValue,
   hideText,
@@ -2798,6 +2802,7 @@ function Row({
   item: Item;
   d: number;
   x: number;
+  room?: number; // (the selected one is larger than most: how far the others make way)
   inFolder: boolean;
   hideValue?: boolean;
   hideText?: boolean;
@@ -2818,6 +2823,8 @@ function Row({
   const logo = !!logos;
   const listed = item.trophies !== undefined || !!item.groupProgress || !!item.download; // (a Trophy Collection entry: its progress beside it; a download's under it)
   const cover = item.cover;
+  const musicFolder = item.icon === "musicFolder" && !!item.children;
+  const boxSize = musicFolder ? MUSIC_FOLDER_SEL : GLYPH_SEL; // (what a glyph is drawn in, at its largest)
   const w = zoom
     ? isGame
       ? ZOOM_GAME
@@ -2834,12 +2841,16 @@ function Row({
             ? SONG_SEL
             : COVER_SEL
           : COVER
-        : on
-          ? GLYPH_SEL
-          : GLYPH;
+        : musicFolder
+          ? on
+            ? MUSIC_FOLDER_SEL
+            : MUSIC_FOLDER
+          : on
+            ? GLYPH_SEL
+            : GLYPH;
   // The settings disc is a small bullet on the PS3: drawn smaller, centred in the usual icon box
   // (so the row keeps its height and stays level with the ◀ and the side panels).
-  const glyphSel = item.icon === "setting" ? SETTING_SEL : GLYPH_SEL;
+  const glyphSel = item.icon === "setting" ? SETTING_SEL : boxSize;
   const glyph = item.icon === "setting" ? (on || zoom ? SETTING_SEL : SETTING) : w;
   const hgt = isGame ? Math.round(w * ratio) : w;
   const iconLeft = x - w / 2; // (columns centre their icons, game art too)
@@ -2852,10 +2863,10 @@ function Row({
   const hSel = isGame ? Math.round(GAME_W_SEL * ratio) : coverSel;
   const scale = w / wSel;
   const edge = item.download ? 0.5 - PILL_INSET : 0.5; // (art's right edge, from its centre: a download's pill is narrower)
-  const textLeft = isGame ? x + wSel * edge + 22 : x + (cover ? coverSel : GLYPH_SEL) / 2 + 36;
+  const textLeft = isGame ? x + wSel * edge + 22 : x + (cover ? coverSel : boxSize) / 2 + (musicFolder ? 22 : 36);
   const textShift = isGame ? `translateX(${(w - wSel) * edge}px)` : undefined;
-  // (a song's larger cover is centred where a glyph would be)
-  const top = rowTop(d, inFolder, zoom, games) + (item.song ? (d > 0 ? SONG_ROOM : -SONG_ROOM) : 0);
+  // (a larger selected one is centred where a glyph would be)
+  const top = rowTop(d, inFolder, zoom, games) + (d > 0 ? room : -room);
   const coming = item.game && progressOf(item.game.appid); // (its download, if it has one)
   const sub = item.game ? describeGame(item.game) : (item.description ?? item.sub);
   const choice = hideValue
@@ -2888,11 +2899,11 @@ function Row({
                 // A glyph too: drawn at its selected size in the selected box and scaled about its centre, so it grows
                 // and shrinks with the move (a new size would only be drawn at once, the icon snapping to it).
                 position: "absolute",
-                left: x - GLYPH_SEL / 2,
+                left: x - boxSize / 2,
                 top: 0,
-                width: GLYPH_SEL,
-                height: GLYPH_SEL,
-                transform: `translateY(${(w - GLYPH_SEL) / 2}px) scale(${glyph / glyphSel})`,
+                width: boxSize,
+                height: boxSize,
+                transform: `translateY(${(w - boxSize) / 2}px) scale(${glyph / glyphSel})`,
               }
         }
       >

@@ -1191,12 +1191,18 @@ const songFolder = (s: Song) => (s.top ? UNCATEGORIZED : s.dir);
 
 /** The Music column's own songs, in folders: Uncategorized (loose in the Music folder), then one for each folder with songs. */
 function songFolders(): Item[] {
-  const folders = new Map<string, number>();
-  for (const s of allSongs()) folders.set(songFolder(s), (folders.get(songFolder(s)) ?? 0) + 1);
+  const folders = new Map<string, Song[]>();
+  for (const s of allSongs()) folders.set(songFolder(s), [...(folders.get(songFolder(s)) ?? []), s]);
+  void readTags(allSongs().map((s) => s.path)); // (for how long each folder plays)
+  // "1 Track  3'36''", as the PS3 said it (the length once every song's is known)
+  const holds = (list: Song[]) => {
+    const total = list.every((s) => tagsOf(s.path)) ? list.reduce((t, s) => t + (tagsOf(s.path)!.seconds || 0), 0) : 0;
+    return [`${list.length} ${list.length === 1 ? "Track" : "Tracks"}`, songLength(total)].filter(Boolean).join("   ");
+  };
   const name = (dir: string) => (dir === UNCATEGORIZED ? "Uncategorized" : dir.slice(dir.lastIndexOf("/") + 1));
   return [...folders]
     .sort(([a], [b]) => (a === UNCATEGORIZED ? -1 : b === UNCATEGORIZED ? 1 : name(a).localeCompare(name(b))))
-    .map(([dir, n]) => ({ id: `muf:${dir}`, label: name(dir), sub: count(n, "song"), icon: "musicFolder" as IconName, children: () => songItems(dir, name(dir)) }));
+    .map(([dir, list]) => ({ id: `muf:${dir}`, label: name(dir), sub: holds(list), icon: "musicFolder" as IconName, children: () => songItems(dir, name(dir)) }));
 }
 
 /** A music folder's songs, which play on from whichever's picked. */

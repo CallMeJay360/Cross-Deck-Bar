@@ -4,6 +4,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## Unreleased
 
+- When Decky updates, reloads or removes the plugin, **Spotify** and **Apple Music** are closed with it. An update could hang on this; that's fixed, but if it happens again, restart your Steam Deck.
 - **Spotify** and **Apple Music** say under their names whether each is running.
 - **Settings > Music Settings > Spotify and Apple Music Controls** (on) can be turned off, so selecting one of their songs doesn't open the control panel.
 - **Apple Music** is in **Music**, under Spotify. **✕** asks before installing **Sidra**, a free app from outside the Discover store, then shows its sign-in on the XMB: email address, password and verification code, typed into Apple's own page in Sidra, which stays out of sight. Signed in, your playlists and albums are folders, and songs play with the XMB's own player. A song Apple Music doesn't offer is dimmed. **△** on it has **Close**, **Choose Executable** (a program of your own) and **Delete**. It needs an Apple Music subscription and hasn't been tried with one.

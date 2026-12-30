@@ -143,7 +143,7 @@ export const DEFAULTS: Settings = {
   musicForVideos: "pause",
   musicForDiscordCalls: "pause",
   musicForSteamCalls: "pause",
-  musicAppControls: false,
+  musicAppControls: true,
   appleShortcut: 0,
   appleSignedIn: false,
   videoFolders: [],

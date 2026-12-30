@@ -5,7 +5,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 ## Unreleased
 
 - The **Soundtracks** column is now **Music**.
-- While a song plays, its artist, album and title are at the top of **Music**, by the PS3's broken ring. ✕ on it, or on a song in a folder or soundtrack, opens a small control panel: previous, next, pause, stop, repeat, shuffle and volume, with how far into the song you are. **L1** and **R1** skip while it's open, ○ puts it away.
+- While a song plays, its artist, album and title are at the top of **Music**, by the PS3's broken ring. ✕ on it, or on a song in a folder or soundtrack, opens a small control panel: previous, next, pause, stop, repeat, shuffle and volume, with how far into the song you are. **L1** and **R1** skip while it's open, ○ puts it away. **□** on the ring stops the music.
 - **Settings > Music Settings**: the **Music** folder is always searched for songs, and **Add Folder** adds others. Songs can be MP3, OGG, M4A, FLAC or WAV.
 - Your own songs are in **Music**: those loose in the Music folder under **Uncategorized**, and a folder for each folder of songs, by its name, saying how many tracks it has and how long they play. A folder with a song that has cover art shows that cover in it. Your Steam soundtracks are together in a **Steam Soundtracks** folder.
 - △ on a music folder: **Sort By** (A to Z, Z to A), **Group Content** (Name, Artist, Album, Genre; □ goes through them), **Information**, and for a folder on the device **Rename** and **Delete**. △ on a song: **Play**, **Delete** and **Information**. A selected song shows its cover large (a grey note if it has none), with the artist and album, title and length, as on the PS3.

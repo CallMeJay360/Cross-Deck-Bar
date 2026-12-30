@@ -1366,6 +1366,11 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
         playSound("options");
         return chooseFriendSort();
       }
+      // □ on what's playing, at the top of Music: stopped.
+      if (current?.playing && nowPlaying() && !(e?.detail?.is_repeat || playing || carry || panel || switching || info || confirm || viewing || screen || card)) {
+        playSound("back");
+        return stopPlayer();
+      }
       if (current?.musicFolder?.groups && !(e?.detail?.is_repeat || playing || carry || panel || switching || info || confirm || viewing || screen || card)) {
         playSound("options");
         return nextMusicGroup(current.musicFolder.key);

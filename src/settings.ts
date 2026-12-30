@@ -210,6 +210,9 @@ export function updateSettings(patch: Partial<Settings>) {
   void readSaved().catch(() => {});
 }
 
+/** Whether the saved settings are in (till then they're the ones to begin with). */
+export const settingsLoaded = () => loaded;
+
 export function useSettings(): [Settings, boolean] {
   changes.use();
   return [current, loaded];

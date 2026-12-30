@@ -47,8 +47,21 @@ export function holdCover(always = false) {
   }
 }
 
+const BLACK_MOST_MS = 4000;
+
+/** Black over Steam's screen, while its own home is swapped for the XMB (back from desktop mode). */
+export function holdBlack() {
+  const doc = page();
+  if (!doc?.body || doc.getElementById(ID)) return;
+  const cover = doc.createElement("div");
+  cover.id = ID;
+  cover.style.cssText = `position:fixed;inset:0;background:#000;z-index:2147483000;pointer-events:none;transition:opacity ${FADE_MS}ms`;
+  doc.body.appendChild(cover);
+  setTimeout(() => cover.remove(), BLACK_MOST_MS);
+}
+
 /** Take it down once an XMB is drawn under it. */
-export function dropCoverWhenDrawn() {
+export function dropCoverWhenDrawn(settle = SETTLE_MS) {
   const look = setInterval(() => {
     const doc = page();
     const cover = doc?.getElementById(ID);
@@ -58,7 +71,7 @@ export function dropCoverWhenDrawn() {
     setTimeout(() => {
       cover.style.opacity = "0";
       setTimeout(() => cover.remove(), FADE_MS);
-    }, SETTLE_MS);
+    }, settle);
   }, LOOK_MS);
 }
 

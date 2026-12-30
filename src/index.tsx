@@ -12,13 +12,13 @@ import { stopPlayer } from "./player";
 import { patchNotifications } from "./notifications";
 import { SafeBoundary } from "./safety";
 import { arrivedAsUpdate, checkSelfUpdate, installSelfUpdate, OFFLINE, selfUpdate, updateAvailable, useSelfUpdate, watchSelfUpdate } from "./selfUpdate";
-import { getSettings, initSettings, subscribeSettings, updateSettings, useSettings } from "./settings";
+import { getSettings, initSettings, settingsLoaded, subscribeSettings, updateSettings, useSettings } from "./settings";
 import { shuffleAtStart, watchThemeShuffle } from "./shuffle";
 import { startControllerGlyphs } from "./glyphs";
 import { whileInBigPicture } from "./uiMode";
 import { patchSteamSounds } from "./sound";
 import { mainHistory, reloadHome } from "./system";
-import { dropCoverWhenDrawn, holdCover, xmbDrawn } from "./cover";
+import { dropCoverWhenDrawn, holdBlack, holdCover, xmbDrawn } from "./cover";
 import { initThemes } from "./themes";
 import { refreshWallpapers } from "./wallpapers";
 import { Icon } from "./xmb/icons";
@@ -218,29 +218,48 @@ function TrophyRoute() {
 }
 
 const REDRAW_AFTER_MS = 1500; // (the new copy's settings read and its patches in)
-const LATE_REDRAW_AFTER_MS = 700; // (nothing of an earlier copy's to take over from: sooner)
 const BACK_HOME_MS = 700; // (reloadHome's there and back)
 
 /**
- * A home screen already on show isn't this copy's: an earlier copy's, after an update or reload, or Steam's own, where
- * Steam drew it before Decky had the plugin in (back from desktop mode). Gone to the Library and back, it's drawn anew.
- * Left alone anywhere else (it's drawn anew on the way there), or with a game running. Returns what calls it off.
+ * A home screen already on show is still the earlier copy's, after an update or reload: gone to the Library and back, it's
+ * drawn anew. Left alone anywhere else (it's drawn anew on the way there), or with a game running. Returns what calls it off.
  */
-function redrawHome(replaced: boolean): () => void {
+function redrawHome(): () => void {
   let lifting: ReturnType<typeof setTimeout> | undefined;
-  const timer = setTimeout(
-    () => {
-      const stale = replaced || (getSettings().enabled && !xmbDrawn());
-      if (stale && mainHistory()?.location?.pathname === HOME_ROUTE) reloadHome();
-      // (the picture the old copy held comes down once the new XMB is under it: after the trip to the Library and back)
-      lifting = setTimeout(dropCoverWhenDrawn, BACK_HOME_MS);
-    },
-    replaced ? REDRAW_AFTER_MS : LATE_REDRAW_AFTER_MS,
-  );
+  const timer = setTimeout(() => {
+    if (mainHistory()?.location?.pathname === HOME_ROUTE) reloadHome();
+    // (the picture the old copy held comes down once the new XMB is under it: after the trip to the Library and back)
+    lifting = setTimeout(dropCoverWhenDrawn, BACK_HOME_MS);
+  }, REDRAW_AFTER_MS);
   return () => {
     clearTimeout(timer);
     clearTimeout(lifting);
   };
+}
+
+const LOOK_MS = 50;
+const DRAWN_MS = 100; // (the settings in: an XMB that was going to be drawn is, by now)
+const LIBRARY_MS = 150; // (nothing to be seen there, under the black)
+const ART_MS = 250;
+
+/**
+ * Steam's own home, drawn before Decky had the plugin in (back from desktop mode): as soon as the settings are in, black
+ * goes over it and the Library trip is made under that. Returns what calls it off.
+ */
+function takeSteamsHome(): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const look = () => {
+    if (!settingsLoaded()) return void (timer = setTimeout(look, LOOK_MS));
+    timer = setTimeout(() => {
+      if (!getSettings().enabled || xmbDrawn() || mainHistory()?.location?.pathname !== HOME_ROUTE) return;
+      if ((globalThis as any).SteamUIStore?.RunningApps?.length) return; // (no trip with a game running)
+      holdBlack();
+      reloadHome(LIBRARY_MS);
+      dropCoverWhenDrawn(ART_MS);
+    }, DRAWN_MS);
+  };
+  look();
+  return () => clearTimeout(timer);
 }
 
 const SAY_AFTER_MS = 3000; // (the banner's patch in, and the home screen redrawn)
@@ -285,7 +304,7 @@ function startXmb(replaced: boolean): () => void {
   const unwatchInstall = watchInstallPrompt(xmbForAsking);
   const unwatchPairing = watchPairing(xmbForAsking);
   arrivedAsUpdate(); // (tells an XMB update page still waiting that it's in)
-  const cancelRedraw = redrawHome(replaced);
+  const cancelRedraw = replaced ? redrawHome() : takeSteamsHome();
   const cancelSaying = replaced ? sayRefreshed() : undefined;
   const unwatchUpdates = watchSelfUpdate();
   return () => {

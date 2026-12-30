@@ -5,6 +5,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 ## Unreleased
 
 - **Spotify** is in **Music**, above your folders. **✕** offers to install it from the Discover store if you don't have it, shows its sign-in QR code to scan with your phone, or opens Liked Songs, your playlists and albums; songs play with the XMB's own player while Spotify stays out of sight. **△** on it has **Choose Executable** (a program or desktop shortcut of your own) and **Delete**.
+- Coming back from Desktop Mode gets to the XMB sooner: Steam's home gives way to a brief black screen, without the Library showing in between.
 - **Screenshots > Group Content** has **All**: every picture, with no folders.
 - The **Soundtracks** column is now **Music**.
 - While a song plays, its artist, album and title are at the top of **Music**, by the PS3's broken ring. ✕ on it, or on a song in a folder or soundtrack, opens a small control panel: previous, next, pause, stop, repeat, shuffle and volume, with how far into the song you are. **L1** and **R1** skip while it's open, ○ puts it away. **□** on the ring stops the music. The control panel is drawn as the PS3's: glossy buttons, the time, and a lime bar that fills as the song plays.

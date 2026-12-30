@@ -172,6 +172,7 @@ export interface Item {
   collection?: Collection; // one of Steam's collections' folders: △ can rename, hide or delete it, □ groups what's in it
   logo?: string[]; // (in place of art, with Game Icons: Logo) a game's logo, then its art
   cover?: string[]; // square art in place of the icon (a soundtrack's album cover)
+  folderCover?: string; // a music folder's: the first cover among its songs, shown in the folder
   song?: string; // one of your own songs: its "artist / album", over its title, its cover large while selected
   playing?: "on" | "paused"; // what's playing: the broken ring, its album over its title (✕: the small control panel)
   run?: () => void;
@@ -1194,6 +1195,7 @@ function songFolders(): Item[] {
   const folders = new Map<string, Song[]>();
   for (const s of allSongs()) folders.set(songFolder(s), [...(folders.get(songFolder(s)) ?? []), s]);
   void readTags(allSongs().map((s) => s.path)); // (for how long each folder plays)
+  void readCovers(allSongs().map((s) => s.path)); // (and for the cover each shows)
   // "1 Track  3'36''", as the PS3 said it (the length once every song's is known)
   const holds = (list: Song[]) => {
     const total = list.every((s) => tagsOf(s.path)) ? list.reduce((t, s) => t + (tagsOf(s.path)!.seconds || 0), 0) : 0;
@@ -1202,7 +1204,7 @@ function songFolders(): Item[] {
   const name = (dir: string) => (dir === UNCATEGORIZED ? "Uncategorized" : dir.slice(dir.lastIndexOf("/") + 1));
   return [...folders]
     .sort(([a], [b]) => (a === UNCATEGORIZED ? -1 : b === UNCATEGORIZED ? 1 : name(a).localeCompare(name(b))))
-    .map(([dir, list]) => ({ id: `muf:${dir}`, label: name(dir), sub: holds(list), icon: "musicFolder" as IconName, children: () => songItems(dir, name(dir)) }));
+    .map(([dir, list]) => ({ id: `muf:${dir}`, label: name(dir), sub: holds(list), icon: "musicFolder" as IconName, folderCover: list.map((s) => coverOf(s.path)).find(Boolean), children: () => songItems(dir, name(dir)) }));
 }
 
 /** A music folder's songs, which play on from whichever's picked. */

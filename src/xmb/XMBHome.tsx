@@ -2385,6 +2385,7 @@ function ItemIcon({ item, size }: { item: Item; size: number }) {
         <Avatar srcs={[item.friend.avatarFull, item.friend.avatar]} />
       </div>
     );
+  if (item.folderCover) return <MusicFolderArt src={item.folderCover} size={size} />;
   return <Icon name={item.icon ?? "info"} size={size} badge={item.badge} />;
 }
 
@@ -2943,7 +2944,7 @@ function Row({
             className={on ? "xmb-glow" : undefined}
             style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}
           >
-            {item.playing ? <NowPlayingRing size={glyphSel} paused={item.playing === "paused"} /> : <Icon name={item.icon ?? "info"} size={glyphSel} badge={item.badge} />}
+            {item.folderCover ? <MusicFolderArt src={item.folderCover} size={glyphSel} /> : item.playing ? <NowPlayingRing size={glyphSel} paused={item.playing === "paused"} /> : <Icon name={item.icon ?? "info"} size={glyphSel} badge={item.badge} />}
           </div>
         )}
         {item.game && <RunMark appid={item.game.appid} scale={scale} />}
@@ -4023,6 +4024,20 @@ const SUB_SHIFT = 400;
 const LIST_ARROW_X = 306; // the ▸ beside an option with a submenu, from the sheet's edge
 const LIST_ARROW_OPEN_X = SUB_SHIFT - 32; // the ◂ pointing at the open submenu, just short of it
 const PICTURE = { left: 106, top: 470, width: 370, height: 208 };
+
+/** A music folder with a cover: the folder's shape, as large as its icon is in the same box, the cover in it. */
+function MusicFolderArt({ src, size }: { src: string; size: number }) {
+  const glass = "rgba(255,255,255,.62)";
+  const edge = Math.max(1, Math.round(size * 0.028));
+  return (
+    <div style={{ position: "relative", width: size, height: size }}>
+      <div style={{ position: "absolute", left: "16%", top: "12.5%", width: "30%", height: "12%", borderRadius: `${edge * 2}px ${edge * 2}px 0 0`, background: glass }} />
+      <div style={{ position: "absolute", left: "16%", top: "20%", width: "68%", height: "68%", boxSizing: "border-box", border: `${edge}px solid ${glass}`, borderRadius: edge * 2, overflow: "hidden" }}>
+        <img src={src} style={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }} />
+      </div>
+    </div>
+  );
+}
 
 /** A group of games: the PS3's glass folder, its first game's art in it. */
 function FolderArt({ srcs, on, icon }: { srcs: string[]; on: boolean; icon?: IconName }) {

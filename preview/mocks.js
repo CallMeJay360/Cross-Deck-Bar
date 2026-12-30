@@ -334,7 +334,7 @@
     load_soundtrack_audio: (path) => ({ data: toneWav(330 + 55 * Number(path.split("/").pop()[0])), mime: "audio/wav" }),
     // One installed PS3 theme (no art), slow to load so the "Please wait..." screen shows.
     // Songs' tags: a made-up artist for the soundtracks' tracks.
-    music_cover: async () => null,
+    music_cover: async (path) => (path.includes("SR4") ? `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="#4a2a80"/><circle cx="100" cy="100" r="60" fill="#e8c040"/></svg>')}` : null),
     list_music: async () =>
       [["Loose Song", ""], ["Another One", ""], ["Track One", "SR4"], ["Track Two", "SR4"]].map(([name, dir]) => ({ path: `/home/deck/Music/${dir ? dir + "/" : ""}${name}/0.wav`, name, dir: `/home/deck/Music${dir ? "/" + dir : ""}`, top: !dir })),
     music_tags: async (paths) => Object.fromEntries(paths.map((p) => [p, { title: '', artist: p.includes('SR4') ? '' : 'Darren Korb', album: '', number: 0, disc: 0, seconds: 236 }])),

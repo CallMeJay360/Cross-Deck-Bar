@@ -116,7 +116,6 @@ export type IconName =
   | "musicSettings"
   | "musicFolder"
   | "spotify"
-  | "appleMusic"
   | "setting";
 
 /** One edge of the Video icon's film, its left side at x: 13.5 wide, notched top and bottom, with three rounded holes. */
@@ -433,19 +432,6 @@ const GLYPHS: Record<Exclude<IconName, "setting">, JSX.Element> = {
   musicSettings: <path fill="currentColor" d="M24 10l28-4v34a9 8 0 1 1-6-7.5V18l-16 2.3V48a9 8 0 1 1-6-7.5z" />,
   musicFolder: <path fill="currentColor" d="M8 14h18l5 6h25v34H8zM14 26v22h36V26z" />,
   // (Spotify's mark, white like the rest: its three arcs cut out of the disc)
-  appleMusic: (
-    <>
-      <mask id="xmb-apple">
-        <rect width="64" height="64" fill="#fff" />
-        <g fill="#000">
-          <path d="M25 19 47 14v27h-4V23l-14 3.2V45h-4z" />
-          <ellipse cx="22.5" cy="45.5" rx="6.5" ry="5" />
-          <ellipse cx="40.5" cy="41.5" rx="6.5" ry="5" />
-        </g>
-      </mask>
-      <rect x="6" y="6" width="52" height="52" rx="12" mask="url(#xmb-apple)" />
-    </>
-  ),
   spotify: (
     <>
       <mask id="xmb-spotify">

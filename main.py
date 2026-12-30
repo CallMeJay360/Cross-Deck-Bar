@@ -20,7 +20,6 @@ import selfupdate  # py_modules/selfupdate.py: the plugin's own updates, from it
 import localmusic  # py_modules/localmusic.py: the Music folder's songs
 import soundtracks  # py_modules/soundtracks.py: Steam soundtracks
 import spotify  # py_modules/spotify.py: the Spotify app, in the Music column
-import applemusic  # py_modules/applemusic.py: Apple Music (Sidra), likewise
 import steamhunters  # py_modules/steamhunters.py: which achievements came with which DLC
 import wallpapers  # py_modules/wallpapers.py: Wallpaper Engine's Video and Web wallpapers
 
@@ -795,19 +794,6 @@ class Plugin:
             return await asyncio.to_thread(calls[what], *(args if isinstance(args, list) else []))
         except Exception as e:
             decky.logger.warning(f"spotify {what}: {e}")
-            return None
-
-    async def apple_music(self, what: str, args: list):
-        """Apple Music in the Music column: its state, installing, choosing and deleting the program."""
-        applemusic.CONFIG = os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "apple-music.json")
-        calls = {"state": applemusic.state, "install": applemusic.install, "choose": applemusic.choose,
-                 "uninstall": applemusic.uninstall, "close": applemusic.quit}
-        if what not in calls:
-            return None
-        try:
-            return await asyncio.to_thread(calls[what], *(args if isinstance(args, list) else []))
-        except Exception as e:
-            decky.logger.warning(f"apple music {what}: {e}")
             return None
 
     async def delete_songs(self, paths: list, folders: list):

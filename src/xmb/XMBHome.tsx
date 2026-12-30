@@ -122,7 +122,6 @@ import { refreshWallpapers, useWallpapers } from "../wallpapers";
 import { useSoundtracks } from "../soundtracks";
 import { deleteMusicFolder, deleteSongs, refreshMusic, renameMusicFolder, tagsOf, useLocalMusic, writeTags } from "../localMusic";
 import { closePlayer, nowPlaying, playSong, stopPlayer, usePlayer } from "../player";
-import { appleState, chooseApple, closeApple, uninstallApple, useAppleAt } from "../appleMusic";
 import { chooseSpotify, closeSpotify, refreshSpotify, signInShown, spotifyState, uninstallSpotify, useSpotifyAt } from "../spotify";
 import { SpotifySignIn } from "./SpotifySignIn";
 import { MusicInfo, MusicInfoScreen, MusicPickScreen, TagField } from "./MusicScreens";
@@ -1167,7 +1166,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
     if (cat.id !== "music" || level || !current) return;
     const now = musicCategory().items;
     if (now.some((it) => it.id === current.id)) return;
-    const own = Math.max(0, now.findIndex((it) => !it.playing && !it.spotify && !it.apple));
+    const own = Math.max(0, now.findIndex((it) => !it.playing && !it.spotify));
     const at = now[Math.max(own, Math.min(sel, now.length - 1))];
     if (at) setSelIds((ids) => ({ ...ids, music: at.id }));
   };
@@ -1278,18 +1277,6 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
       { id: "choose", label: "Choose Executable", icon: "folder", run: () => void chooseSpotify() },
       ...(st?.chosen ? [{ id: "default", label: "Use Default", icon: "setting" as const, run: () => void useSpotifyAt("") }] : []),
       ...(st?.removable ? [deleteEntry("This will delete Spotify from your Steam Deck, and sign you out.", () => void uninstallSpotify().then((ok) => !ok && showBanner("Couldn't delete Spotify", "music")))] : []),
-    ];
-  };
-
-  // △ on Apple Music: the same for it.
-  const appleRows = (): PanelEntry[] => {
-    const st = appleState();
-    return [
-      ...viewRows(),
-      ...(st?.installed ? [{ id: "close", label: "Close", icon: "quit" as const, run: () => void closeApple() }] : []),
-      { id: "choose", label: "Choose Executable", icon: "folder", run: () => void chooseApple() },
-      ...(st?.chosen ? [{ id: "default", label: "Use Default", icon: "setting" as const, run: () => void useAppleAt("") }] : []),
-      ...(st?.removable ? [deleteEntry("This will delete Sidra from your Steam Deck, and sign you out of Apple Music.", () => void uninstallApple().then((ok) => !ok && showBanner("Couldn't delete Sidra", "music")))] : []),
     ];
   };
 
@@ -1426,7 +1413,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
         playSound("options");
         return chooseFriendSort();
       }
-      if ((current?.musicFolder || current?.library || current?.spotify || current?.apple) && !(e?.detail?.is_repeat || playing || carry || panel || switching || info || confirm || viewing || screen || card)) {
+      if ((current?.musicFolder || current?.library || current?.spotify) && !(e?.detail?.is_repeat || playing || carry || panel || switching || info || confirm || viewing || screen || card)) {
         playSound("options");
         return nextMusicGroup();
       }
@@ -1784,11 +1771,6 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
       if (current?.spotify) {
         playSound("options");
         const rows = spotifyRows();
-        return setPanel({ actions: rows, plain: true, sel: rows.findIndex((r) => !r.head) });
-      }
-      if (current?.apple) {
-        playSound("options");
-        const rows = appleRows();
         return setPanel({ actions: rows, plain: true, sel: rows.findIndex((r) => !r.head) });
       }
       if (current?.player) {

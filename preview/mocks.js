@@ -335,7 +335,16 @@
     // One installed PS3 theme (no art), slow to load so the "Please wait..." screen shows.
     // Songs' tags: a made-up artist for the soundtracks' tracks.
     // Spotify: ?spotify=none (not installed), signin, or signed in with a made-up library.
-    apple_music: async (what) => (what === "state" ? { installed: false, installing: false, failed: false, removable: false, chosen: "", command: [] } : true),
+    // Apple Music: ?apple=signin is installed, and takes any email and password, then any code.
+    apple_music: async (what, args) => {
+      const on = new URLSearchParams(location.search).get("apple") === "signin";
+      const at = (window.__apple ??= { field: "email", signedIn: false });
+      if (what === "state") return { installed: on, installing: false, failed: false, removable: on, chosen: "", running: false, starting: false };
+      if (what === "signin") return ((at.field = "email"), "open");
+      if (what === "enter") return ((at.field = { email: "password", password: "code", code: "" }[args[0]]), (at.signedIn = args[0] === "code"), true);
+      if (what === "screen") return { field: at.field, error: "", signedIn: at.signedIn };
+      return true;
+    },
     spotify: async (what, args) => {
       const mode = new URLSearchParams(location.search).get("spotify");
       const sp = (window.__sp ??= { installed: mode !== "none", login: mode === "signin", playing: null, paused: false });

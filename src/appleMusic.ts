@@ -35,7 +35,8 @@ export async function refreshApple() {
     console.warn("[DeckyXMB] Apple Music's state", e);
   }
   window.clearTimeout(timer);
-  if (state?.installing || state?.starting) timer = window.setTimeout(() => void refreshApple(), 2000);
+  // (watched while it runs too: it can close by itself)
+  if (state?.installing || state?.starting || state?.running) timer = window.setTimeout(() => void refreshApple(), state.running ? 5000 : 2000);
 }
 
 export function appleState(): AppleState | null {
@@ -50,11 +51,58 @@ export async function installApple() {
   await refreshApple();
 }
 
-/** ✕ on Apple Music: started out of sight. False if it couldn't be. */
-export async function openApple(): Promise<boolean> {
-  const ok = await ask<boolean>("start").catch(() => false);
+// The sign-in screen (XMBHome draws it).
+let signingIn = false;
+export const appleSignInShown = () => signingIn;
+export function showAppleSignIn(on: boolean) {
+  signingIn = on;
+  changes.notify();
+}
+
+interface AppleScreen {
+  field: "email" | "password" | "code" | "";
+  error: string;
+  signedIn: boolean;
+}
+export type SignInResult = "done" | "code" | { error: string };
+
+const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+const NO_ANSWER = { error: "Apple didn't answer. Try again." };
+
+/** Started out of sight and Apple's sign-in box opened: "signedin" if there's no need. */
+export async function readyAppleSignIn(): Promise<"signedin" | "open" | ""> {
+  if (!(await ask<boolean>("start").catch(() => false))) return "";
   void refreshApple();
-  return !!ok;
+  return (await ask<"signedin" | "open" | "">("signin").catch(() => "" as const)) || "";
+}
+
+/** Waits for Apple to move on to one of `want`, to say what's wrong, or to sign you in. */
+async function next(want: AppleScreen["field"][]): Promise<AppleScreen | null> {
+  for (let i = 0; i < 30; i++) {
+    await pause(1000);
+    const at = await ask<AppleScreen | null>("screen").catch(() => null);
+    if (at && (at.signedIn || at.error || want.includes(at.field))) return at;
+  }
+  return null;
+}
+
+const outcome = (at: AppleScreen | null): SignInResult => (at?.signedIn ? "done" : at?.error ? { error: at.error } : at?.field === "code" ? "code" : NO_ANSWER);
+
+/** The email, then the password, into Apple's own page. Neither is kept or logged. */
+export async function appleSignIn(email: string, password: string): Promise<SignInResult> {
+  let at = await next(["email"]);
+  if (at?.field !== "email" || !(await ask<boolean>("enter", "email", email))) return NO_ANSWER;
+  at = await next(["password", "code"]);
+  if (at?.field !== "password" || at.error) return outcome(at);
+  if (!(await ask<boolean>("enter", "password", password))) return NO_ANSWER;
+  return outcome(await next(["code"]));
+}
+
+export async function appleCode(code: string): Promise<SignInResult> {
+  if (!(await ask<boolean>("enter", "code", code))) return NO_ANSWER;
+  await pause(2000); // (the old screen, and any old complaint, gone first)
+  const at = await next([]);
+  return at?.signedIn ? "done" : { error: at?.error || NO_ANSWER.error };
 }
 
 export async function closeApple() {

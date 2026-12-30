@@ -122,9 +122,10 @@ import { refreshWallpapers, useWallpapers } from "../wallpapers";
 import { useSoundtracks } from "../soundtracks";
 import { deleteMusicFolder, deleteSongs, refreshMusic, renameMusicFolder, tagsOf, useLocalMusic, writeTags } from "../localMusic";
 import { closePlayer, nowPlaying, playSong, stopPlayer, usePlayer } from "../player";
-import { appleState, chooseApple, closeApple, uninstallApple, useAppleAt } from "../appleMusic";
+import { appleSignInShown, appleState, chooseApple, refreshApple, closeApple, uninstallApple, useAppleAt } from "../appleMusic";
 import { chooseSpotify, closeSpotify, refreshSpotify, signInShown, spotifyState, uninstallSpotify, useSpotifyAt } from "../spotify";
 import { SpotifySignIn } from "./SpotifySignIn";
+import { AppleSignIn } from "./AppleSignIn";
 import { MusicInfo, MusicInfoScreen, MusicPickScreen, TagField } from "./MusicScreens";
 import { NowPlayingPanel, NowPlayingRing } from "./NowPlaying";
 import { allScreenshots, cloudScreenshotsAsked, refreshScreenshots, Shot, useScreenshots } from "../screenshots";
@@ -569,8 +570,9 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
 
   const cat = cats[Math.min(catIdx, cats.length - 1)];
   // (Spotify is asked how it is as Music is come to; its sign-in screen shows till you're in or back out)
-  useEffect(() => void (cat.id === "music" && refreshSpotify()), [cat.id]);
-  const signingIn = signInShown();
+  useEffect(() => void (cat.id === "music" && (void refreshSpotify(), void refreshApple())), [cat.id]);
+  const appleIn = appleSignInShown();
+  const signingIn = signInShown() || appleIn;
   // Friends come and go and start or stop games: refresh while the Friends column is open (and on screen).
   const refreshFriends = () => rebuild("friends", friendsCategory);
   useEffect(() => {
@@ -2301,7 +2303,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
                 }}
               />
             )}
-            {signingIn && <SpotifySignIn input={signInInput} />}
+            {signingIn && (appleIn ? <AppleSignIn input={signInInput} /> : <SpotifySignIn input={signInInput} />)}
             {picking && <MusicPickScreen songs={picking} input={musicInput} close={() => setPicking(null)} remove={removeSongs} />}
             {asking && <ConfirmScreen text={confirm!.item.confirm!} yes={confirm!.yes} game={confirm!.game} />}
           </Stage>

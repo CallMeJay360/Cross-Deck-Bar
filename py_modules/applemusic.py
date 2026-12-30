@@ -196,18 +196,54 @@ def probe() -> list:
     return [{"url": url, **(value or {})} for url, value in _in_frames(js)]
 
 
-def open_signin() -> bool:
-    """Presses music.apple.com's Sign In."""
-    js = "(() => {" + _SHOWN + r"""const b = first('[data-testid="sign-in-button"]') || [...document.querySelectorAll('button')].find(e => shown(e) && /^sign in$/i.test(e.innerText.trim()));
+def _main_page():
+    return next((t for t in _targets() if t.get("type") == "page" and "music.apple.com" in t.get("url", "")), None)
+
+
+def _on_page(expression: str):
+    """In the player page's own world (MusicKit is there); None while there's no page."""
+    page = _main_page()
+    try:
+        return spotify._evaluate(page, expression, 8) if page else None
+    except (OSError, ValueError, RuntimeError):
+        return None
+
+
+def signed_in() -> bool:
+    return bool(_on_page("!!window.MusicKit?.getInstance?.()?.isAuthorized"))
+
+
+def open_signin() -> str:
+    """Apple's sign-in box, opened afresh: "signedin" if there's no need, "open" once pressed, "" if it couldn't be."""
+    click = "(() => {" + _SHOWN + r"""const b = first('[data-testid="sign-in-button"]') || [...document.querySelectorAll('button')].find(e => shown(e) && /^sign in$/i.test(e.innerText.trim()));
       b?.click(); return !!b; })()"""
-    return any(value for _, value in _in_frames(js))
+    loaded = "document.readyState === 'complete' && !!window.MusicKit?.getInstance?.()"
+    until = time.monotonic() + 40
+    fresh = False
+    while time.monotonic() < until:
+        if _on_page(loaded):
+            if signed_in():
+                return "signedin"
+            if not fresh:  # (whatever was left from an earlier go)
+                _on_page("window.__cdOld = 1; location.reload()")
+                fresh = True
+            elif not _on_page("!!window.__cdOld") and any(value for _, value in _in_frames(click)):
+                return "open"
+        time.sleep(1)
+    return ""
 
 
-def screen() -> str:
-    """The field Apple is asking for: "email", "password", "code", or "" (none)."""
-    js = "(() => {" + _SHOWN + "return ['code', 'password', 'email'].find(k => first(FIELDS[k])) || ''; })()"
+def screen() -> dict:
+    """The field Apple is asking for ("email", "password", "code" or ""), what it says is wrong, and if you're in.
+    Presses "Continue with Password" and "Trust" (this device) when those are what's asked."""
+    js = "(() => {" + _SHOWN + r"""const field = ['code', 'password', 'email'].find(k => first(FIELDS[k])) || '';
+      if (!field || field === 'email') { const b = [...document.querySelectorAll('button')].find(e => shown(e) && !e.disabled && /^(trust|(continue|sign in) with password)$/i.test(e.innerText.trim())); b?.click(); }
+      const wrong = first('#errMsg, .form-message.is-error, .signin-error, [role=alert]');
+      return { field, error: (wrong?.innerText || '').trim().slice(0, 200) }; })()"""
     found = [value for _, value in _in_frames(js) if value]
-    return next((k for k in ("code", "password", "email") if k in found), "")
+    fields = [v["field"] for v in found]
+    return {"field": next((k for k in ("code", "password", "email") if k in fields), ""),
+            "error": next((v["error"] for v in found if v["error"]), ""), "signedIn": signed_in()}
 
 
 def enter(field: str, text: str) -> bool:

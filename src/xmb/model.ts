@@ -83,7 +83,7 @@ import { allWallpapers, applyWallpaper, listedWallpapers, toggleListed } from ".
 import { MusicRoom, MovedTo, getSettings, Settings, ThemeKey, updateSettings } from "../settings";
 import { addMusicFolder, allSongs, coverOf, readCovers, readTags, removeMusicFolder, Song, tagsOf } from "../localMusic";
 import { hushMusic, nowPlaying, playSong, playSpotify } from "../player";
-import { appleState, installApple, openApple } from "../appleMusic";
+import { appleState, installApple, showAppleSignIn } from "../appleMusic";
 import { installSpotify, openSpotify, playlists, playlistTracks, showSignIn, spotifyState } from "../spotify";
 import { NO_COVER, songLength } from "./MusicScreens";
 import { albumTracks, Track } from "../soundtracks";
@@ -2222,7 +2222,7 @@ const installIt = {
   run: () => void installSpotify(),
 };
 
-/** Apple Music, under Spotify: ✕ asks to install Sidra, or starts it out of sight. */
+/** Apple Music, under Spotify: ✕ asks to install Sidra, or shows its sign-in. */
 function appleItem(): Item {
   const st = appleState();
   const sub = !st ? "Checking for Apple Music…" : st.installing ? "Installing Sidra…" : !st.installed ? (st.failed ? "Couldn't install it" : "Not installed") : st.running ? "Running out of sight" : st.starting ? "Starting…" : st.chosen ? "Your own program" : "Ready";
@@ -2236,7 +2236,7 @@ function appleItem(): Item {
       confirmNo: true as const,
       run: () => void installApple(),
     };
-  return { ...item, run: () => void openApple().then((ok) => !ok && sayDiscord("Apple Music couldn't be started")) };
+  return { ...item, run: () => showAppleSignIn(true) };
 }
 
 const note = (label: string): Item[] => [{ id: "sp-note", label, icon: "info" }];

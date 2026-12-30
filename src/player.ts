@@ -276,7 +276,7 @@ export function playApple(context: string, index: number, uri: string) {
   if (spotifyNow()?.paused === false) spotifyPause();
   const now = appleNow();
   if (now?.path === uri) return void (now.paused && appleToggle());
-  void playAppleTrack(context, index);
+  void playAppleTrack(context, index, uri);
 }
 
 /** Repeat, Shuffle and the volume (0-10), of whichever's playing. */

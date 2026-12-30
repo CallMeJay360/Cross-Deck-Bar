@@ -204,11 +204,11 @@ def _main_page():
     return next((t for t in _targets() if t.get("type") == "page" and "music.apple.com" in t.get("url", "")), None)
 
 
-def _on_page(expression: str):
+def _on_page(expression: str, timeout: float = 8):
     """In the player page's own world (MusicKit is there); None while there's no page."""
     page = _main_page()
     try:
-        return spotify._evaluate(page, expression, 8) if page else None
+        return spotify._evaluate(page, expression, timeout) if page else None
     except (OSError, ValueError, RuntimeError):
         return None
 
@@ -321,14 +321,27 @@ def tracks(uri: str):
     return _read(f"{_TRACKS}({json.dumps(m.group(1))}, {json.dumps(m.group(2))})") if m else None
 
 
-def play(context: str, index: int) -> bool:
-    """Plays a playlist or album from its `index`th song, so the rest follow."""
+# Apple's own "start at this place" sometimes starts at the top instead: the queue is filled, the song is found in it by
+# its id and gone to. One at a time: two presses close together mixed their queues up.
+_PLAY = r"""((kind, id, index, track) => { const go = async () => { const k = MusicKit.getInstance();
+    const where = () => (k.queue?.items || []).findIndex(x => x.id === track);
+    if (window.__cdQueue !== id || where() < 0) { await k.setQueue({ [kind]: id }); window.__cdQueue = id; }
+    let at = where();
+    if (at < 0) at = index;
+    if (at >= (k.queue?.items || []).length) return false;
+    await k.changeToMediaAtIndex(at);
+    if (k.playbackState !== 2) await k.play();
+    return true; };
+  return (window.__cdPlaying = (window.__cdPlaying || Promise.resolve()).catch(() => {}).then(go)); })"""
+
+
+def play(context: str, index: int, track: str = "") -> bool:
+    """Plays a playlist or album from one of its songs, so the rest follow."""
     m = re.fullmatch(_LIST, context or "")
     if not m:
         return False
-    return bool(_on_page(f"""(async () => {{ const k = MusicKit.getInstance();
-      await k.setQueue({{ [{json.dumps(m.group(1))}]: {json.dumps(m.group(2))}, startWith: {int(index)}, startPlaying: true }});
-      await k.play(); return true; }})()"""))
+    args = [m.group(1), m.group(2), int(index), str(track).removeprefix("apple:track:")]
+    return bool(_on_page(f"{_PLAY}(...{json.dumps(args)})", 25))
 
 
 def control(action: str, value: int = 0) -> bool:

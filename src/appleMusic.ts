@@ -181,9 +181,9 @@ export const appleRepeat = () => void control("repeat", state?.repeat === "off" 
 export const appleShuffle = () => void control("shuffle", state?.shuffle ? 0 : 1);
 export const appleVolume = (percent: number) => void control("volume", Math.max(0, Math.min(100, percent)));
 
-export async function playAppleTrack(context: string, index: number) {
+export async function playAppleTrack(context: string, index: number, uri: string) {
   dismissed = false;
-  await ask("play", context, index);
+  await ask("play", context, index, uri);
   await refreshApple();
 }
 

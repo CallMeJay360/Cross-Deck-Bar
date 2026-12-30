@@ -33,7 +33,7 @@ function glide() {
   if (gliding) requestAnimationFrame(glide);
 }
 window.addEventListener("message", function (e) {
-  if (e.source !== window.parent || !e.data || e.data.type !== "xmb-nudge") return;
+  if (!e.data || e.data.type !== "xmb-nudge") return;  // (sent by another of Steam's windows than the parent)
   if (e.data.dx) tx = on(tx, 0.14 * e.data.dx, "x");
   if (e.data.dy) ty = on(ty, 0.1 * e.data.dy, "y");
   if (!gliding) { gliding = true; requestAnimationFrame(glide); }

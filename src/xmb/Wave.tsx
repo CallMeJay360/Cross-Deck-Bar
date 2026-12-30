@@ -6,7 +6,7 @@ import { activeTheme, Assets, sceneDrawn, stagedTheme, useThemes } from "../them
 import { onScreen } from "./common";
 import { brightnessOf, fadesToBlack, rgb, themeColor } from "./theme";
 import { LAUNCH_BLACK_MS, LAUNCH_SPARKS_MS } from "../launch";
-import { activeWallpaper, onNudge, useWallpapers, Wallpaper } from "../wallpapers";
+import { activeWallpaper, onNudge, refreshWallpapers, useWallpapers, Wallpaper } from "../wallpapers";
 
 /**
  * The background of every XMB screen: the wave in the user's theme colour, or an installed theme's.
@@ -151,18 +151,40 @@ function WallpaperView({ wallpaper, still, gone }: { wallpaper: Wallpaper; still
       doc.removeEventListener("visibilitychange", look);
     };
   }, []);
+  // Put up only once its server answers: while the plugin is restarting (an update) there's nobody there, and the frame
+  // would show the browser's error face. The listing is read again meanwhile, for the address it moves to.
+  const [ready, setReady] = useState("");
+  useEffect(() => {
+    if (!seen) return setReady("");
+    let live = true;
+    let again: ReturnType<typeof setTimeout>;
+    const ask = () =>
+      fetch(wallpaper.url, { method: "HEAD", mode: "no-cors" }).then(
+        () => live && setReady(wallpaper.url),
+        () => {
+          if (!live) return;
+          void refreshWallpapers();
+          again = setTimeout(ask, 2000);
+        },
+      );
+    void ask();
+    return () => {
+      live = false;
+      clearTimeout(again);
+    };
+  }, [wallpaper.url, seen]);
   useEffect(() => {
     const v = video.current;
     if (!v) return;
     if (still || !seen) v.pause();
     else void v.play().catch(() => {});
-  }, [still, seen, wallpaper.url]);
+  }, [still, seen, ready]);
   const style = { position: "absolute", inset: 0, width: "100%", height: "100%", border: 0, pointerEvents: "none" } as const;
   return (
     <div ref={root} style={{ position: "absolute", inset: 0 }}>
-      {wallpaper.type === "video" ? (
+      {ready !== wallpaper.url ? null : wallpaper.type === "video" ? (
         <video ref={video} src={wallpaper.url} muted loop playsInline style={{ ...style, objectFit: "cover" }} />
-      ) : gone || !seen ? null : (
+      ) : gone ? null : (
         <iframe ref={page} src={wallpaper.url} tabIndex={-1} sandbox="allow-scripts allow-same-origin" style={style} />
       )}
     </div>

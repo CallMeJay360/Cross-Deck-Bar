@@ -5,6 +5,7 @@ import { tagsOf, readTags } from "./localMusic";
 import { audioUrl, setMusicBlocked } from "./music";
 import { getSettings, updateSettings } from "./settings";
 import { signal } from "./signal";
+import { onApple } from "./appleMusic";
 import { closeSpotify, leaveSpotify, onSpotify, playSpotifyTrack, SpotifyTrack, spotifyNow, spotifyPause, spotifyProgress, spotifyRepeat, spotifyShuffle, spotifySkip, spotifyState, spotifyStop, spotifyToggle, spotifyVolume } from "./spotify";
 
 export interface Entry {
@@ -51,6 +52,7 @@ function urlFor(path: string): Promise<string> {
 }
 
 // Spotify's changes are the player's too: while the XMB plays nothing of its own, what's shown is Spotify's.
+onApple(() => notify()); // (the Music column shows its state too)
 let spotifySounding = false;
 onSpotify(() => {
   const sounding = !playing && spotifyNow()?.paused === false;

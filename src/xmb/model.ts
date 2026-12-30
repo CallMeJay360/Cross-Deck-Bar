@@ -83,6 +83,7 @@ import { allWallpapers, applyWallpaper, listedWallpapers, toggleListed } from ".
 import { MusicRoom, MovedTo, getSettings, Settings, ThemeKey, updateSettings } from "../settings";
 import { addMusicFolder, allSongs, coverOf, readCovers, readTags, removeMusicFolder, Song, tagsOf } from "../localMusic";
 import { hushMusic, nowPlaying, playSong, playSpotify } from "../player";
+import { appleState, installApple, openApple } from "../appleMusic";
 import { installSpotify, openSpotify, playlists, playlistTracks, showSignIn, spotifyState } from "../spotify";
 import { NO_COVER, songLength } from "./MusicScreens";
 import { albumTracks, Track } from "../soundtracks";
@@ -183,6 +184,7 @@ export interface Item {
   song?: string; // one of your own songs: its "artist / album", over its title, its cover large while selected
   player?: true; // a song to play here: ✕ brings up the music's control panel with it
   spotify?: true; // Spotify itself: △ has Choose Executable and Delete
+  apple?: true; // Apple Music: △ likewise
   playing?: "on" | "paused"; // what's playing: the broken ring, its album over its title (✕: the small control panel)
   run?: () => void;
   ownSound?: true; // what running it opens makes its own sound (a second from the XMB would be a double click)
@@ -2220,6 +2222,23 @@ const installIt = {
   run: () => void installSpotify(),
 };
 
+/** Apple Music, under Spotify: ✕ asks to install Sidra, or opens it on screen to sign in and play. */
+function appleItem(): Item {
+  const st = appleState();
+  const sub = !st ? "Checking for Apple Music…" : st.installing ? "Installing Sidra…" : !st.installed ? (st.failed ? "Couldn't install it" : "Not installed") : st.chosen ? "Your own program" : "Opens in Sidra";
+  const item: Item = { id: "apple-music", label: "Apple Music", sub, icon: "appleMusic", apple: true };
+  if (!st || st.installing) return { ...item, ownSound: true, run: () => {} };
+  if (!st.installed)
+    return {
+      ...item,
+      confirm: "Apple Music needs Sidra, a free app from an untrusted source outside the Discover Store.\nInstall it? (Or choose No, then △ > Choose Executable to use your own.)",
+      confirmScreen: true,
+      confirmNo: true as const,
+      run: () => void installApple(),
+    };
+  return { ...item, run: () => void openApple().then((ok) => !ok && sayDiscord("Apple Music couldn't be started")) };
+}
+
 const note = (label: string): Item[] => [{ id: "sp-note", label, icon: "info" }];
 
 /** Liked Songs and your playlists and albums, each a folder; before that, what's in the way. */
@@ -2259,6 +2278,7 @@ export const musicCategory = (listening: Item[] = movedItems("music")): Category
   items: [
     ...nowPlayingItem(),
     spotifyItem(),
+    appleItem(),
     ...songFolders(),
     ...(musicView().group === "all" && allSongs().length ? [] : steamFolder()),
     ...listening,

@@ -213,6 +213,9 @@ export function collections(): Collection[] {
   }, []);
 }
 
+/** A game or app by its id, if Steam lists it. */
+export const appById = (appid: number): Game | undefined => safe<Game | undefined>(() => { const a = appStore?.GetAppOverviewByAppID?.(appid); return a ? toGame(a) : undefined; }, undefined);
+
 /** Starts a game; false if it couldn't be (its page is opened instead). */
 export function launchGame(g: Game): boolean {
   musicStop();

@@ -2,6 +2,10 @@
 
 On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCallum. By CallMeJay, made with help from Claude.
 
+## Unreleased
+
+- **Apple Music** is in **Music**, under Spotify. **✕** asks before installing **Sidra**, a free app from outside the Discover store, then opens it on screen, as a game called Apple Music, to sign in and play. **△** on it has **Close**, **Choose Executable** (a program of your own) and **Delete**. It needs an Apple Music subscription and hasn't been tried with one. The XMB's own player doesn't show or control it.
+
 ## 1.0.8
 
 - **Spotify** is in **Music**, above your folders. **✕** offers to install it from the Discover store if you don't have it (then starts it), shows its sign-in QR code to scan with your phone, or opens Liked Songs, your playlists and albums; songs play with the XMB's own player while Spotify stays out of sight. It closes, and your own music stops, when you turn the plugin off, switch account, or go to Desktop Mode, and makes room, as your own music does, for a video or when you ring someone (**Video Music Volume Control**). **△** on it has **Close** (while it's running; **△** on the player, or **□** on its control panel, does the same), **Choose Executable** (a program or desktop shortcut of your own) and **Delete** (which also signs you out), and you can sort and group your music from it (**△** or **□**).

@@ -13,6 +13,9 @@ const ID = "cross-deck-bar-launch-cover";
 const STEAM_APPID = 769;
 const LOOK_MS = 200;
 const SHOW_MS = 30; // (whether it's seen: looked at more often)
+// A window up this long: the cover's off till there's none again. Left behind the window, a pop-up (a message's) brings
+// Big Picture in front of the game, the cover with it: a black screen, or a flash of one.
+const BEHIND_MS = 1000;
 const IN_MS = 20000; // the game's own window in front this long: it's in
 const BARE_MS = 30000; // Big Picture in front this long: whatever Steam has there is shown
 const MOST_MS = 5 * 60000;
@@ -22,21 +25,6 @@ const LAUNCHERS = new Set(["upc.exe", "ubisoftconnect.exe", "eadesktop.exe", "ep
 
 let drop = () => {};
 let seen = false; // the XMB's been over this game while it came
-let covered = 0; // the game the cover's for
-const POPUP_AFTER_MS = 1000; // (its fade out)
-let popupTill = 0; // one of Steam's pop-ups is up till then
-
-/**
- * One of Steam's pop-ups is about to show (notifications.tsx). Over a game it brings Big Picture in front of the game's
- * window, the cover with it: a black screen (the first message after starting a game). Out of its way while it's up.
- */
-export function popupComing(ms: number) {
-  popupTill = Math.max(popupTill, Date.now() + ms + POPUP_AFTER_MS);
-  const cover = page()?.getElementById(ID);
-  if (cover && underPopup()) cover.style.display = "none";
-}
-// (with no window there's nothing behind it to show: it stays)
-const underPopup = (): boolean => Date.now() < popupTill && hasWindow(covered);
 /**
  * The XMB's about to be drawn over the game: the cover out of its way before that's painted. And from then on it isn't put
  * back over a window, or it's a black flash on the next opening (seen on device 2026-12).
@@ -101,10 +89,13 @@ export function coverTillGame(appid: number) {
   cover.style.cssText = "position:fixed;inset:0;background:#000;z-index:2147483000;pointer-events:none";
   doc.body.appendChild(cover);
   seen = false;
-  covered = appid;
+  let windowFrom = 0; // since when the game has had a window
   const show = setInterval(() => {
+    const window = hasWindow(appid);
+    windowFrom = window ? windowFrom || Date.now() : 0;
+    const up = window && (seen || Date.now() - windowFrom > BEHIND_MS);
     // (not out of the way till what takes its place is drawn, or Steam's page is seen between)
-    cover.style.display = menuOpen() || (inGameOpen() && drawnNow()) || (seen && hasWindow(appid)) || underPopup() ? "none" : "";
+    cover.style.display = menuOpen() || (inGameOpen() && drawnNow()) || up ? "none" : "";
   }, SHOW_MS);
   const from = Date.now();
   let front = { appid: STEAM_APPID, exe: "" };

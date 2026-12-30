@@ -2723,7 +2723,7 @@ function PictureGrid({ items, sel, motion }: { items: Item[]; sel: number; motio
               overflow: "hidden",
               background: "rgba(0,0,0,.35)",
               border: on ? "2px solid rgba(255,255,255,.85)" : "1px solid rgba(255,255,255,.35)",
-              boxShadow: on ? `${BOX_GLOW}, 0 4px 14px rgba(0,0,0,.5)` : "0 3px 10px rgba(0,0,0,.4)",
+              boxShadow: on ? `${pictureGlow().tile}, 0 4px 14px rgba(0,0,0,.5)` : "0 3px 10px rgba(0,0,0,.4)",
               opacity: on ? 1 : 0.85,
             }}
           >
@@ -2898,8 +2898,8 @@ function Row({
               borderRadius: (isGame ? 3 : 2) / scale,
               // (a cover's shadow follows its shape, for a picture that's see-through: the padlock's glass tile)
               ...(isGame
-                ? { boxShadow: on ? BOX_GLOW : `0 ${2 / scale}px ${8 / scale}px rgba(0,0,0,.4)` }
-                : { filter: on ? COVER_GLOW : `drop-shadow(0 ${2 / scale}px ${4 / scale}px rgba(0,0,0,.4))` }),
+                ? { boxShadow: on ? pictureGlow().box : `0 ${2 / scale}px ${8 / scale}px rgba(0,0,0,.4)` }
+                : { filter: on ? pictureGlow().cover : `drop-shadow(0 ${2 / scale}px ${4 / scale}px rgba(0,0,0,.4))` }),
             }}
             fallback={<GameTile name={item.label} />}
           />
@@ -3956,10 +3956,22 @@ function ColourPanel({ entries, sel, swatch }: { entries: PanelEntry[]; sel: num
   );
 }
 
-// The selected picture's glow. A plain blur fades to half at a rectangle's corners (they looked cut off on black), so
-// it's spread past the picture first; see-through covers, whose glow follows their shape, get a tight one under the wide.
-const BOX_GLOW = "0 0 24px 8px rgba(255,255,255,.23)";
-const COVER_GLOW = "drop-shadow(0 0 4px rgba(255,255,255,.35)) drop-shadow(0 0 12px rgba(255,255,255,.3))";
+// The selected picture's glow (Theme Settings > Icon Glow Size). A plain blur fades to half at a rectangle's corners, so
+// "bright" spreads it past the picture first; see-through covers, whose glow follows their shape, get a tight one under
+// the wide. `tile`: a picture in the screenshots' grid; `box`: a game's in the list; `cover`: another in the list.
+const PICTURE_GLOW = {
+  default: {
+    tile: "0 0 22px rgba(255,255,255,.35)",
+    box: "0 0 24px rgba(255,255,255,.35)",
+    cover: "drop-shadow(0 0 12px rgba(255,255,255,.35))",
+  },
+  bright: {
+    tile: "0 0 24px 8px rgba(255,255,255,.23)",
+    box: "0 0 24px 8px rgba(255,255,255,.23)",
+    cover: "drop-shadow(0 0 4px rgba(255,255,255,.35)) drop-shadow(0 0 12px rgba(255,255,255,.3))",
+  },
+};
+const pictureGlow = () => PICTURE_GLOW[getSettings().pictureGlow] ?? PICTURE_GLOW.default;
 
 const LIST_STEP = 27; // between names in a plain list (measured from the PS3's Theme list)
 const LIST_IMG = 24;

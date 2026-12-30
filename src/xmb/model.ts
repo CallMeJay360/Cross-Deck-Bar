@@ -646,6 +646,12 @@ const themeFolder: Item = {
         on: "On",
       }),
     ),
+    plainItem(
+      settingItem("th-glow", "Icon Glow Size", "How far a picture's glow reaches.", "pictureGlow", {
+        default: "Standard",
+        bright: "Brighter",
+      }),
+    ),
   ],
 };
 

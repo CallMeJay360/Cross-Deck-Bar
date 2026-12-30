@@ -17,7 +17,7 @@ export const NO_COVER = `data:image/svg+xml,${encodeURIComponent(
 )}`;
 
 /** A length as the PS3 wrote one: 3'56''. */
-export const songLength = (s: number) => (s ? `${Math.floor(s / 60)}'${String(s % 60).padStart(2, "0")}''` : "");
+export const songLength = (s: number) => (s ? `${Math.floor(s / 60)}'${String(Math.floor(s % 60)).padStart(2, "0")}''` : ""); // (Apple's and Spotify's come in thousandths)
 
 export type TagField = "title" | "album" | "artist" | "genre" | "date" | "disc" | "track";
 

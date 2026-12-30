@@ -434,16 +434,18 @@ const GLYPHS: Record<Exclude<IconName, "setting">, JSX.Element> = {
   musicFolder: <path fill="currentColor" d="M8 14h18l5 6h25v34H8zM14 26v22h36V26z" />,
   // (Spotify's mark, white like the rest: its three arcs cut out of the disc)
   appleMusic: (
+    // (in its own colours, not the menu's white)
     <>
-      <mask id="xmb-apple">
-        <rect width="64" height="64" fill="#fff" />
-        <g fill="#000">
-          <path d="M25 19 47 14v27h-4V23l-14 3.2V45h-4z" />
-          <ellipse cx="22.5" cy="45.5" rx="6.5" ry="5" />
-          <ellipse cx="40.5" cy="41.5" rx="6.5" ry="5" />
-        </g>
-      </mask>
-      <rect x="6" y="6" width="52" height="52" rx="12" mask="url(#xmb-apple)" />
+      <linearGradient id="xmb-apple" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#fb5c74" />
+        <stop offset="1" stopColor="#fa233b" />
+      </linearGradient>
+      <rect x="6" y="6" width="52" height="52" rx="12" fill="url(#xmb-apple)" stroke="none" />
+      <path
+        fill="#fff"
+        stroke="none"
+        d="M24.4 19.2c0-1.1.5-1.7 1.6-1.9l16.6-3.4c.9-.2 1.4.4 1.4 1.3V40c0 2.9-1.8 5.1-4.8 5.7-3.1.7-5.6-.9-5.9-3.5-.3-2.5 1.2-4.6 3.9-5.2l3-.6c.8-.2 1.2-.7 1.2-1.5V23.6c0-.8-.5-1.2-1.3-1l-12.5 2.6c-.7.1-.9.5-.9 1.2v17.2c0 2.9-1.8 5.1-4.8 5.7-3.1.7-5.6-.9-5.9-3.5-.3-2.5 1.2-4.6 3.9-5.2l3-.6c.9-.2 1.5-.8 1.5-1.7z"
+      />
     </>
   ),
   spotify: (

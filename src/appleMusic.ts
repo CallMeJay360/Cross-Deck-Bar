@@ -222,10 +222,15 @@ function read<T>(key: string, what: string, ...args: unknown[]): Read<T> {
       entry.value = value;
       changes.notify();
     };
-    ask<T[] | null>(what, ...args).then(
-      (r) => done(r ?? "failed"),
-      () => done("failed"),
-    );
+    // (just after Sidra starts, Apple's page isn't ready to be asked: tried for a while before "couldn't be read")
+    void (async () => {
+      for (let i = 0; i < 8; i++) {
+        const r = await ask<T[] | null>(what, ...args).catch(() => null);
+        if (r) return done(r);
+        await pause(2500);
+      }
+      done("failed");
+    })();
   }
   return lists.get(key)!.value as Read<T>;
 }

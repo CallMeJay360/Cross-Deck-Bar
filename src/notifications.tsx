@@ -4,6 +4,7 @@
 import { afterPatch } from "@decky/ui";
 import { CSSProperties, ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { timeToast } from "./bannerTime";
+import { popupComing } from "./launchCover";
 import { fromDiscord, offerView, viewOf } from "./bannerView";
 import { discordPath } from "./discord";
 import friendsPng from "./icons/friends.png";
@@ -217,6 +218,11 @@ function FromSteam({ type, data, children }: { type: number; data: any; children
 
 const global = () => globalThis as any;
 
+/** The launch cover out of a pop-up's way. */
+function uncoverFor(toast: any) {
+  if (toast) popupComing(Number(toast.nToastDurationMS) || 5000);
+}
+
 /** Whether pop-ups are the PS3's now: its own switch, and the plugin's. */
 const banners = () => getSettings().enabled && getSettings().ps3Notifications;
 const BOTTOM_RIGHT = 3; // where Steam itself has its pop-ups
@@ -324,6 +330,7 @@ export function patchNotifications(): () => void {
         wrap(store, "DispatchNextToast", (original) => function (this: any, ...a: any[]) {
           place();
           if (banners()) timeToast(this.m_rgNotificationToasts?.[0]); // (the one it's about to show)
+          uncoverFor(this.m_rgNotificationToasts?.[0]);
           return original.apply(this, a);
         }),
       );
@@ -332,6 +339,7 @@ export function patchNotifications(): () => void {
         wrap(store, "PopNextToastNotification", (original) => function (this: any, ...a: any[]) {
           const toast = original.apply(this, a);
           if (banners() && a[0]) timeToast(toast);
+          if (a[0]) uncoverFor(toast);
           return toast;
         }),
       );

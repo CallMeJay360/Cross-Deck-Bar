@@ -4,6 +4,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## Unreleased
 
+- **Spotify** and **Apple Music** say under their names whether each is running.
 - Selecting a **Spotify** or **Apple Music** song no longer opens the control panel. **Settings > Music Settings > Spotify and Apple Music Controls** brings it back.
 - **Apple Music** is in **Music**, under Spotify. **✕** asks before installing **Sidra**, a free app from outside the Discover store, then shows its sign-in on the XMB: email address, password and verification code, typed into Apple's own page in Sidra, which stays out of sight. Signed in, your playlists and albums are folders, and songs play with the XMB's own player. A song Apple Music doesn't offer is dimmed. **△** on it has **Close**, **Choose Executable** (a program of your own) and **Delete**. It needs an Apple Music subscription and hasn't been tried with one.
 

@@ -2210,7 +2210,7 @@ function spotifyItem(): Item {
           ? "Sign in"
           : st.starting
             ? "Starting Spotify…"
-          : "Playlists and Liked Songs";
+          : `Playlists and Liked Songs  ·  ${st.running ? "Running" : "Not running"}`;
   const item: Item = { id: "spotify", label: "Spotify", sub, icon: "spotify", spotify: true };
   // (installing: it sits there till it's done, ✕ doing nothing, the clock going round)
   if (st?.installing) return { ...item, ownSound: true, run: () => {} };
@@ -2229,7 +2229,7 @@ const installIt = {
 /** Apple Music, under Spotify: ✕ asks to install Sidra, or shows its sign-in. */
 function appleItem(): Item {
   const st = appleState();
-  const sub = !st ? "Checking for Apple Music…" : st.installing ? "Installing Sidra…" : !st.installed ? (st.failed ? "Couldn't install it" : "Not installed") : st.starting ? "Starting…" : getSettings().appleSignedIn ? "Playlists and albums" : "Sign in";
+  const sub = !st ? "Checking for Apple Music…" : st.installing ? "Installing Sidra…" : !st.installed ? (st.failed ? "Couldn't install it" : "Not installed") : st.starting ? "Starting…" : getSettings().appleSignedIn ? `Playlists and albums  ·  ${st.running ? "Running" : "Not running"}` : "Sign in";
   const item: Item = { id: "apple-music", label: "Apple Music", sub: `Experimental  ·  ${sub}`, icon: "appleMusic", apple: true };
   if (!st || st.installing) return { ...item, ownSound: true, run: () => {} };
   if (!st.installed)

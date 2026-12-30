@@ -6,6 +6,8 @@ import { useEffect, useState } from "react";
 import type { Trophy } from "./library";
 import { ask } from "./profile";
 
+declare const SteamClient: any;
+
 export interface Count {
   got: number;
   total: number;
@@ -139,4 +141,43 @@ export function useUnlocks(friend: string, appid: number, mine: Trophy[] | null)
     };
   }, [id, !!mine?.length]);
   return theirs;
+}
+
+export interface GameFriend {
+  steamid: string;
+  count: Count | null; // (null: their profile doesn't show it)
+}
+
+// (Trophy Collection's "Compare with Friends", asked of the XMB, which shows it)
+let show: ((appid: number, name: string) => void) | null = null;
+export const compareWithFriends = (appid: number, name: string) => show?.(appid, name);
+export function onCompareWithFriends(cb: NonNullable<typeof show>) {
+  show = cb;
+  return () => void (show === cb && (show = null));
+}
+
+/** The friends who have or have played a game (as Steam says), with how many of its trophies each has. */
+export function useGameFriends(appid: number): GameFriend[] | "error" | null {
+  const [friends, setFriends] = useState<GameFriend[] | "error" | null>(null);
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const ids: string[] = await SteamClient.Apps.GetFriendsWhoPlay(appid);
+      return Promise.all(
+        ids.map(async (steamid): Promise<GameFriend> => {
+          const a = (await progress(steamid, [appid]).catch(() => null))?.get(appid);
+          return { steamid, count: a?.total ? { got: a.unlocked ?? 0, total: a.total } : null };
+        }),
+      );
+    })()
+      .then((f) => live && setFriends(f))
+      .catch((e) => {
+        console.warn("[DeckyXMB] friends with the game not read", e);
+        if (live) setFriends("error");
+      });
+    return () => {
+      live = false;
+    };
+  }, [appid]);
+  return friends;
 }

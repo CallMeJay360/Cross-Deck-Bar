@@ -1,11 +1,12 @@
-// Compare Trophies, from a friend's card: the games you both own that have them, then one game's trophies with a column
+// Compare Trophies: from a friend's card, the games you both own that have them; from a game in Trophy Collection, the
+// friends who have it. Then one game's trophies with a column
 // for each of you (laid out as the PS3's). Over the XMB, which passes what's pressed on to `input`.
 import { GamepadButton } from "@decky/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { refreshCardStats, useCardStats } from "../cardStats";
-import { SharedGame, useShared, useUnlocks } from "../compare";
+import { SharedGame, useGameFriends, useShared, useUnlocks } from "../compare";
 import { formatDateTime } from "../datetime";
-import { Friend, friendMiniProfile, myMiniProfile } from "../friends";
+import { Friend, friendMiniProfile, loadFriends, myMiniProfile } from "../friends";
 import { gameByAppid, lastTrophies, loadTrophies, sortTrophies, Trophy, TROPHY_SORTS } from "../library";
 import { updateSettings, useSettings } from "../settings";
 import { playSound } from "../sound";
@@ -196,6 +197,110 @@ export function CompareScreen({ me, friend, input, close }: { me: Friend; friend
   );
 }
 
+/** Trophy Collection's "Compare with Friends": who of your friends has the game, then its trophies against theirs. */
+export function FriendsCompareScreen({ me, game, input, close }: { me: Friend; game: { appid: number; name: string }; input: { current: MenuInput | undefined }; close: () => void }) {
+  const found = useGameFriends(game.appid);
+  const [sel, setSel] = useState(0);
+  const [open, setOpen] = useState<Friend | null>(null);
+  const known = useMemo(() => new Map(loadFriends().map((f) => [f.steamid, f])), []);
+  // (most trophies first, as you'd look for who's ahead; those who don't show theirs last)
+  const list = useMemo(
+    () =>
+      (Array.isArray(found) ? found : [])
+        .flatMap((f) => (known.has(f.steamid) ? [{ friend: known.get(f.steamid)!, count: f.count }] : []))
+        .sort((a, b) => (b.count?.got ?? -1) - (a.count?.got ?? -1) || a.friend.name.localeCompare(b.friend.name)),
+    [found, known],
+  );
+  const move = (to: number) => {
+    const n = Math.max(0, Math.min(list.length - 1, to));
+    if (n !== sel) {
+      setSel(n);
+      playSound("move");
+    }
+  };
+  if (!open) {
+    input.current = {
+      dir: (e) => {
+        consume(e);
+        const b = e.detail?.button;
+        if (b === GamepadButton.DIR_DOWN) move(sel + 1);
+        else if (b === GamepadButton.DIR_UP) move(sel - 1);
+      },
+      down: (e) => {
+        const b = e.detail?.button;
+        if (b !== GamepadButton.BUMPER_LEFT && b !== GamepadButton.BUMPER_RIGHT) return;
+        consume(e);
+        move(sel + (b === GamepadButton.BUMPER_RIGHT ? GAMES.shown : -GAMES.shown));
+      },
+      ok: (e) => {
+        consume(e);
+        if (!list[sel]) return;
+        playSound("open");
+        setOpen(list[sel].friend);
+      },
+      options: consume,
+      back: (e) => {
+        consume(e);
+        playSound("back");
+        close();
+      },
+    };
+  }
+  if (open) return <OneGame me={me} friend={open} game={game} input={input} close={() => setOpen(null)} />;
+
+  const top = topOf(sel, list.length, GAMES.shown);
+  return (
+    <div className="xmb-wait" style={{ position: "absolute", inset: 0 }}>
+      <At x={LEFT} y={62} w={WIDTH - 250} size={32}>
+        Compare with Friends
+      </At>
+      <At x={LEFT} y={110} w={WIDTH - 250} dim>
+        {game.name}
+      </At>
+      <div style={{ position: "absolute", left: LEFT + WIDTH - 208, top: 44, width: 208, height: 97, borderRadius: 3, overflow: "hidden", boxShadow: "0 2px 12px rgba(0,0,0,.5)" }}>
+        <FallbackImg srcs={art(game.appid)} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+      </div>
+      {rule(152)}
+      {found === null && <Message top={GAMES.top} text="Looking for friends with this game…" />}
+      {found === "error" && <Message top={GAMES.top} text="Steam couldn't say which friends have it. Try again in a moment." />}
+      {Array.isArray(found) && !list.length && <Message top={GAMES.top} text="None of your friends have this game." />}
+      {list.slice(top, top + GAMES.shown).map(({ friend: f, count }, k) => {
+        const y = GAMES.top + k * GAMES.row;
+        return (
+          <div key={f.steamid}>
+            <div style={{ position: "absolute", left: LEFT, width: WIDTH, top: y, height: GAMES.row - 2, boxSizing: "border-box", ...lit(top + k === sel) }} />
+            <div style={{ position: "absolute", left: LEFT + 20, top: y + 9, width: 50, height: 50, borderRadius: 5, overflow: "hidden", boxShadow: "0 2px 6px rgba(0,0,0,.5)" }}>
+              <FallbackImg srcs={[f.avatarFull, f.avatar].filter(Boolean)} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+            </div>
+            <At x={LEFT + 90} y={y + 20} w={THEIRS - LEFT - 110} size={20}>
+              {f.name}
+            </At>
+            {count ? (
+              <>
+                <At x={THEIRS - 40} y={y + 11}>
+                  {count.got} <span style={{ opacity: 0.55 }}>/ {count.total}</span>
+                </At>
+                <Bar x={THEIRS - 40} y={y + 42} width={160} pct={percent(count.got, count.total)} />
+                <At x={THEIRS + 128} y={y + 36} size={14}>
+                  {percent(count.got, count.total)}%
+                </At>
+              </>
+            ) : (
+              <At x={THEIRS - 40} y={y + 22} size={15} dim>
+                Not shown
+              </At>
+            )}
+          </div>
+        );
+      })}
+      <Hints>
+        <Hint b="face-dn">Compare</Hint>
+        <Hint b="face-rt">Back</Hint>
+      </Hints>
+    </div>
+  );
+}
+
 interface Line {
   id: string;
   tier: Tier;
@@ -210,7 +315,7 @@ interface Line {
   their: number | null; // when they earned it (0: earned, no date; null: not)
 }
 
-function OneGame({ me, friend, game, input, close }: { me: Friend; friend: Friend; game: SharedGame; input: { current: MenuInput | undefined }; close: () => void }) {
+function OneGame({ me, friend, game, input, close }: { me: Friend; friend: Friend; game: { appid: number; name: string }; input: { current: MenuInput | undefined }; close: () => void }) {
   const [mine, setMine] = useState<Trophy[] | null | "error">(null);
   const theirs = useUnlocks(friend.steamid, game.appid, Array.isArray(mine) ? mine : null);
   const [s] = useSettings();

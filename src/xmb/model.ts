@@ -9,6 +9,7 @@ import { callAccount, call as ringSteam, canInviteToGame, inviteToGame, leaveRoo
 import { allFriends, discordOn, discordReady, discordStarting, FRIEND_SORTS, hasDiscordFriends, openCallView, openDiscordChat, refreshDiscordFriends, turnDiscord } from "../discordFriends";
 import { isLive, leaveCall, onDiscordCallWith, ringDiscord, watchCalls } from "../partyCalls";
 import { ChatEntry, clearInbox, dismissNotice, InboxEntry, loadChats, loadInbox, openChat } from "../inbox";
+import { compareWithFriends } from "../compare";
 import { askNewCollection } from "../collectionActions";
 import { Friend, loadMe, MY_STATUSES, myStatus, friendJoin, openFriendGame, openProfile, setMyStatus } from "../friends";
 import {
@@ -1496,6 +1497,8 @@ function collectionGameOptions(g: Game): Action[] {
   const hidden = trophyGameHidden(g.appid);
   const show = getSettings().trophyShowHidden;
   return [
+    // (Steam knows nothing of friends' for non-Steam games)
+    ...(g.appid < 0x80000000 ? [{ id: "compare", label: "Compare with Friends", icon: "users" as IconName, run: () => compareWithFriends(g.appid, g.name) }] : []),
     hidden
       ? {
           id: "unhide",

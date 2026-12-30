@@ -712,6 +712,7 @@
   const shared = games.filter((g) => g.appid < 0x80000000).slice(0, 12).map((g, i) => ({ appid: g.appid, name: g.display_name, mine: { got: i === 1 ? 18 : (i * 5) % 17, total: 18 }, theirs: { got: i === 2 ? 18 : (i * 7) % 13, total: 18 }, played: 1000 - i }));
   localStorage.setItem("DeckyXMB.compare", JSON.stringify({ [String(76561197960265728n + 1n)]: { at: Date.now(), data: shared } }));
   localStorage.removeItem("DeckyXMB.compareUnlocks");
+  window.__friendsWhoPlay = () => [1, 3, 4, 5].map((i) => window.friendStore.allFriends[i].steamid64 ?? window.friendStore.allFriends[i].persona.m_steamid.ConvertTo64BitString());
   mockBackend.get_friend_trophies = () => ({ unlocked: Object.fromEntries([0, 1, 2, 4, 6, 9, 12].map((n) => ["ACH_" + n, 1750000000 + n * 86400])) });
 
   // Each game's details: here only the room it takes (Delete's question says how much).
@@ -778,6 +779,7 @@
       CancelGameAction: () => toast("CancelGameAction()"),
       LoadEula: async () => [{ id: "eula_0", url: "http://preview.invalid/eula/0", version: 1 }],
       MarkEulaAccepted: (a, id, v) => toast("MarkEulaAccepted(" + a + ")"),
+      GetFriendsWhoPlay: async () => window.__friendsWhoPlay(),
       GetMyAchievementsForApp: async (appid) => {
         await new Promise((r) => setTimeout(r, 250));
         if (appid >= 0x80000000) return { result: 1, data: { rgAchievements: [] } }; // (Steam has none for non-Steam games)

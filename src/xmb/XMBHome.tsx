@@ -25,7 +25,8 @@ import { inboxChanged, loadInbox, mailFrom, openChat, useInbox } from "../inbox"
 import { CardStats, refreshCardStats, useCardStats } from "../cardStats";
 import { accountOf, waitingFrom } from "../discordInbox";
 import { ChatScreen } from "./ChatScreen";
-import { CompareScreen } from "./CompareScreen";
+import { CompareScreen, FriendsCompareScreen } from "./CompareScreen";
+import { onCompareWithFriends } from "../compare";
 import { discordPath } from "../discord";
 import { PROFILE_COLOURS, refreshFriendProfile, refreshProfile, useFriendProfile, useProfile } from "../profile";
 import {
@@ -405,7 +406,16 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
     [],
   );
   const [adding, setAdding] = useState(false); // Add Friend
-  const [comparing, setComparing] = useState<{ me: Friend; friend: Friend } | null>(null); // Compare Trophies, over a friend's card
+  const [comparing, setComparing] = useState<{ me: Friend; friend?: Friend; game?: { appid: number; name: string } } | null>(null); // Compare Trophies, over a friend's card or Trophy Collection
+  useEffect(
+    () =>
+      onCompareWithFriends((appid, name) => {
+        const me = loadMe();
+        if (me) setComparing({ me, game: { appid, name } });
+        else playSound("error");
+      }),
+    [],
+  );
   const [renaming, setRenaming] = useState<Collection | "new" | null>(null); // a collection being named: renamed (△ > Rename), or a new one
   useEffect(() => onNewCollection(() => onScreen(rootRef.current) && setRenaming("new")), []);
   const [calling, setCalling] = useState<false | "steam" | "discord">(false); // Party Chat's call screens
@@ -2024,7 +2034,8 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
               />
             )}
             {adding && <AddFriendScreen input={addInput} close={() => setAdding(false)} />}
-            {comparing && <CompareScreen me={comparing.me} friend={comparing.friend} input={compareInput} close={() => setComparing(null)} />}
+            {comparing?.friend && <CompareScreen me={comparing.me} friend={comparing.friend} input={compareInput} close={() => setComparing(null)} />}
+            {comparing?.game && <FriendsCompareScreen me={comparing.me} game={comparing.game} input={compareInput} close={() => setComparing(null)} />}
             {renaming && (
               <RenameField
                 title={renaming === "new" ? "Create Collection" : "Rename Collection"}

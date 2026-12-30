@@ -19,6 +19,9 @@ var play = HTMLMediaElement.prototype.play;
 HTMLMediaElement.prototype.play = function () { this.muted = true; return play.apply(this, arguments); };
 window.wallpaperRegisterAudioListener = function (f) { var a = new Array(128).fill(0); setInterval(function () { f(a); }, 100); };
 window.addEventListener("load", function () {
+  // (put up before the screen's first drawn, as after a restart, a page measures itself as nothing and is never told
+  // otherwise: black. Told its size once it's drawn, and on each change after)
+  new ResizeObserver(function () { window.dispatchEvent(new Event("resize")); }).observe(document.documentElement);
   setTimeout(function () {
     var l = window.wallpaperPropertyListener;
     if (!l) return;

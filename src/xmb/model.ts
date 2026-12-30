@@ -186,6 +186,7 @@ export interface Item {
   spotify?: true; // Spotify itself: △ has Choose Executable and Delete
   apple?: true; // Apple Music: △ likewise
   onEnter?: () => void; // ✕ opening its folder (not a folder reopened by itself)
+  unavailable?: boolean; // a song that can't be played: dimmed
   playing?: "on" | "paused"; // what's playing: the broken ring, its album over its title (✕: the small control panel)
   run?: () => void;
   ownSound?: true; // what running it opens makes its own sound (a second from the XMB would be a double click)
@@ -2263,8 +2264,9 @@ function appleSongs(context: string): Item[] {
   const now = nowPlaying();
   return tracks.map((t, i) => {
     const state = [songLength(t.ms / 1000), now?.path === t.uri && (now!.paused ? "Paused" : "Playing")].filter(Boolean).join("  ·  ");
-    const why = !t.playable || unplayable.has(t.uri) ? "Not available on Apple Music" : state;
-    return { id: `am:${i}:${t.uri}`, label: t.name, cover: t.img ? [t.img, NO_COVER] : [NO_COVER], song: `${t.artist || "-"} / ${t.album || "-"}`, description: why || undefined, player: true as const, trackPath: t.uri, run: () => (t.playable ? playApple(context, i, t.uri) : playSound("error")) };
+    const off = !t.playable || unplayable.has(t.uri);
+    const why = off ? "Not available on Apple Music" : state;
+    return { id: `am:${i}:${t.uri}`, label: t.name, cover: t.img ? [t.img, NO_COVER] : [NO_COVER], song: `${t.artist || "-"} / ${t.album || "-"}`, description: why || undefined, player: true as const, trackPath: t.uri, unavailable: off, run: () => (!off ? playApple(context, i, t.uri) : playSound("error")) };
   });
 }
 

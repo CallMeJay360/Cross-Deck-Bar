@@ -3090,7 +3090,7 @@ function Row({
   return (
     <div
       className={cls}
-      style={{ position: "absolute", left: 0, top: 0, transform: `translateY(${top}px)`, opacity, ...back }}
+      style={{ position: "absolute", left: 0, top: 0, transform: `translateY(${top}px)`, opacity: item.unavailable ? opacity * 0.4 : opacity, ...back }}
       onAnimationEnd={(e) => e.target === e.currentTarget && setEntered("")}
     >
       <div

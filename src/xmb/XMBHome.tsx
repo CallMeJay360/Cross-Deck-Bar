@@ -403,7 +403,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   const [tuning, setTuning] = useState<Game | null>(null); // a game whose settings are open (△ > Game Settings)
   const [updating, setUpdating] = useState(false); // System Update, in place of the XMB
   const [pluginUpdating, setPluginUpdating] = useState(false); // (Cross-Deck-Bar Update)
-  const [controls, setControls] = useState(false); // (the music's small control panel)
+  const [controls, setControls] = useState<false | "bar" | "song">(false); // (the music's small control panel: from where)
   const [updateGoing, setUpdateGoing] = useState(false); // (one's being downloaded in it)
   const [viewing, setViewing] = useState(false); // the selected screenshot, full screen
   const [chatting, setChatting] = useState<number | null>(takeWantedChat); // the friend whose messages are shown (their account); from a message's banner, on it from the start
@@ -777,7 +777,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
     if (cat.id === "music" && !level) setSelIds((ids) => ({ ...ids, music: it.id }));
     if (it.playing) {
       playSound("open");
-      return setControls(true);
+      return setControls("bar");
     }
     if (it.friend && !it.notice && !it.friend.discord) {
       // (your profile, or a friend's)
@@ -856,6 +856,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
     } else if (it.run) {
       if (!it.ownSound) playSound("open");
       it.run();
+      if (it.player) setControls("song");
     } else {
       playSound("error");
     }
@@ -2025,7 +2026,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
                     sel={sel}
                     inFolder={inFolder}
                     hideValues={!!panel?.setting || !!panel?.plain} // (and your trophies and level, under your status list)
-                    hideText={!!panel || controls} // (the help text under the selected one would run into the side panel)
+                    hideText={!!panel || !!controls} // (the help text under the selected one would run into the side panel)
                     zoom={zoom}
                     motion={motion}
                     held={carry && !carry.landing ? items[sel]?.id : undefined}
@@ -2035,7 +2036,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
                 {searching && <SearchField text={words.text} at={words.at} typing={typing} faded={!!panel} selected={onBox && !panel} kind={searchKind()} typed={typed} />}
               </div>
               {carry && <HeldGame carry={carry} column={cat.label} />}
-              {controls && <NowPlayingPanel left={COL_X + 108} top={SEL_TOP + GLYPH_SEL + 10} input={controlsInput} close={() => setControls(false)} />}
+              {controls && <NowPlayingPanel left={COL_X + 108} top={controls === "song" ? SEL_TOP + (GLYPH_SEL + SONG_SEL) / 2 + 14 : SEL_TOP + GLYPH_SEL + 10} input={controlsInput} close={() => setControls(false)} />}
               {panel && swatch && <ColourPanel entries={panelItems} sel={panel.sel} swatch={swatch} />}
               {/* Plain lists of names: Theme (with Install above), Brightness, Deep Blacks. */}
               {panel && !swatch && plainList && (

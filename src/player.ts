@@ -144,9 +144,10 @@ function ordering(length: number, first: number, mixed: boolean): number[] {
   return [first, ...rest];
 }
 
-/** ✕ on a song: play it, the rest of its list after it (or pause / resume it if it's the one playing). */
+/** ✕ on a song: play it, the rest of its list after it (the one playing carries on; a paused one resumes). */
 export function playSong(queue: Entry[], index: number) {
-  if (nowPlaying()?.path === queue[index].path) return togglePause();
+  const now = nowPlaying();
+  if (now?.path === queue[index].path) return void (now.paused && togglePause());
   const order = ordering(queue.length, index, getSettings().musicShuffle);
   silence();
   playing = { queue, order, at: order.indexOf(index), audio: null, url: "", paused: false };

@@ -174,6 +174,7 @@ export interface Item {
   cover?: string[]; // square art in place of the icon (a soundtrack's album cover)
   folderCover?: string; // a music folder's: the first cover among its songs, shown in the folder
   song?: string; // one of your own songs: its "artist / album", over its title, its cover large while selected
+  player?: true; // a song to play here: ✕ brings up the music's control panel with it
   playing?: "on" | "paused"; // what's playing: the broken ring, its album over its title (✕: the small control panel)
   run?: () => void;
   ownSound?: true; // what running it opens makes its own sound (a second from the XMB would be a double click)
@@ -1220,7 +1221,7 @@ function songItems(dir: string, folder: string): Item[] {
     const here = now?.path === s.path;
     const state = [songLength(t?.seconds ?? 0), here && (now!.paused ? "Paused" : "Playing")].filter(Boolean).join("  ·  ");
     const own = coverOf(s.path);
-    return { id: `song:${s.path}`, label: t?.title || s.name, cover: own ? [own, NO_COVER] : [NO_COVER], song: `${t?.artist || "-"} / ${t?.album || album || "-"}`, description: state || undefined, run: () => playSong(queue, i) };
+    return { id: `song:${s.path}`, label: t?.title || s.name, cover: own ? [own, NO_COVER] : [NO_COVER], song: `${t?.artist || "-"} / ${t?.album || album || "-"}`, description: state || undefined, player: true as const, run: () => playSong(queue, i) };
   });
 }
 
@@ -1262,6 +1263,7 @@ function albumItems(g: Game): Item[] {
       label: t.title,
       icon: here && !now!.paused ? "play" : "music",
       description: state || undefined,
+      player: t.path ? (true as const) : undefined,
       run: t.path ? () => playSong(queue, queue.findIndex((q) => q.path === t.path)) : () => openGamePage(g),
     };
   });

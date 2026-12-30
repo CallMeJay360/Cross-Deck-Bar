@@ -172,7 +172,8 @@ export function PluginUpdateScreen({ input, close }: { input: { current: MenuInp
             <div className="xmb-text" style={{ position: "absolute", left: 0, right: 0, top: 197, textAlign: "center", fontSize: 18 }}>
               Release Notes: {u.current} → {u.latest}
             </div>
-            <div style={{ position: "absolute", ...TEXT, overflow: "hidden" }}>
+            {/* (room at the sides, inside the box, for the text's shadow) */}
+            <div style={{ position: "absolute", ...TEXT, left: TEXT.left - 16, padding: "0 16px", boxSizing: "content-box", overflow: "hidden" }}>
               <div ref={textRef} className="xmb-text" style={{ fontSize: 18, lineHeight: `${LINE}px`, whiteSpace: "pre-line", overflowWrap: "anywhere", transform: `translateY(${-scroll.top}px)`, transition: "transform 140ms ease-out" }}>
                 {plain(u.notes) || "There are no release notes for this version."}
               </div>

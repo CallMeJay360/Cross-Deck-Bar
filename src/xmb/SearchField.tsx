@@ -1,6 +1,6 @@
 // The text box over what Search has found, with what □ is looking through beside it.
 import { useEffect, useRef } from "react";
-import { Glyph } from "./common";
+import { CLIP, Glyph } from "./common";
 
 export const CSS = `
 .xmb-find-cursor { display: inline-block; width: 2px; height: 24px; vertical-align: -5px; background: #fff; animation: xmbFindCursor 1s steps(1) infinite; }
@@ -36,7 +36,7 @@ export function SearchField({ text, at, typing, faded, selected, kind, typed }: 
       style={{ position: "absolute", ...FIELD, boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 14px", borderRadius: 5, border: `2px solid rgba(255,255,255,${lit ? 0.9 : 0.45})`, background: "rgba(0,0,0,.3)", fontSize: 22, opacity: faded ? 0.3 : 1, boxShadow: lit ? "0 0 10px rgba(255,255,255,.4)" : undefined }}
     >
       <style>{CSS}</style>
-      <span style={{ whiteSpace: "pre", overflow: "hidden" }}>
+      <span style={{ whiteSpace: "pre", ...CLIP, overflowClipMargin: 10 }}>
         {chars.slice(0, at).join("")}
         {typing && <span className="xmb-find-cursor" />}
         {chars.slice(at).join("")}

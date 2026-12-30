@@ -213,7 +213,7 @@ export function GameSettingsScreen({ input, game, close }: { input: { current: M
     const from = live ? Math.max(0, cursor - most) : 0;
     return (
       <div style={box(on || live, { border: `2px solid rgba(255,255,255,${on || live ? 0.95 : 0.45})`, background: "rgba(0,0,0,.32)", justifyContent: "flex-start", width })}>
-        <span style={{ whiteSpace: "pre", overflow: "hidden", textOverflow: live ? undefined : "ellipsis" }}>
+        <span style={{ whiteSpace: "pre", ...CLIP, overflowClipMargin: 10, textOverflow: live ? undefined : "ellipsis" }}>
           {chars.slice(from, cursor).join("")}
           {live && <span className="xmb-find-cursor" />}
           {chars.slice(cursor).join("")}

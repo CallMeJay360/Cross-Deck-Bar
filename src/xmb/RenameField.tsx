@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { openKeyboard, typeInto } from "../keyboard";
 import { playSound } from "../sound";
-import { consume, Glyph, STAGE_W } from "./common";
+import { CLIP, consume, Glyph, STAGE_W } from "./common";
 import type { MenuInput } from "./GameMenu";
 import { CSS, FIELD } from "./SearchField";
 
@@ -59,7 +59,7 @@ export function RenameField({ title, enterLabel, name, input, accept, close }: {
         {title}
       </div>
       <div style={{ position: "absolute", left: (STAGE_W - FIELD.width) / 2, top: FIELD.top, width: FIELD.width, height: FIELD.height, boxSizing: "border-box", display: "flex", alignItems: "center", padding: "0 14px", borderRadius: 5, border: "2px solid rgba(255,255,255,.9)", background: "rgba(0,0,0,.3)", fontSize: 22, boxShadow: "0 0 10px rgba(255,255,255,.4)" }}>
-        <span style={{ whiteSpace: "pre", overflow: "hidden" }}>
+        <span style={{ whiteSpace: "pre", ...CLIP, overflowClipMargin: 10 }}>
           {chars.slice(0, words.at).join("")}
           <span className="xmb-find-cursor" />
           {chars.slice(words.at).join("")}

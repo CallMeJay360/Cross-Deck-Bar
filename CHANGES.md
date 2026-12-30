@@ -2,6 +2,10 @@
 
 On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCallum. By CallMeJay, made with help from Claude.
 
+## Unreleased
+
+- The menu for the Steam button held has **Suspend System** under **Turn Off the System**, over the XMB and over a game. It asks first, then puts the system to sleep.
+
 ## 1.0.7
 
 ### Game folders

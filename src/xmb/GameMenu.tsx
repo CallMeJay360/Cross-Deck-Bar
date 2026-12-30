@@ -6,7 +6,7 @@ import { closeHomeMenu, closeInGame, focusInGame, openControllerSettings, otherG
 import { gameByAppid } from "../library";
 import { playSound } from "../sound";
 import { controller, turnOffController } from "../steamButton";
-import { shutdown } from "../system";
+import { shutdown, suspend } from "../system";
 import { BASE_CSS, consume, FONT, hideFooter, Stage, useGamepadHandlers, useStageScale } from "./common";
 import { Icon } from "./icons";
 import { ConfirmScreen, Page, WAIT_RULE_BOTTOM, WAIT_RULE_TOP } from "./pages";
@@ -79,6 +79,15 @@ export function GameMenu({ appid, pad: held, resumed = false, input }: { appid?:
       label: "Turn Off the System",
       confirm: `Do you want to turn off the system?${appid ? " Any progress you haven't saved will be lost." : ""}`,
       run: () => void shutdown(),
+    },
+    {
+      id: "suspend",
+      label: "Suspend System",
+      confirm: "Do you want to suspend the system?",
+      run: () => {
+        close(); // (on waking: the game, or the XMB, not this menu still up)
+        suspend();
+      },
     },
     ...(pad?.wireless
       ? [

@@ -16,7 +16,7 @@ const LONGEST: Record<Field, number> = { email: 254, password: 128, code: 6 };
 
 export function AppleSignIn({ input }: { input: MutableRefObject<MenuInput | undefined> }) {
   const root = useRef<HTMLDivElement>(null);
-  const [step, setStep] = useState<"signin" | "code" | "done">("signin");
+  const [step, setStep] = useState<"check" | "signin" | "code" | "done">("check");
   const [spot, setSpot] = useState<Spot>("email");
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -31,7 +31,7 @@ export function AppleSignIn({ input }: { input: MutableRefObject<MenuInput | und
   // Sidra is started and Apple's box opened while you type.
   const prepare = () => {
     ready.current = readyAppleSignIn();
-    void ready.current.then((r) => here.current && r === "signedin" && setStep("done"));
+    void ready.current.then((r) => here.current && setStep((was) => (r === "signedin" ? "done" : was === "check" ? "signin" : was)));
   };
   useEffect(() => {
     here.current = true;
@@ -106,7 +106,7 @@ export function AppleSignIn({ input }: { input: MutableRefObject<MenuInput | und
   };
 
   const press = () => {
-    if (busy) return;
+    if (busy || step === "check") return;
     if (step === "done") return back();
     if (spot === "email" || spot === "password" || spot === "code") return open(spot);
     if (spot === "show") return (playSound("open"), setShow(!show));
@@ -125,7 +125,7 @@ export function AppleSignIn({ input }: { input: MutableRefObject<MenuInput | und
     if (!win) return;
     const key = (e: KeyboardEvent) => {
       const field = typing.current ?? (spot === "email" || spot === "password" || spot === "code" ? spot : null);
-      if (busy || !field || e.ctrlKey || e.altKey || e.metaKey || ([...e.key].length > 1 && e.key !== "Backspace")) return;
+      if (busy || step === "check" || !field || e.ctrlKey || e.altKey || e.metaKey || ([...e.key].length > 1 && e.key !== "Backspace")) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       type(field, e.key);
@@ -137,7 +137,7 @@ export function AppleSignIn({ input }: { input: MutableRefObject<MenuInput | und
   input.current = {
     dir: (e: any) => {
       consume(e);
-      if (busy || step === "done") return;
+      if (busy || step === "done" || step === "check") return;
       const b = e?.detail?.button;
       const down = b === GamepadButton.DIR_DOWN ? 1 : b === GamepadButton.DIR_UP ? -1 : 0;
       if (!down) {
@@ -182,11 +182,12 @@ export function AppleSignIn({ input }: { input: MutableRefObject<MenuInput | und
   );
   return (
     <div ref={root} style={{ position: "absolute", inset: 0 }}>
-      <Page rules={[118, 680]} hints={step === "done" ? [["face-rt", "Back", 600]] : [["face-dn", "Enter", 520], ["face-rt", "Back", 660]]}>
+      <Page rules={[118, 680]} hints={step === "done" || step === "check" ? [["face-rt", "Back", 600]] : [["face-dn", "Enter", 520], ["face-rt", "Back", 660]]}>
         <div style={{ position: "absolute", left: 56, top: 40 }}>
           <Icon name="appleMusic" size={52} />
         </div>
         {at({ left: 122, top: 46 }, "Apple Music", 28)}
+        {step === "check" && center(300, "Checking whether you're signed in…")}
         {step === "done" && center(300, "You're signed in to Apple Music.")}
         {step === "done" && center(344, "Press ○, then ✕ on Apple Music for your playlists and albums.", 18, 0.8)}
         {step === "signin" && (
@@ -212,7 +213,7 @@ export function AppleSignIn({ input }: { input: MutableRefObject<MenuInput | und
           </>
         )}
         {message && center(474, message, 18)}
-        {step !== "done" &&
+        {step !== "done" && step !== "check" &&
           center(
             520,
             <div style={{ lineHeight: "30px" }}>

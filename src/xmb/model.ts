@@ -83,7 +83,7 @@ import { allWallpapers, applyWallpaper, listedWallpapers, toggleListed } from ".
 import { MusicRoom, MovedTo, getSettings, Settings, ThemeKey, updateSettings } from "../settings";
 import { addMusicFolder, allSongs, coverOf, readCovers, readTags, removeMusicFolder, Song, tagsOf } from "../localMusic";
 import { hushMusic, nowPlaying, playApple, playSong, playSpotify } from "../player";
-import { appleLists, appleState, appleTracks, installApple, openApple, showAppleSignIn } from "../appleMusic";
+import { appleLists, appleStarting, appleState, appleTracks, installApple, openApple, showAppleSignIn } from "../appleMusic";
 import { installSpotify, openSpotify, playlists, playlistTracks, showSignIn, spotifyState } from "../spotify";
 import { NO_COVER, songLength } from "./MusicScreens";
 import { albumTracks, Track } from "../soundtracks";
@@ -185,6 +185,7 @@ export interface Item {
   player?: true; // a song to play here: ✕ brings up the music's control panel with it
   spotify?: true; // Spotify itself: △ has Choose Executable and Delete
   apple?: true; // Apple Music: △ likewise
+  onEnter?: () => void; // ✕ opening its folder (not a folder reopened by itself)
   playing?: "on" | "paused"; // what's playing: the broken ring, its album over its title (✕: the small control panel)
   run?: () => void;
   ownSound?: true; // what running it opens makes its own sound (a second from the XMB would be a double click)
@@ -2238,16 +2239,14 @@ function appleItem(): Item {
       run: () => void installApple(),
     };
   if (!getSettings().appleSignedIn) return { ...item, run: () => showAppleSignIn(true) };
-  return { ...item, children: appleFolders };
+  return { ...item, onEnter: openApple, children: appleFolders };
 }
 
 /** Your playlists and albums, each a folder; before that, what's in the way. */
 function appleFolders(): Item[] {
   const st = appleState();
-  if (!st?.running || st.signedIn === undefined) {
-    openApple();
-    return note("Starting Apple Music…");
-  }
+  if (!st?.running && !appleStarting()) return [{ id: "am-start", label: "Start Apple Music", icon: "appleMusic", run: openApple }];
+  if (!st?.running || st.signedIn === undefined) return note("Starting Apple Music…");
   if (!st.signedIn) return [{ id: "am-login", label: "Sign in to Apple Music", icon: "appleMusic", run: () => showAppleSignIn(true) }];
   const lists = appleLists();
   if (lists === "failed") return note("Your library couldn't be read (it needs a subscription)");

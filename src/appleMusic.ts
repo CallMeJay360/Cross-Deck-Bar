@@ -132,6 +132,7 @@ export async function appleCode(code: string): Promise<SignInResult> {
 }
 
 export async function closeApple() {
+  started = 0;
   if (state) state = { ...state, running: false, starting: false, status: "Stopped", title: "" };
   changes.notify();
   await ask("close");
@@ -143,13 +144,15 @@ export async function leaveApple() {
   if (state?.running) await closeApple();
 }
 
-/** Start it (out of sight) if it isn't, as its folders are opened. */
+/** Start it (out of sight) if it isn't. Only ever on a ✕ press, as Spotify. */
 let started = 0;
 export function openApple() {
-  if (state?.running || Date.now() - started < 15000) return;
+  if (state?.running || appleStarting()) return;
   started = Date.now();
+  changes.notify();
   void ask("start").then(refreshApple);
 }
+export const appleStarting = () => !!state?.starting || (!state?.running && Date.now() - started < 30000);
 
 /** What it's playing or has paused, if anything. */
 export function appleNow() {

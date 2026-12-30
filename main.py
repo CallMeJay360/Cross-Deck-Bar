@@ -803,7 +803,8 @@ class Plugin:
         calls = {"state": applemusic.state, "install": applemusic.install, "choose": applemusic.choose,
                  "uninstall": applemusic.uninstall, "close": applemusic.quit, "start": applemusic.start,
                  "signin": applemusic.open_signin, "signed_in": applemusic.signed_in,
-                 "library": applemusic.library, "tracks": applemusic.tracks, "play": applemusic.play, "control": applemusic.control, "screen": applemusic.screen, "enter": applemusic.enter, "probe": applemusic.probe}
+                 "library": applemusic.library, "tracks": applemusic.tracks, "play": applemusic.play, "control": applemusic.control,
+                 "logs": lambda: applemusic.logs(decky.DECKY_PLUGIN_LOG_DIR), "screen": applemusic.screen, "enter": applemusic.enter, "probe": applemusic.probe}
         if what not in calls:
             return None
         try:
@@ -915,22 +916,25 @@ class Plugin:
             decky.logger.error(f"DeckyXMB's settings not copied: {e}")
 
     async def _main(self):
+        decky.logger.info("loaded")
         # (Spotify is closed on the way to the desktop or another account: a thread looking out for that)
         self._leaving = threading.Event()
         threading.Thread(target=spotify.watch, args=(self._leaving, applemusic.leave), daemon=True).start()
 
     async def _unload(self):
+        # (each step logged: an update or reload has hung Decky's loader, and the last line says where it got to)
+        decky.logger.info("unload: started")
         wallpapers.stop()
         if getattr(self, "_leaving", None):
             self._leaving.set()
-        try:
-            await asyncio.to_thread(spotify.leave)
-        except Exception as e:
-            decky.logger.warning(f"spotify not closed: {e}")
-        try:
-            await asyncio.to_thread(applemusic.leave)
-        except Exception as e:
-            decky.logger.warning(f"apple music not closed: {e}")
+        for name, leave in (("spotify", spotify.leave), ("apple music", applemusic.leave)):
+            decky.logger.info(f"unload: closing {name}")
+            try:
+                closed = await asyncio.wait_for(asyncio.to_thread(leave), 8)
+                decky.logger.info(f"unload: {name} done (was running: {closed})")
+            except Exception as e:
+                decky.logger.warning(f"unload: {name} not closed: {type(e).__name__}")
+        decky.logger.info("unload: finished")
 
     # No _uninstall: Decky runs it on every update too (it uninstalls the old version first), so anything
     # deleted there would be lost with each one.

@@ -830,6 +830,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
         setWords(wordsNow.current);
         setAtBox(true);
       }
+      it.onEnter?.();
       setStack([...stack, openLevel(memory, cat.id, stack, it, true)]);
     } else if (it.game) {
       const g = it.game;

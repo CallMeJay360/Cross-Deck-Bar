@@ -5,6 +5,7 @@ Sidra is run out of sight, with Chromium's debugger, as Spotify is (spotify.py, 
 sign in from the XMB: what you type is put into Apple's own sign-in page inside Sidra, and is never kept or logged
 here. Standard library only; every call blocks (use asyncio.to_thread)."""
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -337,3 +338,22 @@ def control(action: str, value: int = 0) -> bool:
           "volume": f"k.volume = {max(0, min(100, value)) / 100}", "shuffle": f"k.shuffleMode = {1 if value else 0}",
           "repeat": f"k.repeatMode = {(0, 2, 1)[max(0, min(2, value))]}"}.get(action)
     return bool(js) and bool(_on_page(f"(async () => {{ const k = MusicKit.getInstance(); await ({js}); return true; }})()"))
+
+
+def logs(folder: str) -> str:
+    """For finding out why an update or reload hung: the plugin's last two logs and Decky's own (nothing typed to sign
+    in is in either; any line about Apple Music's calls is left out anyway)."""
+    out = []
+    try:
+        names = sorted((os.path.join(folder, n) for n in os.listdir(folder) if n.endswith(".log")), key=os.path.getmtime)[-3:]
+        for name in names:
+            with open(name, encoding="utf-8", errors="replace") as f:
+                out += [f"== {os.path.basename(name)}"] + f.read().splitlines()[-40:]
+    except OSError as e:
+        out.append(f"plugin logs: {type(e).__name__}")
+    try:
+        r = spotify._run(["journalctl", "-u", "plugin_loader", "-n", "150", "--no-pager", "-o", "short-precise"], 8)
+        out += ["== plugin_loader", *(r.stdout or r.stderr).splitlines()]
+    except (OSError, subprocess.SubprocessError) as e:
+        out.append(f"journal: {type(e).__name__}")
+    return "\n".join(line[:300] for line in out if "enter" not in line or "apple_music" not in line)

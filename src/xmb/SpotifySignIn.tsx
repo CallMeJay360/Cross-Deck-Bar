@@ -50,7 +50,7 @@ export function SpotifySignIn({ input }: { input: MutableRefObject<MenuInput | u
       </div>
       {line(262, "Sign in to Spotify")}
       {line(292, code ? "Scan this code with your phone." : misses < GIVE_UP_AFTER ? "Looking for Spotify's QR code…" : "Spotify isn't showing a QR code.")}
-      {code && <img src={code} style={{ position: "absolute", left: 530, top: 340, width: 220, height: 220, objectFit: "contain", borderRadius: 6, background: "#fff" }} />}
+      {code && <img src={code} style={{ position: "absolute", left: 530, top: 340, width: 220, height: 220, objectFit: "contain", borderRadius: 6, background: "#fff", boxSizing: "border-box", padding: 8 }} />}
       {line(580, misses < GIVE_UP_AFTER ? "Or sign in once in Desktop Mode." : "Sign in once in Desktop Mode: open Spotify there and log in.", 16, 0.8)}
     </Page>
   );

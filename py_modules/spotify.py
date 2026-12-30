@@ -436,12 +436,17 @@ def play(context: str, uri: str, uid: str = "") -> bool:
 
 
 # --- signing in ------------------------------------------------------------------------------------------------------
-# A QR code on the sign-in page: something square of a fair size that says it's one.
+# The QR code on the sign-in page ("Scan code to log in"): its drawing carries no name saying so, so it's the biggest
+# square of a fair size there, a drawing or the white card one sits on.
 _FIND_QR = r"""(() => {
-  const found = [...document.querySelectorAll('img, canvas, svg')].map(e => ({ e, r: e.getBoundingClientRect() }))
-    .filter(({ r }) => r.width >= 90 && r.width <= 500 && Math.abs(r.width - r.height) < 6)
-    .find(({ e }) => /qr/i.test([e.getAttribute('alt'), e.getAttribute('aria-label'), e.getAttribute('data-testid'), e.className?.baseVal ?? e.className, e.parentElement?.className, e.parentElement?.getAttribute('data-testid')].join(' ')));
-  return found ? { x: found.r.x - 8, y: found.r.y - 8, width: found.r.width + 16, height: found.r.height + 16 } : null;
+  if (!/scan/i.test(document.body.innerText)) return null;
+  const white = (e) => getComputedStyle(e).backgroundColor === 'rgb(255, 255, 255)';
+  const found = [...document.querySelectorAll('body *')]
+    .filter(e => ['svg', 'canvas', 'img'].includes(e.tagName.toLowerCase()) || white(e))
+    .map(e => e.getBoundingClientRect())
+    .filter(r => r.width >= 90 && r.width <= 500 && Math.abs(r.width - r.height) < 6)
+    .sort((a, b) => b.width - a.width)[0];
+  return found ? { x: found.x, y: found.y, width: found.width, height: found.height } : null;
 })()"""
 
 

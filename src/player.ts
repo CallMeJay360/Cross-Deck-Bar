@@ -5,7 +5,7 @@ import { tagsOf, readTags } from "./localMusic";
 import { audioUrl, setMusicBlocked } from "./music";
 import { getSettings, updateSettings } from "./settings";
 import { signal } from "./signal";
-import { appleNow, applePause, appleProgress, appleRepeat, appleShuffle, appleSkip, appleState, appleStop, appleToggle, appleVolume, closeApple, leaveApple, onApple, playAppleTrack } from "./appleMusic";
+import { appleNow, applePause, appleProgress, appleRepeat, appleShuffle, appleSkip, appleState, appleStop, appleToggle, appleVolume, closeApple, leaveApple, onApple, playAppleTrack, AppleTrack } from "./appleMusic";
 import { closeSpotify, leaveSpotify, onSpotify, playSpotifyTrack, SpotifyTrack, spotifyNow, spotifyPause, spotifyProgress, spotifyRepeat, spotifyShuffle, spotifySkip, spotifyState, spotifyStop, spotifyToggle, spotifyVolume } from "./spotify";
 
 export interface Entry {
@@ -271,12 +271,12 @@ export function playSpotify(context: string, track: SpotifyTrack) {
 }
 
 /** The same for an Apple Music song. */
-export function playApple(context: string, index: number, uri: string) {
+export function playApple(context: string, index: number, track: AppleTrack) {
   if (playing) stopPlayer();
   if (spotifyNow()?.paused === false) spotifyPause();
   const now = appleNow();
-  if (now?.path === uri) return void (now.paused && appleToggle());
-  void playAppleTrack(context, index, uri);
+  if (now?.path === track.uri) return void (now.paused && appleToggle());
+  void playAppleTrack(context, index, track);
 }
 
 /** Repeat, Shuffle and the volume (0-10), of whichever's playing. */

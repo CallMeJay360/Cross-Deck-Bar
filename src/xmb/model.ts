@@ -2266,7 +2266,7 @@ function appleSongs(context: string): Item[] {
     const state = [songLength(t.ms / 1000), now?.path === t.uri && (now!.paused ? "Paused" : "Playing")].filter(Boolean).join("  ·  ");
     const off = !t.playable || unplayable.has(t.uri);
     const why = off ? "Not available on Apple Music" : state;
-    return { id: `am:${i}:${t.uri}`, label: t.name, cover: t.img ? [t.img, NO_COVER] : [NO_COVER], song: `${t.artist || "-"} / ${t.album || "-"}`, description: why || undefined, player: true as const, trackPath: t.uri, unavailable: off, run: () => (!off ? playApple(context, i, t.uri) : playSound("error")) };
+    return { id: `am:${i}:${t.uri}`, label: t.name, cover: t.img ? [t.img, NO_COVER] : [NO_COVER], song: `${t.artist || "-"} / ${t.album || "-"}`, description: why || undefined, player: true as const, trackPath: t.uri, unavailable: off, run: () => (!off ? playApple(context, i, t) : playSound("error")) };
   });
 }
 

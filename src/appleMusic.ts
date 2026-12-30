@@ -31,6 +31,8 @@ export interface AppleState {
 let state: AppleState | null = null;
 let asked = 0; // when `state` was
 let dismissed = false; // stopped from here: off the ring till it plays again
+// The song just asked for, shown until Apple says it's on it (without this the control panel had nothing to hold to).
+let askingFor: { until: number; state: Partial<AppleState> } | null = null;
 let timer: number | undefined;
 const changes = signal();
 export const onApple = changes.subscribe;
@@ -39,8 +41,12 @@ const ask = <T>(what: string, ...args: unknown[]) => call<[string, unknown[]], T
 
 export async function refreshApple() {
   try {
-    const next = await ask<AppleState | null>("state");
+    let next = await ask<AppleState | null>("state");
     if (next) {
+      if (askingFor) {
+        if ((next.uri === askingFor.state.uri && next.status === "Playing") || Date.now() > askingFor.until) askingFor = null;
+        else next = { ...next, ...askingFor.state };
+      }
       const about = (s: AppleState | null) => JSON.stringify({ ...s, position: 0 });
       const changed = about(next) !== about(state);
       const jumped = Math.abs((next.position ?? 0) - appleProgress().at) > 3; // (moved within the song)
@@ -134,6 +140,7 @@ export async function appleCode(code: string): Promise<SignInResult> {
 
 export async function closeApple() {
   started = 0;
+  askingFor = null;
   if (state) state = { ...state, running: false, starting: false, status: "Stopped", title: "" };
   changes.notify();
   await ask("close");
@@ -185,10 +192,17 @@ export const appleVolume = (percent: number) => void control("volume", Math.max(
 /** Songs found to be ones Apple won't play, since the plugin started. */
 export const unplayable = new Set<string>();
 
-export async function playAppleTrack(context: string, index: number, uri: string) {
+export async function playAppleTrack(context: string, index: number, t: AppleTrack) {
   dismissed = false;
-  if ((await ask<boolean | "missing">("play", context, index, uri)) === "missing") {
-    unplayable.add(uri);
+  const shown = { uri: t.uri, title: t.name, artist: t.artist, album: t.album, length: t.ms / 1000, position: 0, status: "Playing" as const };
+  const mine = (askingFor = { until: Date.now() + 30000, state: shown });
+  state = { ...state!, running: true, ...shown };
+  asked = Date.now();
+  changes.notify();
+  const result = await ask<boolean | "missing">("play", context, index, t.uri).catch(() => false as const);
+  if (askingFor === mine && result !== true) askingFor = null; // (it didn't start: what's really there again)
+  if (result === "missing") {
+    unplayable.add(t.uri);
     playSound("error");
     changes.notify();
   }

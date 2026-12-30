@@ -471,7 +471,7 @@ export function TrophyDetail({ row }: { row: Row }) {
   return (
     <div
       className="xmb-enter"
-      style={{ position: "absolute", top: 0, bottom: 0, left: "calc(var(--xmb-edge, 0px) * -1)", right: "calc(var(--xmb-edge, 0px) * -1)", background: "rgba(0,0,0,.55)", display: "flex", alignItems: "center", justifyContent: "center" }}
+      style={{ position: "absolute", top: "-100%", bottom: "-100%", left: "calc(var(--xmb-edge, 0px) * -1)", right: "calc(var(--xmb-edge, 0px) * -1)", background: "rgba(0,0,0,.55)", display: "flex", alignItems: "center", justifyContent: "center" }}
     >
       <div
         style={{

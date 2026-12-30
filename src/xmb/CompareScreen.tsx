@@ -1,10 +1,11 @@
 // Compare Trophies, from a friend's card: the games you both own that have them, then one game's trophies with a column
-// for each of you. Over the XMB, which passes what's pressed on to `input`.
+// for each of you (laid out as the PS3's). Over the XMB, which passes what's pressed on to `input`.
 import { GamepadButton } from "@decky/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { refreshCardStats, useCardStats } from "../cardStats";
 import { SharedGame, useShared, useUnlocks } from "../compare";
 import { formatDateTime } from "../datetime";
-import type { Friend } from "../friends";
+import { Friend, friendMiniProfile, myMiniProfile } from "../friends";
 import { gameByAppid, lastTrophies, loadTrophies, sortTrophies, Trophy, TROPHY_SORTS } from "../library";
 import { updateSettings, useSettings } from "../settings";
 import { playSound } from "../sound";
@@ -18,7 +19,12 @@ const WIDTH = 1030;
 const MINE = 780; // the columns' left edges
 const THEIRS = 970;
 const GAMES = { top: 166, row: 70, shown: 8 };
-const ONE = { top: 192, row: 76, shown: 7 };
+// One game's page: the selected trophy stays where it is and the column moves past it, as the XMB's; the two cups stand
+// under each of your cards (their centres).
+const ONE = { at: 343, above: 222, below: 478, row: 70, before: 2, after: 4 };
+const COLUMNS = [930, 1090];
+const MOVE = "top 160ms ease-out, left 160ms ease-out, width 160ms ease-out, height 160ms ease-out, font-size 160ms ease-out, opacity 160ms";
+const yOf = (d: number) => (d < 0 ? ONE.above + (d + 1) * ONE.row : d > 0 ? ONE.below + (d - 1) * ONE.row : ONE.at);
 
 const art = (appid: number) =>
   gameByAppid(appid)?.icon ?? [`https://steamloopback.host/assets/${appid}/header.jpg`, `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${appid}/header.jpg`];
@@ -67,8 +73,8 @@ const lit = (on: boolean) => ({
   borderBottom: `1px solid ${on ? "rgba(255,255,255,.4)" : "rgba(255,255,255,.08)"}`,
 });
 
-const Message = ({ top, text }: { top: number; text: string }) => (
-  <At x={LEFT + 8} y={top + 24} w={WIDTH} size={20}>
+const Message = ({ top, text, left = LEFT + 8 }: { top: number; text: string; left?: number }) => (
+  <At x={left} y={top + 24} w={WIDTH} size={20}>
     {text}
   </At>
 );
@@ -226,8 +232,6 @@ function OneGame({ me, friend, game, input, close }: { me: Friend; friend: Frien
   const list = Array.isArray(mine) ? mine : [];
   const got = list.filter((t) => t.achieved).length;
   const known = theirs && theirs !== "error" ? theirs : null;
-  const theirGot = known ? list.filter((t) => t.id in known).length : game.theirs.got;
-  const total = list.length || game.mine.total;
 
   const rows: Line[] = useMemo(() => {
     const label = (t: Trophy) => (t.hidden && !t.achieved ? "Hidden Trophy" : t.name);
@@ -267,7 +271,7 @@ function OneGame({ me, friend, game, input, close }: { me: Friend; friend: Frien
       const b = e.detail?.button;
       if (b !== GamepadButton.BUMPER_LEFT && b !== GamepadButton.BUMPER_RIGHT) return;
       consume(e);
-      move(sel + (b === GamepadButton.BUMPER_RIGHT ? ONE.shown : -ONE.shown));
+      move(sel + (b === GamepadButton.BUMPER_RIGHT ? ONE.after + 1 : -ONE.after - 1));
     },
     ok: (e) => {
       consume(e);
@@ -291,69 +295,61 @@ function OneGame({ me, friend, game, input, close }: { me: Friend; friend: Frien
     },
   };
 
-  const top = topOf(sel, rows.length, ONE.shown);
   return (
     <div className="xmb-wait" style={{ position: "absolute", inset: 0 }}>
-      <div style={{ position: "absolute", left: LEFT, top: 54, width: 208, height: 97, borderRadius: 3, overflow: "hidden", boxShadow: "0 2px 12px rgba(0,0,0,.5)" }}>
+      {[me, friend].map((p, i) => (
+        <Card key={i} person={p} name={i ? p.name : "You"} x={COLUMNS[i]} mine={!i} />
+      ))}
+      {/* (the game, the column's way back to it) */}
+      <div style={{ position: "absolute", left: 78, top: 338, width: 208, height: 97, borderRadius: 4, overflow: "hidden", boxShadow: "0 4px 14px rgba(0,0,0,.6)" }}>
         <FallbackImg srcs={art(game.appid)} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
       </div>
-      <At x={357} y={50} w={400} size={28}>
-        {game.name}
+      <At x={304} y={371} size={22} dim>
+        ◀
       </At>
-      {[
-        ["You", got],
-        [friend.name, theirGot],
-      ].map(([who, n], i) => {
-        const y = 100 + i * 32;
-        return (
-          <div key={i}>
-            <At x={357} y={y} w={90} size={16} dim>
-              {who}
-            </At>
-            <Bar x={452} y={y + 8} width={170} pct={percent(n as number, total)} />
-            <At x={636} y={y} size={16}>
-              {percent(n as number, total)}% <span style={{ opacity: 0.55 }}>{`\u00a0${n} / ${total}`}</span>
-            </At>
-          </div>
-        );
-      })}
-      <Faces me={me} friend={friend} top={54} />
-      {rule(178)}
-      {mine === null && <Message top={ONE.top} text="Loading trophies…" />}
-      {mine === "error" && <Message top={ONE.top} text="Couldn't load achievements for this game." />}
-      {rows.slice(top, top + ONE.shown).map((r, k) => {
-        const y = ONE.top + k * ONE.row;
-        const on = top + k === sel;
+      {mine === null && <Message top={ONE.at} left={360} text="Loading trophies…" />}
+      {mine === "error" && <Message top={ONE.at} left={360} text="Couldn't load achievements for this game." />}
+      {rows.map((r, i) => {
+        const d = i - sel;
+        if (d < -ONE.before - 1 || d > ONE.after + 1) return null;
+        const on = d === 0;
+        const y = yOf(d);
         const secret = r.hidden && !r.achieved;
+        const size = on ? 86 : 52;
+        const place = (style: object) => ({ position: "absolute" as const, transition: MOVE, ...style });
         return (
-          <div key={r.id} style={{ opacity: detail ? 0.15 : 1 }}> {/* (faint behind the details, to read them) */}
-            <div style={{ position: "absolute", left: LEFT, width: WIDTH, top: y, height: ONE.row - 1, boxSizing: "border-box", ...lit(on) }} />
-            <div style={{ position: "absolute", left: LEFT + 20, top: y + 10, width: 56, height: 56, borderRadius: 5, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <div key={r.id} style={{ opacity: d < -ONE.before || d > ONE.after ? 0 : detail ? 0.15 : 1, transition: "opacity 160ms" }}>
+            <div style={place({ left: on ? 338 : 354, top: y, width: size, height: size, borderRadius: 6, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: on ? "0 0 16px rgba(255,255,255,.4)" : "0 2px 8px rgba(0,0,0,.5)" })}>
               {!r.achieved ? (
                 <img src={LOCKED_TROPHY} draggable={false} style={{ width: "100%", height: "100%" }} />
               ) : r.image ? (
                 <img src={r.image} draggable={false} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
               ) : (
-                <Cup tier={r.tier} size={46} />
+                <Cup tier={r.tier} size={size - 10} />
               )}
             </div>
-            <At x={LEFT + 97} y={y + 11} w={MINE - LEFT - 112} size={on ? 21 : 19}>
+            <div style={place({ left: on ? 436 : 431, top: on ? y + 13 : y + 4 })}>
+              <Cup tier={r.tier} size={on ? 26 : 19} />
+            </div>
+            <div className="xmb-text" style={place({ left: on ? 470 : 458, top: on ? y + 8 : y + 1, width: on ? 380 : 392, fontSize: on ? 27 : 19, ...clip })}>
               {secret ? "Hidden Trophy" : r.name}
-            </At>
-            <At x={LEFT + 97} y={y + 44} w={MINE - LEFT - 112} size={14} dim>
+            </div>
+            <div className="xmb-text" style={place({ left: on ? 436 : 432, top: on ? y + 49 : y + 30, width: on ? 414 : 418, fontSize: on ? 16 : 14, opacity: on ? 1 : 0.6, ...clip })}>
               {secret ? "Details of this trophy are hidden until you earn it." : r.description}
-            </At>
-            {[r.achieved ? r.unlocked : null, r.their].map((when, i) => {
-              const x = i ? THEIRS : MINE;
-              const unread = i === 1 && !known;
+            </div>
+            {[r.achieved ? r.unlocked : null, r.their].map((when, k) => {
+              const cup = on ? 72 : 36;
+              const unread = k === 1 && !known;
               return (
-                <div key={i}>
-                  <div style={{ position: "absolute", left: x + 66, top: y + 11 }}>
-                    <Cup tier={r.tier} size={28} dim={when === null} />
+                <div key={k}>
+                  <div style={place({ left: COLUMNS[k] - cup / 2, top: on ? y - 21 : y + 8 })}>
+                    <Cup tier={r.tier} size={cup} dim={when === null} />
                   </div>
-                  <At x={x} y={y + 46} w={160} size={14} dim={when === null} centre>
-                    {unread ? (theirs === "error" ? "Not read" : "…") : when === null ? "Not earned" : when ? formatDateTime(when) : "Earned"}
-                  </At>
+                  {on && (
+                    <At x={COLUMNS[k] - 80} y={y + 55} w={160} size={15} dim={when === null} centre>
+                      {unread ? (theirs === "error" ? "Not read" : "…") : when === null ? "Not earned" : when ? formatDateTime(when) : "Earned"}
+                    </At>
+                  )}
                 </div>
               );
             })}
@@ -366,6 +362,35 @@ function OneGame({ me, friend, game, input, close }: { me: Friend; friend: Frien
         <Hint b="face-dn">{detail ? "Close" : "Details"}</Hint>
         <Hint b="face-rt">Back</Hint>
       </Hints>
+    </div>
+  );
+}
+
+/** One of you, as the PS3's small card: picture, level star with how far to the next, name. */
+function Card({ person, name, x, mine }: { person: Friend; name: string; x: number; mine: boolean }) {
+  const { stats } = useCardStats(person.steamid);
+  useEffect(() => refreshCardStats(person.steamid), [person.steamid]);
+  const level = (mine ? myMiniProfile() : friendMiniProfile(person.steamid))?.level ?? stats?.level ?? null;
+  const done = stats && stats.level === level ? stats.percent : null;
+  const dark = { position: "absolute" as const, color: "#222", ...clip };
+  return (
+    <div style={{ position: "absolute", left: x - 73, top: 44, width: 146, height: 92, borderRadius: 12, background: "linear-gradient(180deg, #e6e6e6, #a9a9a9 55%, #8c8c8c)", boxShadow: "0 4px 14px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,255,255,.7)" }}>
+      <div style={{ position: "absolute", left: 8, top: 8, width: 56, height: 56, borderRadius: 8, overflow: "hidden" }}>
+        <FallbackImg srcs={[person.avatarFull, person.avatar].filter(Boolean)} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+      </div>
+      <svg style={{ position: "absolute", left: 70, top: 11 }} width="26" height="26" viewBox="0 0 24 24">
+        <path d="M12 1.5l3.2 6.6 7.3 1-5.3 5 1.3 7.2-6.5-3.5-6.5 3.5 1.3-7.2-5.3-5 7.3-1z" fill="#f4c51c" stroke="#6b5200" />
+      </svg>
+      <div style={{ ...dark, left: 100, top: 6, fontSize: 25 }}>{level ?? "–"}</div>
+      {done !== null && (
+        <>
+          <div style={{ ...dark, left: 70, width: 66, top: 40, fontSize: 13, textAlign: "right" }}>{done}%</div>
+          <div style={{ position: "absolute", left: 70, top: 60, width: 66, height: 6, borderRadius: 3, background: "#666", overflow: "hidden" }}>
+            <div style={{ width: `${done}%`, height: "100%", background: "#f2c515" }} />
+          </div>
+        </>
+      )}
+      <div style={{ ...dark, left: 6, width: 134, top: 68, fontSize: 15, textAlign: "center" }}>{name}</div>
     </div>
   );
 }

@@ -23,7 +23,7 @@ export type TagField = "title" | "album" | "artist" | "genre" | "date" | "disc" 
 
 export type MusicInfo =
   | { kind: "song"; path: string; label: string }
-  // `dir`: a folder on the device (its album is its name); `group`: one of Group Content's; `loose`: Uncategorized.
+  // `dir`: a folder on the device (its album is its name); `group`: one of Group Content's; `loose`: Unknown, those with no album.
   | { kind: "folder"; label: string; songs: Song[]; dir?: string; loose?: boolean }
   // (Steam's: nothing to change)
   | { kind: "fixed"; label: string; cover?: string[]; rows: [string, string][] };
@@ -75,7 +75,8 @@ function rowsFor(info: MusicInfo, retag: (paths: string[], field: TagField, valu
     {
       label: "Album",
       value: album || "-",
-      edit: info.loose ? undefined : { from: album, to: (v) => (info.dir ? rename(info.dir, v) : retag(paths, "album", v)) },
+      // (songs from different albums can't all be given one here)
+      edit: info.loose || (!info.dir && !album) ? undefined : { from: album, to: (v) => (info.dir ? rename(info.dir, v) : retag(paths, "album", v)) },
     },
     { label: "Artist", value: artist || "-", edit: { from: artist, to: (v) => retag(paths, "artist", v) } },
     { label: "Tracks", value: String(info.songs.length) },

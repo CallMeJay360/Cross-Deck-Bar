@@ -174,7 +174,8 @@ export interface Item {
   logo?: string[]; // (in place of art, with Game Icons: Logo) a game's logo, then its art
   cover?: string[]; // square art in place of the icon (a soundtrack's album cover)
   folderCover?: string[]; // a music folder's: the first cover among its songs, shown in the folder
-  musicFolder?: { key: string; groups: boolean; songs?: Song[]; dir?: string; loose?: boolean }; // △: Sort By, Group Content, then Play, Delete (your songs) and Information
+  musicFolder?: { songs?: Song[]; dir?: string; loose?: boolean }; // △: Sort By, Group Content, then Play, Delete (your songs) and Information
+  library?: true; // a song listed by Group Content's All, so △ and □ choose that here too
   file?: string; // one of your own songs' file (△ > Delete)
   trackPath?: string; // a soundtrack track's
   soundtrack?: number | "all"; // a soundtrack's folder, or the folder of them all
@@ -1186,19 +1187,18 @@ function nowPlayingItem(): Item[] {
   return [{ id: "mu-now", label: `${now.artist || "-"} / ${now.album || "-"}`, sub: now.title, icon: "music", playing: now.paused ? "paused" : "on" }];
 }
 
-const UNCATEGORIZED = "";
-/** The folder a song is listed in: its own on disk, but for those loose in the Music folder. */
-const songFolder = (s: Song) => (s.top ? UNCATEGORIZED : s.dir);
 
-export const MUSIC_SORTS = [["az", "A to Z"], ["za", "Z to A"]] as const;
-export const MUSIC_GROUPS = [["name", "Name"], ["artist", "Artist"], ["album", "Album"], ["genre", "Genre"]] as const;
-/** A music folder's Sort By and Group Content: by name, A to Z, till chosen. */
-export const musicView = (key: string): { sort: "az" | "za"; group: (typeof MUSIC_GROUPS)[number][0] } => ({ sort: "az", group: "name", ...getSettings().musicFolderViews[key] });
-const STEAM_MUSIC = "steam"; // (the Steam Soundtracks folder's view)
+export const MUSIC_SORTS = [["artist", "Artist Name"], ["album", "Album Name"]] as const;
+export const MUSIC_GROUPS = [["album", "By Album"], ["artist", "By Artist"], ["genre", "By Genre"], ["track", "By Track"], ["year", "By Release Year"], ["all", "All"]] as const;
+/** The Music column's Sort By and Group Content: its albums, by name, till chosen. */
+export const musicView = () => ({ sort: getSettings().musicSort, group: getSettings().musicGroup });
 
-/** Uncategorized first, then by name. */
-const byFolderName = (way: "az" | "za") => (a: [string, string], b: [string, string]) =>
-  a[0] === UNCATEGORIZED ? -1 : b[0] === UNCATEGORIZED ? 1 : (way === "az" ? 1 : -1) * a[1].localeCompare(b[1]);
+const songTitle = (s: Song) => tagsOf(s.path)?.title || s.name;
+const folderName = (dir: string) => dir.slice(dir.lastIndexOf("/") + 1);
+/** A song's album: its tag's, or the folder it's in (not the Music folder itself, where the loose ones are). */
+const albumOf = (s: Song) => tagsOf(s.path)?.album || (s.top ? "" : folderName(s.dir));
+/** A-Z (numbers by their value), with nothing last. */
+const byName = (a: string, b: string) => (!a || !b ? (a ? -1 : b ? 1 : 0) : a.localeCompare(b, undefined, { numeric: true }));
 
 /** Whether the PS3's orb turns by this: what's playing now (paused too), and the folders it's in. */
 export function hasOrb(item: Item): boolean {
@@ -1219,57 +1219,65 @@ function folderOf(id: string, label: string, list: Song[], children: () => Item[
   return { id, label, sub, icon: "musicFolder", folderCover: cover ? [cover] : undefined, children };
 }
 
-/** The Music column's own songs, in folders: Uncategorized (loose in the Music folder), then one for each folder with songs. */
+/**
+ * The Music column's own songs, as Group Content has them: a folder for each album, artist, genre, first letter of the
+ * track or release year (Unknown for those without one; Other for a number or symbol); or All, just the songs.
+ * Sort By orders the albums, and the songs of All; the other groups go by their own names.
+ */
 function songFolders(): Item[] {
+  const all = allSongs();
+  if (!all.length) return [];
+  void readTags(all.map((s) => s.path)); // (what they're grouped by, and how long each folder plays)
+  void readCovers(all.map((s) => s.path)); // (and for the cover each shows)
+  const { sort, group } = musicView();
+  if (group === "all") {
+    const of = (s: Song) => (sort === "artist" ? (tagsOf(s.path)?.artist ?? "") : albumOf(s));
+    return songItems([...all].sort((a, b) => byName(of(a), of(b)) || byName(songTitle(a), songTitle(b)))).map((it) => ({ ...it, library: true }));
+  }
+  const keyOf = (s: Song): string => {
+    if (group === "album") return albumOf(s);
+    if (group === "track") {
+      const first = songTitle(s).trim().charAt(0);
+      return /\p{L}/u.test(first) ? first.toUpperCase() : "";
+    }
+    if (group === "year") return tagsOf(s.path)?.released.match(/\d{4}/)?.[0] ?? "";
+    return tagsOf(s.path)?.[group] ?? "";
+  };
   const folders = new Map<string, Song[]>();
-  for (const s of allSongs()) folders.set(songFolder(s), [...(folders.get(songFolder(s)) ?? []), s]);
-  void readTags(allSongs().map((s) => s.path)); // (for how long each folder plays)
-  void readCovers(allSongs().map((s) => s.path)); // (and for the cover each shows)
-  const name = (dir: string) => (dir === UNCATEGORIZED ? "Uncategorized" : dir.slice(dir.lastIndexOf("/") + 1));
+  for (const s of all) folders.set(keyOf(s), [...(folders.get(keyOf(s)) ?? []), s]);
+  const name = (k: string) => k || (group === "track" ? "Other" : "Unknown");
+  // (an album's artist, when its songs share one)
+  const artist = (k: string) => {
+    const list = folders.get(k)!.map((s) => tagsOf(s.path)?.artist ?? "");
+    return list.every((a) => a === list[0]) ? list[0] : "";
+  };
+  // (an album that's just what one folder on disk holds can be renamed and deleted as that folder)
+  const diskOf = (k: string, list: Song[]) => {
+    const dir = list[0].dir;
+    const whole = group === "album" && folderName(dir) === k && list.every((s) => !s.top && s.dir === dir) && all.filter((s) => s.dir === dir).length === list.length;
+    return whole ? dir : undefined;
+  };
   return [...folders.keys()]
-    .map((dir): [string, string] => [dir, name(dir)])
-    .sort(byFolderName("az"))
-    .map(([dir, label]) => ({
-      ...folderOf(`muf:${dir}`, label, folders.get(dir)!, () => songItems(dir, label)),
-      // (Uncategorized isn't a folder on disk: nothing to rename)
-      musicFolder: { key: dir, groups: true, songs: folders.get(dir)!, dir: dir === UNCATEGORIZED ? undefined : dir, loose: dir === UNCATEGORIZED },
-    }));
+    .sort((a, b) => (group === "album" && sort === "artist" && byName(artist(a), artist(b))) || byName(a, b))
+    .map((k) => {
+      const list = [...folders.get(k)!].sort((a, b) => byName(songTitle(a), songTitle(b)));
+      return {
+        ...folderOf(`mug:${group}:${k}`, name(k), list, () => songItems(list)),
+        musicFolder: { songs: list, dir: diskOf(k, list), loose: group === "album" && !k },
+      };
+    });
 }
 
-/**
- * A music folder's songs, or with Group Content its folders by artist, album or genre (`only`: the songs of one of those).
- * A list of songs plays on from whichever's picked.
- */
-function songItems(dir: string, folder: string, only?: (s: Song) => boolean): Item[] {
-  const view = musicView(dir);
-  const way = view.sort === "az" ? 1 : -1;
-  const title = (s: Song) => tagsOf(s.path)?.title || s.name;
-  const list = allSongs()
-    .filter((s) => songFolder(s) === dir && (!only || only(s)))
-    .sort((a, b) => way * title(a).localeCompare(title(b), undefined, { numeric: true }));
-  if (!list.length) return [{ id: "mu-empty", label: "No songs", icon: "info" }];
-  void readTags(list.map((s) => s.path)); // (names and artists, shown as they're read)
-  void readCovers(list.map((s) => s.path));
-  const group = view.group;
-  if (!only && group !== "name") {
-    const by = (s: Song) => tagsOf(s.path)?.[group] ?? "";
-    return [...new Set(list.map(by))]
-      .map((k): [string, string] => [k, k || "Uncategorized"])
-      .sort(byFolderName(view.sort))
-      .map(([k, label]) => {
-        const own = list.filter((s) => by(s) === k);
-        return { ...folderOf(`mug:${dir}:${group}:${k}`, label, own, () => songItems(dir, folder, (s) => by(s) === k)), musicFolder: { key: dir, groups: true, songs: own } };
-      });
-  }
-  const album = dir === UNCATEGORIZED ? "" : folder;
-  const queue = list.map((s) => ({ path: s.path, title: s.name, album }));
+/** These songs, as listed. The list plays on from whichever's picked. */
+function songItems(list: Song[]): Item[] {
+  const queue = list.map((s) => ({ path: s.path, title: s.name, album: albumOf(s) }));
   const now = nowPlaying();
   return list.map((s, i) => {
     const t = tagsOf(s.path);
     const here = now?.path === s.path;
     const state = [songLength(t?.seconds ?? 0), here && (now!.paused ? "Paused" : "Playing")].filter(Boolean).join("  ·  ");
     const own = coverOf(s.path);
-    return { id: `song:${s.path}`, label: title(s), cover: own ? [own, NO_COVER] : [NO_COVER], song: `${t?.artist || "-"} / ${t?.album || album || "-"}`, description: state || undefined, player: true as const, file: s.path, run: () => playSong(queue, i) };
+    return { id: `song:${s.path}`, label: songTitle(s), cover: own ? [own, NO_COVER] : [NO_COVER], song: `${t?.artist || "-"} / ${albumOf(s) || "-"}`, description: state || undefined, player: true as const, file: s.path, run: () => playSong(queue, i) };
   });
 }
 
@@ -1279,15 +1287,14 @@ function steamFolder(): Item[] {
   if (!list.length) return [];
   const sub = `${list.length} ${list.length === 1 ? "Soundtrack" : "Soundtracks"}`;
   const cover = list.find((g) => g.cover?.length)?.cover;
-  return [{ id: "muf:steam", label: "Steam Soundtracks", sub, icon: "musicFolder", folderCover: cover, soundtrack: "all", musicFolder: { key: STEAM_MUSIC, groups: false }, children: soundtrackItems }];
+  return [{ id: "muf:steam", label: "Steam Soundtracks", sub, icon: "musicFolder", folderCover: cover, soundtrack: "all", musicFolder: {}, children: soundtrackItems }];
 }
 
 /** Each soundtrack as its own folder (with its album cover), downloaded or not. */
 function soundtrackItems(): Item[] {
-  const way = musicView(STEAM_MUSIC).sort === "az" ? 1 : -1;
   // Album covers, as on the PS3 (and Steam's Soundtracks shelf); the store banner if there's no cover.
   return [...soundtracks()]
-    .sort((a, b) => way * a.name.localeCompare(b.name))
+    .sort((a, b) => a.name.localeCompare(b.name))
     .map((g) => ({
       id: `st:${g.appid}`,
       label: g.name,
@@ -1336,16 +1343,28 @@ export const SHOT_VIEWS: [Settings["shotView"], string][] = [
   ["all", "By Game"],
   ["local", "Local Only"],
   ["uploaded", "Uploaded to Steam"],
+  ["every", "All"],
 ];
 const NO_SHOTS: Record<Settings["shotView"], string> = {
   all: "Screenshots you take in games, and those on your Steam profile, are listed here.",
   local: "Screenshots on this device that haven't been uploaded are listed here.",
   uploaded: "Screenshots on your Steam profile are listed here.",
+  every: "Screenshots you take in games, and those on your Steam profile, are listed here.",
 };
 /** Those the chosen view lists. */
 function viewedScreenshots(): Shot[] {
   const view = getSettings().shotView;
-  return view === "all" ? allScreenshots() : allScreenshots().filter((s) => s.uploaded === (view === "uploaded"));
+  return view === "all" || view === "every" ? allScreenshots() : allScreenshots().filter((s) => s.uploaded === (view === "uploaded"));
+}
+
+function shotItem(s: Shot): Item {
+  return {
+    id: `shot:${s.id}`,
+    label: s.caption || formatDateTime(s.created),
+    sub: [s.caption ? formatDateTime(s.created) : s.width && s.height ? `${s.width} × ${s.height}` : "", s.cloud ? "Steam Cloud" : ""].filter(Boolean).join("  ·  ") || undefined,
+    art: [s.thumb, s.url],
+    picture: s.url,
+  };
 }
 
 /** The Photo column's folders: a game's screenshots each, the game with the newest first; ✕ on one shows it. */
@@ -1357,6 +1376,14 @@ function screenshotFolders(): Item[] {
     else byGame.set(s.appid, [s]);
   }
   const saved = chatImagesFolder();
+  // Group Content's All: every picture, chats' saved ones too, newest first.
+  if (getSettings().shotView === "every" && (byGame.size || saved.length))
+    return [
+      ...viewedScreenshots().map((s): [number, Item] => [s.created, shotItem(s)]),
+      ...chatImages().map((i, n): [number, Item] => [i.saved, saved[0].children!()[n]]),
+    ]
+      .sort((a, b) => Number(b[0]) - Number(a[0]))
+      .map(([, item]) => item);
   if (!byGame.size && saved.length) return saved;
   if (!byGame.size)
     return [
@@ -1379,16 +1406,7 @@ function screenshotFolders(): Item[] {
       children: () =>
         viewedScreenshots()
           .filter((s) => s.appid === appid)
-          .map((s) => ({
-            id: `shot:${s.id}`,
-            label: s.caption || formatDateTime(s.created),
-            sub:
-              [s.caption ? formatDateTime(s.created) : s.width && s.height ? `${s.width} × ${s.height}` : "", s.cloud ? "Steam Cloud" : ""]
-                .filter(Boolean)
-                .join("  ·  ") || undefined,
-            art: [s.thumb, s.url],
-            picture: s.url,
-          })),
+          .map(shotItem),
     };
   });
   return [...games, ...saved];
@@ -2147,7 +2165,7 @@ export const musicCategory = (listening: Item[] = movedItems("music")): Category
   items: [
     ...nowPlayingItem(),
     ...songFolders(),
-    ...steamFolder(),
+    ...(musicView().group === "all" && allSongs().length ? [] : steamFolder()),
     ...listening,
     ...(listening.length || allSongs().length || soundtracks().length
       ? []

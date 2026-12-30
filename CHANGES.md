@@ -4,11 +4,12 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## Unreleased
 
+- **Screenshots > Group Content** has **All**: every picture, with no folders.
 - The **Soundtracks** column is now **Music**.
 - While a song plays, its artist, album and title are at the top of **Music**, by the PS3's broken ring. ✕ on it, or on a song in a folder or soundtrack, opens a small control panel: previous, next, pause, stop, repeat, shuffle and volume, with how far into the song you are. **L1** and **R1** skip while it's open, ○ puts it away. **□** on the ring stops the music. The control panel is drawn as the PS3's: glossy buttons, the time, and a lime bar that fills as the song plays.
 - **Settings > Music Settings**: the **Music** folder is always searched for songs, and **Add Folder** adds others. Songs can be MP3, OGG, M4A, FLAC or WAV.
-- Your own songs are in **Music**: those loose in the Music folder under **Uncategorized**, and a folder for each folder of songs, by its name, saying how many tracks it has and how long they play. A folder with a song that has cover art shows that cover in it. Your Steam soundtracks are together in a **Steam Soundtracks** folder.
-- △ on a music folder, as on the PS3: **Sort By** (A to Z, Z to A) and **Group Content** (Name, Artist, Album, Genre; □ goes through them) above **Play**, **Delete** and **Information**. △ on a song: **Delete Multiple** above **Play**, **Delete** and **Information**.
+- Your own songs are in **Music**: an album for each, by its album tag or the folder they're in (**Unknown** for those with neither), saying how many tracks it has and how long they play. A folder with a song that has cover art shows that cover in it. Your Steam soundtracks are together in a **Steam Soundtracks** folder.
+- △ on a music folder, as on the PS3: **Sort By** (Artist Name, Album Name) and **Group Content** (By Album, By Artist, By Genre, By Track, By Release Year, All; □ goes through them) above **Play**, **Delete** and **Information**. △ on a song: **Delete Multiple** above **Play**, **Delete** and **Information**.
 - **Information** is the PS3's page. A song shows its track, album, artist, genre, release, disc and track numbers, size, length, codec, sampling frequency, last played and times played; ✕ changes the first seven. A folder shows its album, artist, tracks, size and length; changing the album of a folder renames it. A selected song shows its cover large (a grey note if it has none), with the artist and album, title and length, as on the PS3.
 - Music keeps playing when you start a game. Open the XMB to pause or stop it.
 - The PS3's spinning orb marks the running game (in place of the blue dot) and the playing song, with the folders it's in.

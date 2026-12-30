@@ -9,7 +9,7 @@ export interface Song {
   path: string;
   name: string; // the file's name
   dir: string; // the folder it's in
-  top: boolean; // loose in the Music folder itself (listed under Uncategorized)
+  top: boolean; // loose in the Music folder itself (no album, unless its tag says one)
 }
 
 export interface Tags {
@@ -134,9 +134,9 @@ export async function renameMusicFolder(dir: string, name: string) {
   const to = String(await change("rename_music_folder", dir, name, getSettings().musicFolders));
   // (added folders at or under it moved with it, and so did how each was sorted)
   const moved = (p: string) => (p === dir || p.startsWith(`${dir}/`) ? to + p.slice(dir.length) : p);
-  const { musicFolders, musicFolderViews, musicPlays } = getSettings();
+  const { musicFolders, musicPlays } = getSettings();
   const rekey = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [moved(k), v]));
-  updateSettings({ musicFolders: musicFolders.map(moved), musicFolderViews: rekey(musicFolderViews), musicPlays: rekey(musicPlays) });
+  updateSettings({ musicFolders: musicFolders.map(moved), musicPlays: rekey(musicPlays) });
   await refreshMusic();
 }
 

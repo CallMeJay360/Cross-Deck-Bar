@@ -50,10 +50,12 @@ export interface Settings {
   friendOrder: "standard" | "az" | "za"; // its order (△ > Sort By)
   discordOrder: "standard" | "az" | "za" | "recent"; // Discord Only's own
   gameFolderViews: Record<string, { sort?: "recent" | "az" | "za"; group?: "all" | "local" | "album" | "az" | "za" }>; // each Game column folder's own (△)
-  shotView: "all" | "local" | "uploaded"; // which screenshots the Screenshots column lists (□)
+  shotView: "all" | "local" | "uploaded" | "every"; // ("all" is By Game; "every" is All, no folders)
+  // which screenshots the Screenshots column lists (□)
   videoGroup: "all" | "album" | "game"; // how the Video column is grouped into folders (△ > Group Content, or □)
   musicFolders: string[]; // folders searched for songs besides Music (Music Settings)
-  musicFolderViews: Record<string, { sort?: "az" | "za"; group?: "name" | "artist" | "album" | "genre" }>; // each Music column folder's own (△)
+  musicSort: "artist" | "album"; // the Music column's Sort By (△)
+  musicGroup: "album" | "artist" | "genre" | "track" | "year" | "all"; // and Group Content
   musicPlays: Record<string, { n: number; at: number }>; // each song played: how often, and last when
   musicVolume: number; // the XMB's player, 1-9
   musicRepeat: "off" | "all" | "one";
@@ -124,7 +126,8 @@ export const DEFAULTS: Settings = {
   gameFolderViews: {},
   shotView: "all",
   musicFolders: [],
-  musicFolderViews: {},
+  musicSort: "album",
+  musicGroup: "album",
   musicPlays: {},
   musicVolume: 9,
   musicRepeat: "off",

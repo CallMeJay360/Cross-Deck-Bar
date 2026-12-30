@@ -323,6 +323,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   useEffect(() => void (playerVer && rebuild("music", musicCategory)), [playerVer]);
   const songsVer = useLocalMusic(); // (songs found, or their tags read)
   useEffect(() => void (songsVer && rebuild("music", musicCategory)), [songsVer]);
+  useEffect(() => rebuild("music", musicCategory), [s.musicSort, s.musicGroup]); // (△ > Sort By and Group Content, □)
   const videosVer = useVideos();
   useEffect(() => void (videosVer && setCats(build(getSettings()))), [videosVer]);
   useEffect(() => rebuild("game", () => build(getSettings()).find((c) => c.id === "game")!), [running]);
@@ -538,7 +539,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   const folderVer: Record<string, unknown> = {
     game: `${collectionsVer}|${s.shownCollections.join()}|${JSON.stringify(s.gameFolderViews)}`, // (Collection Settings, and a collection sorted in the Collections folder)
     settings: `${themesVer}|${wallpapersVer}|${systemVer}|${s.customTheme}|${s.wallpaper}|${s.videoFolders.join()}|${s.musicFolders.join()}`,
-    music: `${soundtracksVer}|${playerVer}|${songsVer}|${JSON.stringify(s.musicFolderViews)}`,
+    music: `${soundtracksVer}|${playerVer}|${songsVer}|${s.musicSort}|${s.musicGroup}`,
     photo: `${shotsVer}|${savedVer}`,
     friends: `${inboxVer}|${callsVer}`,
     video: `${videosVer}|${s.videoGroup}`,
@@ -1151,11 +1152,10 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
     const now = nowPlaying()?.path;
     if (now === path || now?.startsWith(`${path}/`)) stopPlayer();
   };
-  const chooseMusicView = (key: string, change: Partial<ReturnType<typeof musicView>>) =>
-    updateSettings({ musicFolderViews: { ...getSettings().musicFolderViews, [key]: { ...musicView(key), ...change } } });
-  const nextMusicGroup = (key: string) => {
-    const [group, label] = MUSIC_GROUPS[(MUSIC_GROUPS.findIndex(([g]) => g === musicView(key).group) + 1) % MUSIC_GROUPS.length];
-    chooseMusicView(key, { group });
+  const chooseMusicView = (change: Partial<Pick<Settings, "musicSort" | "musicGroup">>) => updateSettings(change);
+  const nextMusicGroup = () => {
+    const [group, label] = MUSIC_GROUPS[(MUSIC_GROUPS.findIndex(([g]) => g === musicView().group) + 1) % MUSIC_GROUPS.length];
+    chooseMusicView({ musicGroup: group });
     showBanner(label, "music");
   };
   const deleteEntry = (question: string, run: () => void): PanelEntry => ({ id: "delete", label: "Delete", icon: "quit", confirm: `${question} This can't be undone.\nAre you sure you want to continue?`, confirmScreen: true, confirmNo: true, run });
@@ -1163,15 +1163,19 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
     paths.forEach(stopIfPlaying);
     void deleteSongs(paths).catch(musicFailed("Couldn't delete"));
   };
+  // (Sort By and Group Content are the whole column's)
+  const viewRows = (): PanelEntry[] => {
+    const view = musicView();
+    return [
+      { id: "sort", label: "Sort By", icon: "setting", head: true, zoom: true, more: MUSIC_SORTS.map(([sort, label]) => ({ id: sort, label, checked: view.sort === sort, run: () => chooseMusicView({ musicSort: sort }) })), run: () => {} },
+      { id: "group", label: "Group Content", icon: "setting", head: true, zoom: true, square: true, more: MUSIC_GROUPS.map(([group, label]) => ({ id: group, label, checked: view.group === group, run: () => chooseMusicView({ musicGroup: group }) })), run: () => {} },
+    ];
+  };
   const musicRows = (item: Item): PanelEntry[] => {
-    const { key, groups, dir, songs, loose } = item.musicFolder!;
-    const view = musicView(key);
+    const { dir, songs, loose } = item.musicFolder!;
     const paths = songs?.map((s) => s.path) ?? [];
     return [
-      { id: "sort", label: "Sort By", icon: "setting", head: true, zoom: true, more: MUSIC_SORTS.map(([sort, label]) => ({ id: sort, label, checked: view.sort === sort, run: () => chooseMusicView(key, { sort }) })), run: () => {} },
-      ...(groups
-        ? [{ id: "group", label: "Group Content", icon: "setting" as const, head: true, zoom: true, square: true, more: MUSIC_GROUPS.map(([group, label]) => ({ id: group, label, checked: view.group === group, run: () => chooseMusicView(key, { group }) })), run: () => {} }]
-        : []),
+      ...viewRows(),
       ...(songs
         ? [
             {
@@ -1254,6 +1258,8 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
     : panel?.column
       ? current?.musicFolder
         ? musicRows(current)
+        : current?.library
+        ? [...viewRows(), ...songRows(current)]
         : [...folderRows(current?.folderView), ...(level ? [] : current?.collection ? collectionRows(current.collection) : gameColumnOptions(s))]
       : panel?.game
         ? [...gameOptions(panel.game, nativeMenu, install, getReady, () => current && pickUp(current), deleteGame, setTuning)].flatMap((e, i) => (i === 0 && sortable ? [e, ...gameRows(true)] : [e]))
@@ -1383,9 +1389,9 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
         playSound("back");
         return stopPlayer();
       }
-      if (current?.musicFolder?.groups && !(e?.detail?.is_repeat || playing || carry || panel || switching || info || confirm || viewing || screen || card)) {
+      if ((current?.musicFolder || current?.library) && !(e?.detail?.is_repeat || playing || carry || panel || switching || info || confirm || viewing || screen || card)) {
         playSound("options");
-        return nextMusicGroup(current.musicFolder.key);
+        return nextMusicGroup();
       }
       if (current?.collection && !(e?.detail?.is_repeat || playing || carry || panel || switching || info || confirm || viewing || screen || card)) {
         playSound("options");
@@ -1728,6 +1734,11 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
         playSound("options");
         // (on Play, below the ones listed apart)
         return setPanel({ column: true, sel: current.musicFolder.songs ? musicRows(current).filter((r) => r.head).length : 0 });
+      }
+      // (All: its Sort By and Group Content above the song's own, on Play)
+      if (current?.library) {
+        playSound("options");
+        return setPanel({ column: true, sel: [...viewRows(), ...songRows(current)].findIndex((r) => !r.head) });
       }
       if (current?.player) {
         playSound("options");

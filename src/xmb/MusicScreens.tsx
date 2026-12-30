@@ -130,7 +130,7 @@ export function MusicInfoScreen({ info, input, close, retag, rename }: Input & {
   return (
     <>
       <Page hints={rows[sel].edit ? [["face-dn", "Edit", 480], ["face-rt", "Back", 770]] : [["face-rt", "Back", 770]]}>
-        <div style={{ position: "absolute", left: 548 - BOX / 2, top: 190, width: BOX, height: BOX, display: "flex", alignItems: "center", justifyContent: "center", background: info.kind === "song" ? undefined : "rgba(255,255,255,.12)", border: info.kind === "song" ? undefined : "1px solid rgba(255,255,255,.35)", borderRadius: 4, boxSizing: "border-box" }}>
+        <div style={{ position: "absolute", left: 548 - BOX / 2, top: 190, width: BOX, height: BOX, display: "flex", alignItems: "center", justifyContent: "center" }}>
           {cover?.length ? <FallbackImg srcs={cover} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <Icon name="musicFolder" size={BOX} />}
         </div>
         {rows.slice(first, first + SHOWN).map((r, i) => {

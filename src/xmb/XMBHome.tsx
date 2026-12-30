@@ -1276,7 +1276,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
         return;
       }
       if (card) {
-        // ◀ opens the colours (on the first page only); then the arrows move through them (five to a row), each shown on the card as it's selected.
+        // ◀ opens the colours (from either page, which stays); then the arrows move through them (five to a row), each shown on the card as it's selected.
         if (card.pick === undefined) {
           // (a friend's: ◀ ▶ along the buttons under it)
           if (!current?.me && (b === GamepadButton.DIR_LEFT || b === GamepadButton.DIR_RIGHT)) {
@@ -1286,8 +1286,8 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
               playSound("move");
             }
           }
-          if (b === GamepadButton.DIR_LEFT && current?.me && !card.page) {
-            setCard({ pick: Math.max(0, PROFILE_COLOURS.indexOf(s.profileColour)) });
+          if (b === GamepadButton.DIR_LEFT && current?.me) {
+            setCard({ ...card, pick: Math.max(0, PROFILE_COLOURS.indexOf(s.profileColour)) });
             playSound("open");
           }
           return;
@@ -1303,7 +1303,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
                 : PROFILE_COLS;
         const next = card.pick + (step || 0);
         if (next !== card.pick && next >= 0 && next < PROFILE_COLOURS.length) {
-          setCard({ pick: next });
+          setCard({ ...card, pick: next });
           playSound("move");
         }
         return;
@@ -1438,7 +1438,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
           return;
         }
         updateSettings({ profileColour: PROFILE_COLOURS[card.pick] });
-        setCard({});
+        setCard({ page: card.page });
         playSound("open");
         return;
       }
@@ -1501,7 +1501,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
       }
       if (card) {
         consume(e);
-        setCard(card.pick === undefined ? null : {}); // (the colours closed without choosing: the saved one back)
+        setCard(card.pick === undefined ? null : { page: card.page }); // (the colours closed without choosing: the saved one back)
         playSound("back");
       } else if (confirm) {
         consume(e);
@@ -4485,13 +4485,12 @@ function TrophyGrades({ tiers, total, loading }: { tiers: CardStats["tiers"]; to
           </div>
         </div>
       ))}
-      {!tiers && loading && (
-        <div style={{ position: "absolute", left: 160, top: 48 }}>
-          <Busy size={44} />
-        </div>
-      )}
-      <div className="xmb-text" style={{ position: "absolute", right: 14, bottom: 8, fontSize: 19 }}>
-        {total ?? "–"}
+      {/* (the total, with the spinner just before it while the first count's made: it moves as the number widens) */}
+      <div style={{ position: "absolute", right: 14, bottom: 8, display: "flex", alignItems: "center", gap: 8 }}>
+        {!tiers && loading && <Busy size={20} />}
+        <span className="xmb-text" style={{ fontSize: 19 }}>
+          {total ?? "–"}
+        </span>
       </div>
     </>
   );

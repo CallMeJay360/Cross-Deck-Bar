@@ -83,7 +83,7 @@ import { allWallpapers, applyWallpaper, listedWallpapers, toggleListed } from ".
 import { MusicRoom, MovedTo, getSettings, Settings, ThemeKey, updateSettings } from "../settings";
 import { addMusicFolder, allSongs, coverOf, readCovers, readTags, removeMusicFolder, Song, tagsOf } from "../localMusic";
 import { hushMusic, nowPlaying, playApple, playSong, playSpotify } from "../player";
-import { appleLists, appleStarting, appleState, appleTracks, installApple, openApple, showAppleSignIn } from "../appleMusic";
+import { appleLists, appleStarting, appleState, appleTracks, unplayable, installApple, openApple, showAppleSignIn } from "../appleMusic";
 import { installSpotify, openSpotify, playlists, playlistTracks, showSignIn, spotifyState } from "../spotify";
 import { NO_COVER, songLength } from "./MusicScreens";
 import { albumTracks, Track } from "../soundtracks";
@@ -2263,7 +2263,8 @@ function appleSongs(context: string): Item[] {
   const now = nowPlaying();
   return tracks.map((t, i) => {
     const state = [songLength(t.ms / 1000), now?.path === t.uri && (now!.paused ? "Paused" : "Playing")].filter(Boolean).join("  ·  ");
-    return { id: `am:${i}:${t.uri}`, label: t.name, cover: t.img ? [t.img, NO_COVER] : [NO_COVER], song: `${t.artist || "-"} / ${t.album || "-"}`, description: state || undefined, player: true as const, trackPath: t.uri, run: () => playApple(context, i, t.uri) };
+    const why = unplayable.has(t.uri) ? "Apple Music won't play this one" : state;
+    return { id: `am:${i}:${t.uri}`, label: t.name, cover: t.img ? [t.img, NO_COVER] : [NO_COVER], song: `${t.artist || "-"} / ${t.album || "-"}`, description: why || undefined, player: true as const, trackPath: t.uri, run: () => playApple(context, i, t.uri) };
   });
 }
 

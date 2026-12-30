@@ -327,6 +327,8 @@ _PLAY = r"""((kind, id, index, track) => { const go = async () => { const k = Mu
     const where = () => (k.queue?.items || []).findIndex(x => x.id === track);
     if (window.__cdQueue !== id || where() < 0) { await k.setQueue({ [kind]: id }); window.__cdQueue = id; }
     let at = where();
+    // (Apple leaves out of the queue what it won't play: then nothing, not whatever is in that place)
+    if (at < 0 && track) return 'missing';
     if (at < 0) at = index;
     if (at >= (k.queue?.items || []).length) return false;
     await k.changeToMediaAtIndex(at);
@@ -335,13 +337,14 @@ _PLAY = r"""((kind, id, index, track) => { const go = async () => { const k = Mu
   return (window.__cdPlaying = (window.__cdPlaying || Promise.resolve()).catch(() => {}).then(go)); })"""
 
 
-def play(context: str, index: int, track: str = "") -> bool:
-    """Plays a playlist or album from one of its songs, so the rest follow."""
+def play(context: str, index: int, track: str = ""):
+    """Plays a playlist or album from one of its songs, so the rest follow. "missing": Apple won't play that one."""
     m = re.fullmatch(_LIST, context or "")
     if not m:
         return False
     args = [m.group(1), m.group(2), int(index), str(track).removeprefix("apple:track:")]
-    return bool(_on_page(f"{_PLAY}(...{json.dumps(args)})", 25))
+    result = _on_page(f"{_PLAY}(...{json.dumps(args)})", 25)
+    return result if result == "missing" else bool(result)
 
 
 def control(action: str, value: int = 0) -> bool:

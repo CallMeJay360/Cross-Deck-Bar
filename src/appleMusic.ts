@@ -140,6 +140,7 @@ export async function appleCode(code: string): Promise<SignInResult> {
 
 export async function closeApple() {
   started = 0;
+  askingFor = null;
   lists.clear(); // (read again next time: what Apple allows may have changed)
   unplayable.clear();
   askingFor = null;
@@ -197,11 +198,22 @@ export const unplayable = new Set<string>();
 export async function playAppleTrack(context: string, index: number, t: AppleTrack) {
   dismissed = false;
   const shown = { uri: t.uri, title: t.name, artist: t.artist, album: t.album, length: t.ms / 1000, position: 0, status: "Playing" as const };
-  const mine = (askingFor = { until: Date.now() + 30000, state: shown });
+  const mine = (askingFor = { until: Date.now() + 60000, state: { ...shown, running: true } });
   state = { ...state!, running: true, ...shown };
   asked = Date.now();
   changes.notify();
-  const result = await ask<boolean | "missing">("play", context, index, t.uri).catch(() => false as const);
+  const play = () => ask<boolean | "missing">("play", context, index, t.uri).catch(() => false as const);
+  let result = await play();
+  // It can have closed since its songs were listed: started again for this press, and asked till it's ready.
+  if (result === false && askingFor === mine && (await ask<AppleState | null>("state").catch(() => null))?.running === false) {
+    started = Date.now();
+    await ask("start").catch(() => false);
+    for (let n = 0; n < 15 && result === false && askingFor === mine && !dismissed; n++) {
+      await new Promise((done) => window.setTimeout(done, 3000));
+      result = await play();
+    }
+  }
+  if (result === false && askingFor === mine) playSound("error");
   if (askingFor === mine && result !== true) askingFor = null; // (it didn't start: what's really there again)
   if (result === "missing") {
     unplayable.add(t.uri);

@@ -801,7 +801,14 @@ class Plugin:
     async def apple_music(self, what: str, args: list):
         """Apple Music in the Music column: its state, installing, choosing and deleting the program."""
         applemusic.CONFIG = os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "apple-music.json")
-        calls = {"state": applemusic.state, "install": applemusic.install, "choose": applemusic.choose,
+        def state():
+            s = applemusic.state()
+            if applemusic.seen and not s["running"]:
+                decky.logger.warning("apple music: closed, not from here")
+            applemusic.seen = s["running"]
+            return s
+
+        calls = {"state": state, "install": applemusic.install, "choose": applemusic.choose,
                  "uninstall": applemusic.uninstall, "close": applemusic.quit, "start": applemusic.start,
                  "signin": applemusic.open_signin, "signed_in": applemusic.signed_in,
                  "library": applemusic.library, "tracks": applemusic.tracks, "play": applemusic.play, "control": applemusic.control,

@@ -100,8 +100,12 @@ def start() -> bool:
     return True
 
 
+seen = False  # (it was running when last looked: for the log, if it goes by itself)
+
+
 def quit() -> bool:
-    global _started
+    global _started, seen
+    seen = False
     _started = 0.0
     if shutil.which("flatpak"):
         spotify._run(["flatpak", "kill", APP])

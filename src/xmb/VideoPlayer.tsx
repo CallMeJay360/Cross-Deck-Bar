@@ -25,7 +25,7 @@ export function VideoPlayer({ video, src, label, cut }: { video: RefObject<HTMLV
     return () => clearTimeout(t);
   }, [shown]);
   const touched = () => setShown((n) => n + 1);
-  useEffect(() => (makeRoom("video"), () => unduck("video")), []);
+  useEffect(() => (makeRoom("video"), () => unduck()), []);
   return (
     <div style={{ position: "absolute", inset: 0, background: "#000", zIndex: 20 }}>
       <video

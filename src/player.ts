@@ -105,10 +105,13 @@ export function hushMusic(): Promise<void> {
 const ROOM = { video: "musicForVideos", discord: "musicForDiscordCalls", steam: "musicForSteamCalls" } as const;
 export type Taker = keyof typeof ROOM;
 
-/** A video or a call: the music is paused, or turned down to 5 or less till `unduck` (Video Music Volume Control). */
+/** A video or a call: the music is paused, or turned down to 5 or less (Video Music Volume Control). */
 export function makeRoom(what: Taker) {
   const how = getSettings()[ROOM[what]];
-  if (how !== "pause") return duck(what, how === "lower" ? 5 : Number(how.slice(5)));
+  if (how !== "pause") {
+    const to = how === "lower" ? 5 : Number(how.slice(5));
+    return what === "video" ? duck(to) : turnDown(to);
+  }
   if (playing && !playing.paused) {
     playing.paused = true;
     playing.audio?.pause();
@@ -118,16 +121,21 @@ export function makeRoom(what: Taker) {
   if (theirs && !theirs.paused) spotifyPause();
 }
 
-let ducked: { by: Set<Taker>; to: number; spotify?: number } | null = null; // (turned down: by what, to what, and Spotify's volume to put back, 0-100)
+// Never up: what's already quieter than the setting stays as it is.
+let ducked: { to: number; spotify?: number } | null = null; // (turned down for a video: to what, and Spotify's volume to put back, 0-100)
 
-// (each video or call turns it down afresh: one that rang unanswered is never left, and you may have turned it up since.
-// Never up: what's already quieter than the setting stays as it is.)
-function duck(what: Taker, to: number) {
-  ducked ??= { by: new Set(), to };
-  ducked.by.add(what);
-  ducked.to = Math.min(ducked.to, to);
+/** Spotify's volume, 0-100, if it's louder than `to` (0-10). */
+const louder = (to: number) => {
   const theirs = spotifyNow() ? (spotifyState()?.volume ?? 100) : 0;
-  if (theirs > ducked.to * 10) {
+  return theirs > to * 10 ? theirs : undefined;
+};
+
+// A video's: undone as it closes.
+function duck(to: number) {
+  ducked ??= { to };
+  ducked.to = Math.min(ducked.to, to);
+  const theirs = louder(ducked.to);
+  if (theirs !== undefined) {
     ducked.spotify ??= theirs;
     spotifyVolume(ducked.to * 10);
   }
@@ -135,13 +143,19 @@ function duck(what: Taker, to: number) {
   notify();
 }
 
-/** The video closed, or the call left: the volume as it was, once nothing else wants it down. No `what`: now. */
-export function unduck(what?: Taker) {
+// A call's: it stays, answered or not and after you leave, till you turn it up yourself.
+function turnDown(to: number) {
+  to = Math.min(to, ducked?.to ?? 10);
+  ducked = null;
+  if (louder(to) !== undefined) spotifyVolume(to * 10);
+  if (playing && getSettings().musicLevel > to) updateSettings({ musicLevel: to });
+  if (playing?.audio) playing.audio.volume = volume();
+  notify();
+}
+
+/** The video closed: the volume as it was. */
+export function unduck() {
   if (!ducked) return;
-  if (what) {
-    ducked.by.delete(what);
-    if (ducked.by.size) return;
-  }
   const { spotify } = ducked;
   ducked = null;
   if (spotify !== undefined) spotifyVolume(spotify);

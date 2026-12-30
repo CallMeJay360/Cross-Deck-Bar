@@ -1,6 +1,6 @@
 // Party Chat's Steam Call: a one-on-one voice chat with a friend, through Steam's own voice chat store and invites (what
 // its friends UI calls; names confirmed on device 2026-12).
-import { makeRoom, unduck } from "./player";
+import { makeRoom } from "./player";
 import { findByAccount } from "./partyFriends";
 
 const global = () => globalThis as any;
@@ -32,7 +32,6 @@ export const inRoom = (): boolean => room || callAccount() !== 0;
 export const enterRoom = () => void (room = true);
 export function leaveRoom() {
   room = false;
-  unduck("steam");
   hangUp();
 }
 

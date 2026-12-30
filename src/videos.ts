@@ -108,7 +108,7 @@ export function openClip(id: string) {
   const left = history?.listen((to: any) => {
     if (String((to?.pathname ?? to?.location?.pathname) || "").startsWith("/media/item/clip")) return;
     left?.();
-    unduck("video");
+    unduck();
   });
 }
 

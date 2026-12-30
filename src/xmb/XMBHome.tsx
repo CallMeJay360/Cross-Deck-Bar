@@ -872,7 +872,8 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
     } else if (it.run) {
       if (!it.ownSound) playSound("open");
       it.run();
-      if (it.player) setControls("song");
+      // (Spotify's and Apple Music's songs only if asked for in Music Settings; the panel is still on the icon)
+      if (it.player && (getSettings().musicAppControls || !/^(spotify|apple):/.test(it.trackPath ?? ""))) setControls("song");
     } else {
       playSound("error");
     }

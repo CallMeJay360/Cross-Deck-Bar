@@ -1559,6 +1559,7 @@ const musicFolder: Item = {
         roomSetting("mus-steam", "Steam Calls", "When you ring or invite a friend to a call, from their menu or Party Chat.", "steam", "musicForSteamCalls"),
       ],
     },
+    onOffSetting("mus-app-controls", "Spotify and Apple Music Controls", "Show the control panel when you select one of their songs.", () => getSettings().musicAppControls, (on) => updateSettings({ musicAppControls: on })),
     { id: "mus-add", label: "Add Folder", description: "Choose another folder to look for music in.", icon: "folder", run: () => void addMusicFolder() },
     { id: "mus-music", label: "Music", sub: "Always searched", icon: "folder" },
     ...getSettings().musicFolders.map((path) => ({

@@ -65,6 +65,7 @@ export interface Settings {
   musicForVideos: MusicRoom; // what a video, or a call, does to the music
   musicForDiscordCalls: MusicRoom;
   musicForSteamCalls: MusicRoom;
+  musicAppControls: boolean; // the control panel opens with a press on a Spotify or Apple Music song
   appleShortcut: number; // the non-Steam shortcut Apple Music is started from, 0 none yet
   appleSignedIn: boolean; // Apple Music was signed in when last looked: its folders are there
   videoFolders: string[]; // folders scanned for videos besides Videos (Video Settings)
@@ -142,6 +143,7 @@ export const DEFAULTS: Settings = {
   musicForVideos: "pause",
   musicForDiscordCalls: "pause",
   musicForSteamCalls: "pause",
+  musicAppControls: false,
   appleShortcut: 0,
   appleSignedIn: false,
   videoFolders: [],

@@ -35,6 +35,7 @@ let dismissed = false; // stopped from here: off the ring till it plays again
 let askingFor: { until: number; state: Partial<AppleState> } | null = null;
 let timer: number | undefined;
 const changes = signal();
+let stopped = 0; // since when it has said "Stopped" while we had it playing
 export const onApple = changes.subscribe;
 
 const ask = <T>(what: string, ...args: unknown[]) => call<[string, unknown[]], T>("apple_music", what, args);
@@ -47,6 +48,9 @@ export async function refreshApple() {
         if ((next.uri === askingFor.state.uri && next.status === "Playing") || Date.now() > askingFor.until) askingFor = null;
         else next = { ...next, ...askingFor.state };
       }
+      // (between songs it says "Stopped" for a moment, which closed the control panel)
+      if (next.status !== "Stopped") stopped = 0;
+      else if (state?.status === "Playing" && !dismissed && Date.now() - (stopped ||= Date.now()) < 3000) next = { ...state, position: appleProgress().at };
       const about = (s: AppleState | null) => JSON.stringify({ ...s, position: 0 });
       const changed = about(next) !== about(state);
       const jumped = Math.abs((next.position ?? 0) - appleProgress().at) > 3; // (moved within the song)
@@ -177,6 +181,7 @@ export function appleProgress() {
 }
 
 async function control(action: string, value = 0) {
+  askingFor = null; // (a skip or a pause moves on from the song asked for)
   await ask("control", action, value);
   await refreshApple();
 }

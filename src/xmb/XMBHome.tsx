@@ -27,6 +27,7 @@ import { accountOf, waitingFrom } from "../discordInbox";
 import { ChatScreen } from "./ChatScreen";
 import { CompareScreen, FriendsCompareScreen } from "./CompareScreen";
 import { onCompareWithFriends } from "../compare";
+import { PLUS, PLUS_LEVEL, PlusMarks } from "./PlusMarks";
 import { discordPath } from "../discord";
 import { PROFILE_COLOURS, refreshFriendProfile, refreshProfile, useFriendProfile, useProfile } from "../profile";
 import {
@@ -2138,6 +2139,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
                     inFolder={inFolder}
                     hideValues={!!panel?.setting || !!panel?.plain} // (and your trophies and level, under your status list)
                     hideText={!!panel || !!controls} // (the help text under the selected one would run into the side panel)
+                    raised={!!panel?.actions && !!items[sel]?.friend && !items[sel].notice} // (△ on a profile)
                     zoom={zoom}
                     motion={motion}
                     held={carry && !carry.landing ? items[sel]?.id : undefined}
@@ -2754,8 +2756,10 @@ function Column({
   zoom = false,
   motion,
   held,
+  raised = false,
   empty = "There are no items",
 }: {
+  raised?: boolean; // the selected one stands out (a little larger), the others faded back
   empty?: string;
   items: Item[];
   sel: number;
@@ -2796,7 +2800,11 @@ function Column({
     <div ref={root} className={jumping ? "xmb-jump" : undefined}>
       {rows.map(
         ({ i, d }) =>
-          items[i].id !== held && <Row key={items[i].id} item={items[i]} d={d} x={x} room={roomFor(items[sel])} inFolder={inFolder} hideValue={hideValues} hideText={hideText} zoom={zoom} games={games} motion={motion} sliding={jumping} />,
+          items[i].id !== held && (
+            <div key={items[i].id} style={{ opacity: raised && d !== 0 ? 0.35 : 1, transition: "opacity 220ms ease-out" }}>
+              <Row item={items[i]} d={d} x={x} room={roomFor(items[sel])} inFolder={inFolder} hideValue={hideValues} hideText={hideText} zoom={zoom} games={games} motion={motion} sliding={jumping} raised={raised && d === 0} />
+            </div>
+          ),
       )}
     </div>
   );
@@ -2921,6 +2929,7 @@ function Row({
   room = 0,
   inFolder,
   hideValue,
+  raised,
   hideText,
   zoom = false,
   games,
@@ -2933,6 +2942,7 @@ function Row({
   room?: number; // (the selected one is larger than most: how far the others make way)
   inFolder: boolean;
   hideValue?: boolean;
+  raised?: boolean;
   hideText?: boolean;
   zoom?: boolean;
   games?: boolean; // (at full size, among games)
@@ -2943,7 +2953,7 @@ function Row({
   // animation over: the fade-in, the whole column blinking); once played it's dropped, so it can't be played again.
   const [entered, setEntered] = useState(motion === "open" ? "xmb-enter-late" : motion === "close" ? "xmb-travel" : sliding ? "" : "xmb-enter");
   const from = useRef<Record<string, string | number>>();
-  if (item.friend) return <FriendRow friend={item.friend} me={!!item.me} notice={!!item.notice} d={d} x={x} inFolder={inFolder} hideExtras={!!hideValue} />;
+  if (item.friend) return <FriendRow friend={item.friend} me={!!item.me} notice={!!item.notice} d={d} x={x} inFolder={inFolder} hideExtras={!!hideValue} raised={!!raised} />;
   const on = d === 0;
   const logos = logoOf(item);
   const art = logos ?? item.game?.icon ?? item.art; // (artOf, the logo setting read once)
@@ -3366,6 +3376,7 @@ function FriendRow({
   x,
   inFolder,
   hideExtras,
+  raised,
 }: {
   friend: Friend;
   me: boolean;
@@ -3374,6 +3385,7 @@ function FriendRow({
   x: number;
   inFolder: boolean;
   hideExtras: boolean;
+  raised: boolean; // (△'s options are open on it)
 }) {
   const on = d === 0;
   const top = rowTop(d, inFolder);
@@ -3393,16 +3405,19 @@ function FriendRow({
   // (a Discord friend's are those heard from Steamcord, kept by their name)
   const mail = notice || me ? 0 : f.discord ? waitingFrom(accountOf(f.name)) : mailFrom(Number(BigInt.asUintN(32, BigInt(f.steamid))));
   const star = listed && s.friendCard === "level";
+  const plus = !notice && (me || (listed && level !== null && level >= PLUS_LEVEL));
+  // (with a plus, the mail mark goes under it, as on the PS3; yours never has one, so the diamond has that place)
 
   return (
-    <div className="xmb-anim xmb-enter" style={{ position: "absolute", left: 0, top: 0, transform: `translateY(${top}px)`, opacity }}>
+    <div className="xmb-anim xmb-enter" style={{ position: "absolute", left: 0, top: 0, transform: `translateY(${top}px) scale(${raised ? 1.04 : 1})`, transformOrigin: `${cardLeft}px ${drop + AVATAR_SEL / 2}px`, opacity }}>
       <div
         className="xmb-friend-card"
         style={{
           left: cardLeft,
-          top: drop - CARD_PAD,
+          top: drop - CARD_PAD - (raised ? 6 : 0),
           width: CARD_W,
-          height: AVATAR_SEL + CARD_PAD * 2,
+          height: AVATAR_SEL + CARD_PAD * 2 + (raised ? 12 : 0),
+          transition: `opacity ${ease}, top ${ease}, height ${ease}, background-color 600ms ease-out`,
           opacity: on ? 1 : 0,
           backgroundColor: chosen ? `rgba(${hexRgb(s.profileColour).join(",")}, .85)` : avatarRgb ? `rgba(${avatarRgb.join(",")}, .7)` : undefined,
         }}
@@ -3468,12 +3483,15 @@ function FriendRow({
           </div>
         )}
       </div>
+      {plus && (
+        <PlusMarks on={on} mine={me} edge={on ? cardLeft : x - av / 2} top={on ? drop - CARD_PAD : drop} height={on ? AVATAR_SEL + CARD_PAD * 2 : av} />
+      )}
       {mail > 0 && (
         <div
           style={{
             position: "absolute",
-            left: (on ? cardLeft : x - av / 2) - MAIL_W - 4,
-            top: drop,
+            left: (on ? cardLeft : x - av / 2) - MAIL_W - (plus ? (on ? 11 : -1) : 4),
+            top: drop + (plus ? (on ? 22 : 11) : 0),
             width: MAIL_W,
             height: av,
             display: "flex",
@@ -3491,7 +3509,7 @@ function FriendRow({
         </div>
       )}
       {/* Their level: on the selected card only, as the PS3 shows it, and there at once. */}
-      {on && star && !hideExtras && level !== null && (
+      {on && star && !hideExtras && !raised && level !== null && (
         <div style={{ position: "absolute", left: cardLeft, width: CARD_W - 18, top: drop + 2, display: "flex", justifyContent: "flex-end", pointerEvents: "none" }}>
           <div className="xmb-text" style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 34, lineHeight: "34px" }}>
             <LevelStar size={32} />
@@ -3577,9 +3595,9 @@ function LevelStar({ size }: { size: number }) {
 
 // The PS3's status bar, measured from its own 1920×1080 screens and scaled by its height (1080 to our 800): a frame of a set
 // width running off the screen's right edge, everything in it at a set place, so nothing moves as the time or a count changes.
-const BAR = { top: 55, width: 420, short: 304, height: 43, right: 84 }; // (short: with no profile to show; right: the room past the clock)
+const BAR = { top: 55, width: 450, short: 304, height: 43, right: 84 }; // (short: with no profile to show; right: the room past the clock)
 const CLOCK = 24; // its clock's size
-const BAR_SLOT = { avatar: 26, online: 53, message: 124 }; // the middle of each, from the frame's left edge (without the PS3's PlayStation Plus mark, so further left than its)
+const BAR_SLOT = { plus: 24, avatar: 56, online: 83, message: 154 }; // the middle of each, from the frame's left edge
 const BAR_SHADOW = "drop-shadow(4px 3px 1.5px rgba(0,0,0,.45))"; // down and to the right, under its text
 
 interface BarStatus {
@@ -3866,7 +3884,7 @@ function BarSlot({ x, children }: { x: number; children: any }) {
   return <div style={{ position: "absolute", left: x, top: "50%", transform: "translate(-50%, -50%)" }}>{children}</div>;
 }
 
-/** The PS3 status bar: your avatar, friends online and a message waiting; then the date, time and clock. */
+/** The PS3 status bar: the PlayStation Plus mark, your avatar, friends online and a message waiting; then the date, time and clock. */
 function StatusBar({ now, status, shown, loading }: { now: Date; status: BarStatus; shown: number; loading?: boolean }) {
   const short = (s: string) => s.replace(/\b0(?=\d)/g, ""); // (5/3, not 05/03, as the PS3's)
   const icon = (src: string, size: number) => <img src={src} width={size} height={size} style={{ display: "block", objectFit: "contain" }} />;
@@ -3896,6 +3914,7 @@ function StatusBar({ now, status, shown, loading }: { now: Date; status: BarStat
     >
       {status.avatar && (
         <div className="xmb-enter">
+          <BarSlot x={BAR_SLOT.plus}>{icon(PLUS, 24)}</BarSlot>
           <BarSlot x={BAR_SLOT.avatar}>
             <img src={status.avatar} width={22} height={22} style={{ display: "block", objectFit: "cover", borderRadius: 4 }} />
           </BarSlot>

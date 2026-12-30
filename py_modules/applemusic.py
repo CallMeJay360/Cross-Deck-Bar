@@ -1,6 +1,9 @@
 """Apple Music in the Music column: Sidra (github.com/wimpysworld/sidra), a free app round music.apple.com, from its
-author's own Flatpak source (it isn't on Flathub), or a program chosen instead. The XMB only installs it, says how to
-start it (the XMB starts it as a non-Steam game, so it's on screen to sign in) and deletes it."""
+author's own Flatpak source (it isn't on Flathub), or a program chosen instead.
+
+Sidra is run out of sight, with Chromium's debugger, as Spotify is (spotify.py, whose debugger code this uses). You
+sign in from the XMB: what you type is put into Apple's own sign-in page inside Sidra, and is never kept or logged
+here. Standard library only; every call blocks (use asyncio.to_thread)."""
 import json
 import shutil
 import subprocess
@@ -13,6 +16,8 @@ SOURCE = f"https://flatpak.wimpys.world/{APP}.flatpakref"  # (signed: it brings 
 
 CONFIG = ""  # the file the chosen executable is kept in (main.py sets it)
 _install = None
+PORT = 9230  # (Spotify has 9229)
+_started = 0.0
 
 
 def _chosen() -> str:
@@ -30,20 +35,26 @@ def _installed():
     return next((w for w in ("--user", "--system") if spotify._run(["flatpak", "info", w, APP]).returncode == 0), None)
 
 
+def state_command():
+    """How to start it, or None if it isn't installed."""
+    path = _chosen()
+    try:
+        if path and spotify._runs(path):
+            return spotify._runs(path)
+    except (OSError, ValueError):
+        pass
+    return [shutil.which("flatpak"), "run", APP] if _installed() else None
+
+
 def state() -> dict:
     where = _installed()
     path = _chosen()
-    cmd = None
-    try:
-        if path:
-            cmd = spotify._runs(path)
-    except (OSError, ValueError):
-        path = ""
-    if not cmd and where:
-        cmd = [shutil.which("flatpak"), "run", APP]
+    cmd = state_command()
     installing = bool(_install and _install.poll() is None)
-    return {"installed": bool(cmd), "installing": installing, "removable": bool(where), "chosen": path if cmd else "",
-            "failed": bool(_install and not installing and _install.returncode and not where), "command": cmd or []}
+    running = bool(cmd and _targets())
+    return {"running": running, "starting": bool(cmd) and not running and time.monotonic() - _started < 30,
+            "installed": bool(cmd), "installing": installing, "removable": bool(where), "chosen": path if cmd else "",
+            "failed": bool(_install and not installing and _install.returncode and not where)}
 
 
 def install() -> bool:
@@ -67,11 +78,38 @@ def choose(path: str) -> bool:
     return True
 
 
+def start() -> bool:
+    """Starts it out of sight (Game Mode keeps Steam in front), with its debugger."""
+    global _started
+    cmd = state_command()
+    if not cmd:
+        return False
+    if _targets() or time.monotonic() - _started < 30:
+        return True
+    quit()  # (opened without the debugger: again, with it)
+    _started = time.monotonic()
+    # (never on screen, so Chromium mustn't slow it down or hold back its sound)
+    flags = [f"--remote-debugging-port={PORT}", "--autoplay-policy=no-user-gesture-required", "--disable-background-timer-throttling",
+             "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows"]
+    subprocess.Popen(cmd + flags, env=spotify._env(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, start_new_session=True)
+    return True
+
+
 def quit() -> bool:
+    global _started
+    _started = 0.0
     if shutil.which("flatpak"):
         spotify._run(["flatpak", "kill", APP])
         time.sleep(0.3)
     return True
+
+
+def leave() -> bool:
+    """Closes the one started from here (it has the debugger)."""
+    if not _targets():
+        return False
+    return quit()
 
 
 def uninstall() -> bool:
@@ -81,3 +119,109 @@ def uninstall() -> bool:
         return False
     quit()
     return spotify._run(["flatpak", "uninstall", where, "--delete-data", "-y", "--noninteractive", APP], 120).returncode == 0
+
+
+# --- Apple's pages ---------------------------------------------------------------------------------------------------
+# Apple's sign-in is a frame from another address inside music.apple.com. Both are apple.com, so it usually has no
+# debugger target of its own: each frame of each page is reached through a world of its own made in it.
+def _targets() -> list:
+    return [t for t in spotify._targets(PORT) if t.get("type") in ("page", "iframe", "webview")]
+
+
+# Apple keeps a frame ready behind the one it shows: its fields look usable from inside, so the frame itself is checked.
+_ON_SCREEN = r"""function () { const r = this.getBoundingClientRect(); if (r.width < 20 || r.height < 20) return false;
+  for (let e = this; e; e = e.parentElement) { const s = getComputedStyle(e);
+    if (s.display === 'none' || s.visibility === 'hidden' || +s.opacity === 0 || e.getAttribute('aria-hidden') === 'true') return false; }
+  return true; }"""
+
+
+def _in_frames(expression: str):
+    """What `expression` gives in each frame: (the frame's address without its query, value)."""
+    for target in _targets():
+        try:
+            ws = spotify._Socket("/devtools/" + target["webSocketDebuggerUrl"].split("/devtools/", 1)[1], 8, PORT)
+        except OSError:
+            continue
+        count = [0]
+
+        def ask(method, params):
+            count[0] += 1
+            ws.send({"id": count[0], "method": method, "params": params})
+            while True:
+                message = ws.recv()
+                if message.get("id") == count[0]:
+                    return message.get("result", {})
+
+        def on_screen(frame_id):
+            node = ask("DOM.getFrameOwner", {"frameId": frame_id}).get("backendNodeId")
+            owner = ask("DOM.resolveNode", {"backendNodeId": node}).get("object", {}).get("objectId") if node else None
+            if not owner:
+                return True
+            return ask("Runtime.callFunctionOn", {"objectId": owner, "functionDeclaration": _ON_SCREEN, "returnByValue": True}).get("result", {}).get("value") is not False
+
+        def walk(node):
+            yield node["frame"]
+            for child in node.get("childFrames", []):
+                if on_screen(child["frame"]["id"]):
+                    yield from walk(child)
+
+        try:
+            ask("DOM.getDocument", {"depth": 0})
+            for frame in list(walk(ask("Page.getFrameTree", {})["frameTree"])):
+                world = ask("Page.createIsolatedWorld", {"frameId": frame["id"], "worldName": "cdb"}).get("executionContextId")
+                if world is None:
+                    continue
+                result = ask("Runtime.evaluate", {"expression": expression, "contextId": world, "returnByValue": True, "userGesture": True})
+                if "exceptionDetails" not in result:
+                    yield frame.get("url", "").split("?")[0].split("#")[0], result.get("result", {}).get("value")
+        except (OSError, ValueError, KeyError):
+            pass
+        finally:
+            ws.s.close()
+
+
+# (Apple's hidden fields, such as the password one before its turn, aren't "shown")
+_SHOWN = r"""const shown = (e) => e.offsetWidth > 0 && e.tabIndex >= 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[aria-hidden="true"]');
+const first = (s) => [...document.querySelectorAll(s)].find(shown);
+const FIELDS = { email: '#account_name_text_field, input[type=email], input[name=accountName], input[autocomplete~=username]',
+  password: '#password_text_field, input[type=password]',
+  code: 'input.form-security-code-input, input[autocomplete=one-time-code], input[maxlength="1"]' };
+"""
+
+
+def probe() -> list:
+    """For finding out what Apple's pages hold: each frame's fields and buttons (never what's in a field)."""
+    js = "(() => {" + _SHOWN + r"""return { fields: [...document.querySelectorAll('input')].map(e => [e.type, e.id, e.name, shown(e)]),
+      buttons: [...document.querySelectorAll('button, a[role=button]')].filter(shown).slice(0, 30).map(e => [e.id, e.dataset.testid || '', (e.innerText || e.ariaLabel || '').trim().slice(0, 40)]) }; })()"""
+    return [{"url": url, **(value or {})} for url, value in _in_frames(js)]
+
+
+def open_signin() -> bool:
+    """Presses music.apple.com's Sign In."""
+    js = "(() => {" + _SHOWN + r"""const b = first('[data-testid="sign-in-button"]') || [...document.querySelectorAll('button')].find(e => shown(e) && /^sign in$/i.test(e.innerText.trim()));
+      b?.click(); return !!b; })()"""
+    return any(value for _, value in _in_frames(js))
+
+
+def screen() -> str:
+    """The field Apple is asking for: "email", "password", "code", or "" (none)."""
+    js = "(() => {" + _SHOWN + "return ['code', 'password', 'email'].find(k => first(FIELDS[k])) || ''; })()"
+    found = [value for _, value in _in_frames(js) if value]
+    return next((k for k in ("code", "password", "email") if k in found), "")
+
+
+def enter(field: str, text: str) -> bool:
+    """Puts `text` in Apple's field and goes on. Never logged: nothing here may put `text` in a message."""
+    if field not in ("email", "password", "code") or not isinstance(text, str):
+        return False
+    js = "((field, text) => {" + _SHOWN + r"""const boxes = [...document.querySelectorAll(FIELDS[field])].filter(shown);
+      if (!boxes.length) return false;
+      const put = (e, v) => { e.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, v);
+        e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); };
+      if (field === 'code' && boxes.length > 1) boxes.forEach((e, i) => put(e, text[i] || ''));
+      else put(boxes[0], text);
+      const go = first('#sign-in, button[type=submit]');
+      if (go && !go.disabled) go.click();
+      else for (const type of ['keydown', 'keypress', 'keyup']) boxes[0].dispatchEvent(new KeyboardEvent(type, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
+      return true; })""" + f"({json.dumps(field)}, {json.dumps(text)})"
+    return any(value for _, value in _in_frames(js))

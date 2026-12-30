@@ -4,7 +4,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## Unreleased
 
-- **Apple Music** is in **Music**, under Spotify. **✕** asks before installing **Sidra**, a free app from outside the Discover store, then opens it on screen, as a game called Apple Music, to sign in and play. **△** on it has **Close**, **Choose Executable** (a program of your own) and **Delete**. It needs an Apple Music subscription and hasn't been tried with one. The XMB's own player doesn't show or control it.
+- **Apple Music** is in **Music**, under Spotify. **✕** asks before installing **Sidra**, a free app from outside the Discover store, then starts it out of sight (signing in from the XMB isn't built yet). **△** on it has **Close**, **Choose Executable** (a program of your own) and **Delete**. It needs an Apple Music subscription and hasn't been tried with one. The XMB's own player doesn't show or control it.
 
 ## 1.0.8
 

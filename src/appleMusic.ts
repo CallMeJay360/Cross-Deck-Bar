@@ -1,8 +1,6 @@
 // Apple Music in the Music column (py_modules/applemusic.py): installing Sidra or choosing another program, and
-// starting it as a non-Steam game called Apple Music, so it's on screen to sign in and pick music in.
+// starting it out of sight.
 import { call, openFilePicker, FileSelectionType } from "@decky/api";
-import { appById } from "./library";
-import { startGame } from "./launch";
 import { getSettings, updateSettings } from "./settings";
 import { signal } from "./signal";
 
@@ -14,7 +12,8 @@ export interface AppleState {
   failed: boolean;
   removable: boolean; // Sidra is here to delete
   chosen: string;
-  command: string[];
+  running: boolean;
+  starting: boolean;
 }
 let state: AppleState | null = null;
 let asked = false;
@@ -36,7 +35,7 @@ export async function refreshApple() {
     console.warn("[DeckyXMB] Apple Music's state", e);
   }
   window.clearTimeout(timer);
-  if (state?.installing) timer = window.setTimeout(() => void refreshApple(), 2000);
+  if (state?.installing || state?.starting) timer = window.setTimeout(() => void refreshApple(), 2000);
 }
 
 export function appleState(): AppleState | null {
@@ -51,43 +50,16 @@ export async function installApple() {
   await refreshApple();
 }
 
-const quoted = (word: string) => `"${word}"`;
-
-/** The shortcut that starts it, made the first time and pointed at the current program. */
-async function shortcut(): Promise<number> {
-  const [exe, ...args] = state!.command;
-  let id = getSettings().appleShortcut;
-  if (!id || !appById(id)) {
-    id = await SteamClient.Apps.AddShortcut("Apple Music", exe, "", "");
-    updateSettings({ appleShortcut: id });
-  }
-  const apps = SteamClient.Apps;
-  apps.SetShortcutName(id, "Apple Music");
-  apps.SetShortcutExe(id, quoted(exe));
-  apps.SetShortcutLaunchOptions(id, args.map(quoted).join(" "));
-  // (Steam lists a new one a moment later)
-  for (let i = 0; i < 20 && !appById(id); i++) await new Promise((done) => setTimeout(done, 250));
-  return id;
-}
-
-/** ✕ on Apple Music: on screen (back to it, if it's running). False if it couldn't be started. */
+/** ✕ on Apple Music: started out of sight. False if it couldn't be. */
 export async function openApple(): Promise<boolean> {
-  try {
-    const game = appById(await shortcut());
-    if (!game) return false;
-    startGame(game);
-    return true;
-  } catch (e) {
-    console.warn("[DeckyXMB] Apple Music not started", e);
-    return false;
-  }
+  const ok = await ask<boolean>("start").catch(() => false);
+  void refreshApple();
+  return !!ok;
 }
 
 export async function closeApple() {
-  const id = getSettings().appleShortcut;
-  const game = id ? appById(id) : undefined;
-  if (game) SteamClient.Apps.TerminateApp(game.gameid, false);
   await ask("close");
+  await refreshApple();
 }
 
 /** △ > Choose Executable. */
@@ -107,7 +79,7 @@ export async function useAppleAt(path: string) {
   await refreshApple();
 }
 
-/** △ > Delete: Sidra, its sign-in and the shortcut. */
+/** △ > Delete: Sidra and its sign-in. */
 export async function uninstallApple(): Promise<boolean> {
   const ok = await ask<boolean>("uninstall");
   const id = getSettings().appleShortcut;

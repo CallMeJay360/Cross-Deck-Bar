@@ -15,6 +15,7 @@ import socket
 import struct
 import subprocess
 import time
+import urllib.parse
 import urllib.request
 
 PORT = 9229
@@ -137,7 +138,7 @@ def _session() -> tuple:
     return game, steam
 
 
-def watch(stop) -> None:
+def watch(stop, *also) -> None:
     """Till `stop` is set: Game Mode left for the desktop, or Steam restarted (another account), closes Spotify."""
     was = None
     while not stop.wait(3):
@@ -145,6 +146,8 @@ def watch(stop) -> None:
             now = _session()
             if was and ((was[0] and not now[0]) or (was[1] and now[1] != was[1])):
                 leave()
+                for other in also:  # (Apple Music's app, the same way)
+                    other()
             # (Steam gone for a moment, restarting: still the old one to compare with)
             was = (now[0], now[1] or (was[1] if was else ""))
         except (OSError, subprocess.SubprocessError):
@@ -176,10 +179,10 @@ def install() -> bool:
 
 # --- the app's debugger ----------------------------------------------------------------------------------------------
 class _Socket:
-    def __init__(self, path: str, timeout: float):
-        self.s = socket.create_connection(("127.0.0.1", PORT), timeout=timeout)
+    def __init__(self, path: str, timeout: float, port: int = PORT):
+        self.s = socket.create_connection(("127.0.0.1", port), timeout=timeout)
         key = base64.b64encode(os.urandom(16)).decode()
-        self.s.sendall((f"GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{PORT}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+        self.s.sendall((f"GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                         f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
         head = b""
         while b"\r\n\r\n" not in head:
@@ -230,16 +233,17 @@ class _Socket:
                 return json.loads(message)
 
 
-def _targets() -> list:
+def _targets(port: int = PORT) -> list:
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json", timeout=2) as r:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/json", timeout=2) as r:
             return [t for t in json.load(r) if t.get("webSocketDebuggerUrl")]
     except (OSError, ValueError):
         return []
 
 
 def _command_page(target: dict, method: str, params: dict, timeout: float = 20.0) -> dict:
-    ws = _Socket("/devtools/" + target["webSocketDebuggerUrl"].split("/devtools/", 1)[1], timeout)
+    url = target["webSocketDebuggerUrl"]  # (its port: Spotify's here, or Apple Music's)
+    ws = _Socket("/devtools/" + url.split("/devtools/", 1)[1], timeout, urllib.parse.urlsplit(url).port or PORT)
     try:
         ws.send({"id": 1, "method": method, "params": params})
         while True:

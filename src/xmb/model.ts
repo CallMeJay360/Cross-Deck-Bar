@@ -2222,10 +2222,10 @@ const installIt = {
   run: () => void installSpotify(),
 };
 
-/** Apple Music, under Spotify: ✕ asks to install Sidra, or opens it on screen to sign in and play. */
+/** Apple Music, under Spotify: ✕ asks to install Sidra, or starts it out of sight. */
 function appleItem(): Item {
   const st = appleState();
-  const sub = !st ? "Checking for Apple Music…" : st.installing ? "Installing Sidra…" : !st.installed ? (st.failed ? "Couldn't install it" : "Not installed") : st.chosen ? "Your own program" : "Opens in Sidra";
+  const sub = !st ? "Checking for Apple Music…" : st.installing ? "Installing Sidra…" : !st.installed ? (st.failed ? "Couldn't install it" : "Not installed") : st.running ? "Running out of sight" : st.starting ? "Starting…" : st.chosen ? "Your own program" : "Ready";
   const item: Item = { id: "apple-music", label: "Apple Music", sub: `Experimental  ·  ${sub}`, icon: "appleMusic", apple: true };
   if (!st || st.installing) return { ...item, ownSound: true, run: () => {} };
   if (!st.installed)

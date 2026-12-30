@@ -801,13 +801,15 @@ class Plugin:
         """Apple Music in the Music column: its state, installing, choosing and deleting the program."""
         applemusic.CONFIG = os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "apple-music.json")
         calls = {"state": applemusic.state, "install": applemusic.install, "choose": applemusic.choose,
-                 "uninstall": applemusic.uninstall, "close": applemusic.quit}
+                 "uninstall": applemusic.uninstall, "close": applemusic.quit, "start": applemusic.start,
+                 "signin": applemusic.open_signin, "screen": applemusic.screen, "enter": applemusic.enter, "probe": applemusic.probe}
         if what not in calls:
             return None
         try:
             return await asyncio.to_thread(calls[what], *(args if isinstance(args, list) else []))
         except Exception as e:
-            decky.logger.warning(f"apple music {what}: {e}")
+            # (only the kind of error: what was typed to sign in must never reach the log)
+            decky.logger.warning(f"apple music {what}: {type(e).__name__}")
             return None
 
     async def delete_songs(self, paths: list, folders: list):
@@ -914,7 +916,7 @@ class Plugin:
     async def _main(self):
         # (Spotify is closed on the way to the desktop or another account: a thread looking out for that)
         self._leaving = threading.Event()
-        threading.Thread(target=spotify.watch, args=(self._leaving,), daemon=True).start()
+        threading.Thread(target=spotify.watch, args=(self._leaving, applemusic.leave), daemon=True).start()
 
     async def _unload(self):
         wallpapers.stop()
@@ -924,6 +926,10 @@ class Plugin:
             await asyncio.to_thread(spotify.leave)
         except Exception as e:
             decky.logger.warning(f"spotify not closed: {e}")
+        try:
+            await asyncio.to_thread(applemusic.leave)
+        except Exception as e:
+            decky.logger.warning(f"apple music not closed: {e}")
 
     # No _uninstall: Decky runs it on every update too (it uninstalls the old version first), so anything
     # deleted there would be lost with each one.

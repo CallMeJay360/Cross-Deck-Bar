@@ -9,7 +9,7 @@ export interface Song {
   path: string;
   name: string; // the file's name
   dir: string; // the folder it's in
-  top: boolean; // right in a searched folder (not an album's folder)
+  top: boolean; // loose in the Music folder itself (listed under Uncategorized)
 }
 
 export interface Tags {

@@ -24,6 +24,7 @@ import displayPng from "../icons/settings/display.png";
 import networkSettingsPng from "../icons/settings/network.png";
 import systemPng from "../icons/settings/system.png";
 import themePng from "../icons/settings/theme.png";
+import musicFolderPng from "../icons/musicfolder.png";
 import videoSettingsPng from "../icons/settings/video.png";
 import updatePng from "../icons/settings/update.png";
 
@@ -37,6 +38,7 @@ const CATEGORY_PNG: Partial<Record<IconName, string>> = {
   search: searchPng,
   music: musicPng,
   musicSettings: musicPng,
+  musicFolder: musicFolderPng,
   video: videoPng,
   game: gamePng,
   network: networkPng,
@@ -112,6 +114,7 @@ export type IconName =
   | "theme"
   | "videoSettings"
   | "musicSettings"
+  | "musicFolder"
   | "setting";
 
 /** One edge of the Video icon's film, its left side at x: 13.5 wide, notched top and bottom, with three rounded holes. */
@@ -426,6 +429,7 @@ const GLYPHS: Record<Exclude<IconName, "setting">, JSX.Element> = {
   // The PS3 Theme Settings icon: a picture with the wave across it.
   videoSettings: <path fill="currentColor" d="M10 14h44v36H10zM18 20v10h28V20zm0 16v8h28v-8z" />,
   musicSettings: <path fill="currentColor" d="M24 10l28-4v34a9 8 0 1 1-6-7.5V18l-16 2.3V48a9 8 0 1 1-6-7.5z" />,
+  musicFolder: <path fill="currentColor" d="M8 14h18l5 6h25v34H8zM14 26v22h36V26z" />,
   theme: (
     <g {...S}>
       <rect x="8" y="14" width="48" height="36" rx="3" />

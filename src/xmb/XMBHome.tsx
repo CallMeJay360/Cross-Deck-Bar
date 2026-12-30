@@ -118,7 +118,7 @@ import { colourShuffleSecond } from "../shuffle";
 import { InstallProgress, installProgress, themeSwitching, useThemes } from "../themes";
 import { refreshWallpapers, useWallpapers } from "../wallpapers";
 import { useSoundtracks } from "../soundtracks";
-import { refreshMusic } from "../localMusic";
+import { refreshMusic, useLocalMusic } from "../localMusic";
 import { usePlayer } from "../player";
 import { NowPlayingPanel, NowPlayingRing } from "./NowPlaying";
 import { allScreenshots, cloudScreenshotsAsked, refreshScreenshots, Shot, useScreenshots } from "../screenshots";
@@ -314,6 +314,8 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   // (and the Music column as a song starts, changes or stops: its icon there only while something plays)
   const playerVer = usePlayer();
   useEffect(() => void (playerVer && rebuild("music", musicCategory)), [playerVer]);
+  const songsVer = useLocalMusic(); // (songs found, or their tags read)
+  useEffect(() => void (songsVer && rebuild("music", musicCategory)), [songsVer]);
   const videosVer = useVideos();
   useEffect(() => void (videosVer && setCats(build(getSettings()))), [videosVer]);
   useEffect(() => rebuild("game", () => build(getSettings()).find((c) => c.id === "game")!), [running]);
@@ -527,7 +529,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   const folderVer: Record<string, unknown> = {
     game: `${collectionsVer}|${s.shownCollections.join()}|${JSON.stringify(s.gameFolderViews)}`, // (Collection Settings, and a collection sorted in the Collections folder)
     settings: `${themesVer}|${wallpapersVer}|${systemVer}|${s.customTheme}|${s.wallpaper}|${s.videoFolders.join()}|${s.musicFolders.join()}`,
-    music: `${soundtracksVer}|${playerVer}`,
+    music: `${soundtracksVer}|${playerVer}|${songsVer}`,
     photo: `${shotsVer}|${savedVer}`,
     friends: `${inboxVer}|${callsVer}`,
     video: `${videosVer}|${s.videoGroup}`,

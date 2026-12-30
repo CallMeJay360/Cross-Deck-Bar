@@ -14,9 +14,10 @@ MOST = 2000
 
 
 def songs(home: str, folders: list) -> list:
-    """[{"path", "name", "dir", "top"}] of every song (each file once). "top": right in a searched folder."""
+    """[{"path", "name", "dir", "top"}] of every song (each file once). "top": loose in the Music folder itself."""
     out, seen = [], set()
-    for top in [os.path.join(home, "Music"), *folders]:
+    main = os.path.normpath(os.path.join(home, "Music"))
+    for top in [main, *folders]:
         if not isinstance(top, str) or not os.path.isabs(top):
             continue
         top = os.path.normpath(top)
@@ -31,7 +32,7 @@ def songs(home: str, folders: list) -> list:
                 if real in seen:
                     continue
                 seen.add(real)
-                out.append({"path": path, "name": os.path.splitext(n)[0], "dir": root, "top": root == top})
+                out.append({"path": path, "name": os.path.splitext(n)[0], "dir": root, "top": root == main})
                 if len(out) >= MOST:
                     return out
     return out

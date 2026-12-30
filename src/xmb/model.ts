@@ -81,7 +81,7 @@ import { allScreenshots, Shot } from "../screenshots";
 import { addAccount, loadAccounts, switchAccount } from "../accounts";
 import { allWallpapers, applyWallpaper, listedWallpapers, toggleListed } from "../wallpapers";
 import { MovedTo, getSettings, Settings, ThemeKey, updateSettings } from "../settings";
-import { addMusicFolder, removeMusicFolder } from "../localMusic";
+import { addMusicFolder, allSongs, readTags, removeMusicFolder, Song, tagsOf } from "../localMusic";
 import { nowPlaying, playSong } from "../player";
 import { albumTracks, Track } from "../soundtracks";
 import * as sys from "../system";
@@ -1178,6 +1178,35 @@ function nowPlayingItem(): Item[] {
   return [{ id: "mu-now", label: [now.artist, now.album].filter(Boolean).join(" / "), sub: now.title, icon: "music", playing: now.paused ? "paused" : "on" }];
 }
 
+const UNCATEGORIZED = "";
+/** The folder a song is listed in: its own on disk, but for those loose in the Music folder. */
+const songFolder = (s: Song) => (s.top ? UNCATEGORIZED : s.dir);
+
+/** The Music column's own songs, in folders: Uncategorized (loose in the Music folder), then one for each folder with songs. */
+function songFolders(): Item[] {
+  const folders = new Map<string, number>();
+  for (const s of allSongs()) folders.set(songFolder(s), (folders.get(songFolder(s)) ?? 0) + 1);
+  const name = (dir: string) => (dir === UNCATEGORIZED ? "Uncategorized" : dir.slice(dir.lastIndexOf("/") + 1));
+  return [...folders]
+    .sort(([a], [b]) => (a === UNCATEGORIZED ? -1 : b === UNCATEGORIZED ? 1 : name(a).localeCompare(name(b))))
+    .map(([dir, n]) => ({ id: `muf:${dir}`, label: name(dir), sub: count(n, "song"), icon: "musicFolder" as IconName, children: () => songItems(dir, name(dir)) }));
+}
+
+/** A music folder's songs, which play on from whichever's picked. */
+function songItems(dir: string, folder: string): Item[] {
+  const list = allSongs().filter((s) => songFolder(s) === dir);
+  void readTags(list.map((s) => s.path)); // (names and artists, shown as they're read)
+  const album = dir === UNCATEGORIZED ? "" : folder;
+  const queue = list.map((s) => ({ path: s.path, title: s.name, album }));
+  const now = nowPlaying();
+  return list.map((s, i) => {
+    const t = tagsOf(s.path);
+    const here = now?.path === s.path;
+    const state = here ? (now!.paused ? "Paused" : "Playing") : [t?.artist, duration(t?.seconds ?? 0)].filter(Boolean).join("  ·  ");
+    return { id: `song:${s.path}`, label: t?.title || s.name, icon: here && !now!.paused ? "play" : "music", description: state || undefined, run: () => playSong(queue, i) };
+  });
+}
+
 /** The Music column's soundtracks: each soundtrack you own as its own folder (with its album cover), downloaded or not. */
 function soundtrackItems(): Item[] {
   const list = soundtracks();
@@ -2035,7 +2064,8 @@ export const musicCategory = (listening: Item[] = movedItems("music")): Category
   id: "music",
   label: "Music",
   icon: "music",
-  items: [...nowPlayingItem(), ...listening, ...(listening.length && !soundtracks().length ? [] : soundtrackItems())],
+  // (no "No soundtracks" line over anything else there is to see)
+  items: [...nowPlayingItem(), ...songFolders(), ...listening, ...((listening.length || allSongs().length) && !soundtracks().length ? [] : soundtrackItems())],
 });
 
 /** The Screenshots column alone (rebuilt as screenshots are taken, uploaded or deleted). */

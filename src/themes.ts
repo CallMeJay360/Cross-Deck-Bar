@@ -322,6 +322,7 @@ const ICONS: Partial<Record<IconName, string[]>> = {
   gamesFolder: ["icon_savedata", "icon_gamedata"], // All Games: the folder with a controller on it (Saved Data Utility's)
   photo: ["icon_photo"],
   music: ["icon_music"],
+  musicFolder: ["icon_music_album_default"],
   video: ["icon_video"],
   game: ["icon_game"],
   network: ["icon_network"],

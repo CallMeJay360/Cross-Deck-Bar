@@ -145,7 +145,7 @@ import {
   systemLanguage,
   systemLanguages,
 } from "../systemSettings";
-import { playStartupChime } from "../sound";
+import { playSound, playStartupChime } from "../sound";
 import { updateStatus, UpdateState, updatesSupported } from "../updates";
 import { selfUpdate, updateAvailable } from "../selfUpdate";
 import { applyTheme, browseTheme, deleteTheme, installedThemes, themePreview } from "../themes";
@@ -2263,8 +2263,8 @@ function appleSongs(context: string): Item[] {
   const now = nowPlaying();
   return tracks.map((t, i) => {
     const state = [songLength(t.ms / 1000), now?.path === t.uri && (now!.paused ? "Paused" : "Playing")].filter(Boolean).join("  ·  ");
-    const why = unplayable.has(t.uri) ? "Apple Music won't play this one" : state;
-    return { id: `am:${i}:${t.uri}`, label: t.name, cover: t.img ? [t.img, NO_COVER] : [NO_COVER], song: `${t.artist || "-"} / ${t.album || "-"}`, description: why || undefined, player: true as const, trackPath: t.uri, run: () => playApple(context, i, t.uri) };
+    const why = !t.playable || unplayable.has(t.uri) ? "Not available on Apple Music" : state;
+    return { id: `am:${i}:${t.uri}`, label: t.name, cover: t.img ? [t.img, NO_COVER] : [NO_COVER], song: `${t.artist || "-"} / ${t.album || "-"}`, description: why || undefined, player: true as const, trackPath: t.uri, run: () => (t.playable ? playApple(context, i, t.uri) : playSound("error")) };
   });
 }
 

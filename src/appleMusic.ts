@@ -209,6 +209,7 @@ export interface AppleTrack {
   album: string;
   ms: number;
   img: string;
+  playable: boolean; // (false: greyed out on Apple Music)
 }
 type Read<T> = T[] | null | "failed";
 const lists = new Map<string, { at: number; value: Read<unknown> }>();

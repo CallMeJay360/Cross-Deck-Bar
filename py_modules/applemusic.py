@@ -300,7 +300,7 @@ _LIBRARY = r"""(async () => {""" + _PAGES + r"""
 _TRACKS = r"""(async (kind, id) => {""" + _PAGES + r"""
   return JSON.stringify((await all(`/v1/me/library/${kind}s/${id}/tracks`)).map(x => ({ uri: 'apple:track:' + x.id, uid: '',
     name: x.attributes?.name || '', artist: x.attributes?.artistName || '', album: x.attributes?.albumName || '',
-    ms: x.attributes?.durationInMillis || 0, img: img(x.attributes?.artwork) })));
+    ms: x.attributes?.durationInMillis || 0, img: img(x.attributes?.artwork), playable: !!x.attributes?.playParams })));
 })"""
 
 _LIST = r"apple:(playlist|album):([A-Za-z0-9._-]+)"

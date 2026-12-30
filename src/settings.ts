@@ -6,7 +6,7 @@ export type ThemeKey = "monthly" | "silver" | "gold" | "lime" | "pink" | "green"
 
 /** The columns a game can be moved to, besides its own. */
 export type MovedTo = "music" | "video" | "network";
-export type MusicRoom = "pause" | "lower"; // paused, or turned down
+export type MusicRoom = "pause" | "lower" | "lower4" | "lower3" | "lower2" | "lower1"; // paused, or turned down ("lower": to 5)
 
 export interface Settings {
   enabled: boolean;

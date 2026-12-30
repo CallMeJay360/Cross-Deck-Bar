@@ -105,9 +105,10 @@ export function hushMusic(): Promise<void> {
 const ROOM = { video: "musicForVideos", discord: "musicForDiscordCalls", steam: "musicForSteamCalls" } as const;
 export type Taker = keyof typeof ROOM;
 
-/** A video or a call: the music is paused, or turned down to 5 till `unduck` (Video Music Volume Control). */
+/** A video or a call: the music is paused, or turned down to 5 or less till `unduck` (Video Music Volume Control). */
 export function makeRoom(what: Taker) {
-  if (getSettings()[ROOM[what]] === "lower") return duck(what);
+  const how = getSettings()[ROOM[what]];
+  if (how !== "pause") return duck(what, how === "lower" ? 5 : Number(how.slice(5)));
   if (playing && !playing.paused) {
     playing.paused = true;
     playing.audio?.pause();
@@ -117,17 +118,18 @@ export function makeRoom(what: Taker) {
   if (theirs && !theirs.paused) spotifyPause();
 }
 
-const DUCKED = 5;
-let ducked: { by: Set<Taker>; spotify?: number } | null = null; // (turned down: by what, and Spotify's volume to put back, 0-100)
+let ducked: { by: Set<Taker>; to: number; spotify?: number } | null = null; // (turned down: by what, to what, and Spotify's volume to put back, 0-100)
 
-// (each video or call turns it down afresh: one that rang unanswered is never left, and you may have turned it up since)
-function duck(what: Taker) {
-  ducked ??= { by: new Set() };
+// (each video or call turns it down afresh: one that rang unanswered is never left, and you may have turned it up since.
+// Never up: what's already quieter than the setting stays as it is.)
+function duck(what: Taker, to: number) {
+  ducked ??= { by: new Set(), to };
   ducked.by.add(what);
+  ducked.to = Math.min(ducked.to, to);
   const theirs = spotifyNow() ? (spotifyState()?.volume ?? 100) : 0;
-  if (theirs > DUCKED * 10) {
-    ducked.spotify = theirs; // (else it's down already: what's to put back stays as it was)
-    spotifyVolume(DUCKED * 10);
+  if (theirs > ducked.to * 10) {
+    ducked.spotify ??= theirs;
+    spotifyVolume(ducked.to * 10);
   }
   if (playing?.audio) playing.audio.volume = volume();
   notify();
@@ -148,7 +150,7 @@ export function unduck(what?: Taker) {
 }
 
 /** The XMB's own song's level, 0-10. */
-const level = () => Math.max(0, Math.min(ducked ? DUCKED : 10, getSettings().musicLevel));
+const level = () => Math.max(0, Math.min(ducked?.to ?? 10, getSettings().musicLevel));
 
 export function stopPlayer() {
   generation++;

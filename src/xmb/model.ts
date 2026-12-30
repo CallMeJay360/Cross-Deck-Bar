@@ -80,7 +80,7 @@ import { chatImages, deleteChatImage } from "../chatImages";
 import { allScreenshots, Shot } from "../screenshots";
 import { addAccount, loadAccounts, switchAccount } from "../accounts";
 import { allWallpapers, applyWallpaper, listedWallpapers, toggleListed } from "../wallpapers";
-import { MovedTo, getSettings, Settings, ThemeKey, updateSettings } from "../settings";
+import { MusicRoom, MovedTo, getSettings, Settings, ThemeKey, updateSettings } from "../settings";
 import { addMusicFolder, allSongs, coverOf, readCovers, readTags, removeMusicFolder, Song, tagsOf } from "../localMusic";
 import { hushMusic, nowPlaying, playSong, playSpotify } from "../player";
 import { installSpotify, openSpotify, playlists, playlistTracks, showSignIn, spotifyState } from "../spotify";
@@ -1529,9 +1529,10 @@ const roomSetting = (id: string, label: string, description: string, icon: IconN
     [
       { value: "pause", label: "Pause Music" },
       { value: "lower", label: "Lower to 5" },
+      ...[4, 3, 2, 1].map((n) => ({ value: `lower${n}`, label: `Lower to ${n}` })),
     ],
     () => getSettings()[key],
-    (v) => updateSettings({ [key]: v === "lower" ? "lower" : "pause" }),
+    (v) => updateSettings({ [key]: v as MusicRoom }),
   ),
   icon,
 });

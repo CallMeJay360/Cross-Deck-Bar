@@ -2,10 +2,9 @@
 // trending among your friends. They show small beside the column while What's New is highlighted; ✕ on it brings them
 // up to be moved through, and a story opens to be read.
 import { GamepadButton } from "@decky/ui";
-import { CSSProperties, useEffect, useRef, useState } from "react";
+import { CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { playSound } from "../sound";
-import { openWeb } from "../system";
-import { loadWhatsNew, News, SALE_PAGE, storePage, useWhatsNew, whatsNew } from "../whatsNew";
+import { loadWhatsNew, News, useWhatsNew, whatsNew } from "../whatsNew";
 import { consume, STAGE_H } from "./common";
 import type { MenuInput } from "./GameMenu";
 import { Icon } from "./icons";
@@ -23,19 +22,46 @@ const ROWS = {
 // (highlighted only: the same, smaller, to the right of the column's names)
 const SMALL = { scale: 0.62, left: 680, top: 270 };
 const SCROLL = 120;
+const STORY = { left: 160, top: 110, width: 960, height: 640 };
+// Up from small and sucked back down; and, going to the Store, a slight step through the screen (and back again).
+const GROW = ".42s cubic-bezier(.2,.8,.2,1.08)";
+const SUCK = ".32s cubic-bezier(.55,0,.75,.35)";
+export const WARP_MS = 260;
+const CSS = `
+@keyframes xmb-news-out { to { opacity: 0; transform: scale(1.09); filter: blur(5px); } }
+@keyframes xmb-news-back { from { opacity: 0; transform: scale(1.09); filter: blur(5px); } }
+@keyframes xmb-news-fade { from { opacity: 0; } }`;
 
 type Row = "banner" | "news" | "trend";
+type Picks = Record<"news" | "trend", { sel: number; first: number }>;
+const TOP: Picks = { news: { sel: 0, first: 0 }, trend: { sel: 0, first: 0 } };
+// (where you were, kept if the XMB's left and come back to from a Store page opened here)
+let kept: { at: Row; picks: Picks } = { at: "banner", picks: TOP };
 type Tile = { id: string; image: string; label?: string; title: string; open: () => void };
 
 /** `shown`: What's New is highlighted; `active`: it has the controller. */
-export function WhatsNew({ shown, active, input, close }: { shown: boolean; active: boolean; input: { current: MenuInput | undefined }; close: () => void }) {
+export function WhatsNew({ shown, active, away, input, close, store }: { shown: boolean; active: boolean; away: boolean; input: { current: MenuInput | undefined }; close: () => void; store: (appid?: number) => Promise<boolean> }) {
   useWhatsNew();
   useEffect(() => void (shown && loadWhatsNew()), [shown]);
   const { news, trending, sale } = whatsNew();
-  const [at, setAt] = useState<Row>("banner");
-  const [picks, setPicks] = useState({ news: { sel: 0, first: 0 }, trend: { sel: 0, first: 0 } });
+  const [at, setAt] = useState<Row>(kept.at);
+  const [picks, setPicks] = useState(kept.picks);
+  useEffect(() => void (kept = { at, picks }), [at, picks]);
   const [reading, setReading] = useState<News>();
+  const [closing, setClosing] = useState(false); // the story on its way back to its tile
   const page = useRef<HTMLDivElement>(null);
+  // (on the way to the Store, and back from it)
+  const [warp, setWarp] = useState<"out" | "back">();
+  const wasAway = useRef(away);
+  useEffect(() => {
+    if (wasAway.current && !away) setWarp("back");
+    wasAway.current = away;
+  }, [away]);
+  const toStore = (appid?: number) => {
+    setWarp("out");
+    void store(appid).then((opened) => !opened && setWarp("back"));
+  };
+  const closeStory = () => setClosing(true);
 
   const rows: Row[] = [...(sale ? (["banner"] as const) : []), ...(news.length ? (["news"] as const) : []), ...(trending.length ? (["trend"] as const) : [])];
   const row = rows.includes(at) ? at : rows[0];
@@ -46,7 +72,7 @@ export function WhatsNew({ shown, active, input, close }: { shown: boolean; acti
       id: String(t.appid),
       image: t.image,
       title: `${t.name} · ${t.friends.length ? t.friends.slice(0, 2).join(", ") + (t.total > 2 ? ` +${t.total - 2}` : "") : t.total === 1 ? "1 friend" : `${t.total} friends`}`,
-      open: () => openWeb(storePage(t.appid)),
+      open: () => toStore(t.appid),
     })),
   };
 
@@ -59,7 +85,7 @@ export function WhatsNew({ shown, active, input, close }: { shown: boolean; acti
     setPicks({ ...picks, [r]: { sel, first: Math.max(sel - SHOWN + 1, Math.min(sel, p.first)) } });
   };
 
-  input.current = active
+  input.current = active && warp !== "out" && !closing
     ? {
         dir: (e) => {
           consume(e);
@@ -70,10 +96,11 @@ export function WhatsNew({ shown, active, input, close }: { shown: boolean; acti
           if (side < 0 && (reading || row === "banner" || !row || !picks[row].sel)) {
             if (e.detail?.is_repeat) return;
             playSound("back");
-            if (reading) setReading(undefined);
+            if (reading) closeStory();
             else close();
           } else if (reading) {
-            if (up) page.current?.scrollBy({ top: up * SCROLL, behavior: "smooth" });
+            // (held: each repeat jumps, as a smooth scroll begun over each one before it would barely get going)
+            if (up) page.current?.scrollBy({ top: up * SCROLL, behavior: e.detail?.is_repeat ? "auto" : "smooth" });
           } else if (up) {
             const to = rows[Math.max(0, Math.min(rows.length - 1, rows.indexOf(row) + up))];
             if (to !== row) (playSound("move"), setAt(to));
@@ -83,13 +110,13 @@ export function WhatsNew({ shown, active, input, close }: { shown: boolean; acti
           consume(e);
           if (reading || !row) return;
           playSound("open");
-          if (row === "banner") openWeb(SALE_PAGE);
+          if (row === "banner") toStore(); // (Special Offers)
           else tiles[row][picks[row].sel]?.open();
         },
         back: (e) => {
           consume(e);
           playSound("back");
-          if (reading) setReading(undefined);
+          if (reading) closeStory();
           else close();
         },
       }
@@ -100,11 +127,12 @@ export function WhatsNew({ shown, active, input, close }: { shown: boolean; acti
     if (shown) return;
     setAt("banner");
     setReading(undefined);
-    setPicks({ news: { sel: 0, first: 0 }, trend: { sel: 0, first: 0 } });
+    setClosing(false);
+    setWarp(undefined);
+    setPicks(TOP);
   }, [shown]);
 
   if (!shown) return null;
-  if (reading) return <Story story={reading} page={page} />;
 
   const ring = (on: boolean): CSSProperties => ({
     borderRadius: 6,
@@ -121,20 +149,28 @@ export function WhatsNew({ shown, active, input, close }: { shown: boolean; acti
     background: "linear-gradient(180deg, rgba(255,196,40,.85), rgba(255,160,20,.55))",
   });
 
+  // Where the story's tile is, for it to grow out of and go back into.
+  const n = picks.news;
+  const from = { left: LEFT + (n.sel - n.first) * (TILE_W + GAP), top: ROWS.news.top, width: TILE_W, height: ROWS.news.height };
+
   return (
+    <>
+    <style>{CSS}</style>
+    <div style={{ position: "absolute", left: 0, top: 0, transformOrigin: "640px 400px", animation: warp ? `xmb-news-${warp} ${WARP_MS}ms ease-${warp === "out" ? "in forwards" : "out"}` : undefined }}>
     <div
       style={{
         position: "absolute",
+        opacity: reading && !closing ? 0 : 1,
         left: active ? LEFT : SMALL.left,
         top: active ? 0 : SMALL.top - BANNER.top * SMALL.scale,
         transform: `scale(${active ? 1 : SMALL.scale})`,
         transformOrigin: "0 0",
-        transition: "left .28s ease, top .28s ease, transform .28s ease",
+        transition: `left ${active ? GROW : SUCK}, top ${active ? GROW : SUCK}, transform ${active ? GROW : SUCK}, opacity .25s ease`,
         height: STAGE_H,
       }}
     >
       {active && (
-        <div style={{ position: "absolute", left: -200, top: BANNER.top + 40, display: "flex", alignItems: "center", gap: 18 }}>
+        <div style={{ position: "absolute", left: -200, top: BANNER.top + 40, display: "flex", alignItems: "center", gap: 18, animation: "xmb-news-fade .35s ease" }}>
           <Icon name="whatsNew" size={110} />
           <div style={{ width: 0, height: 0, borderTop: "8px solid transparent", borderBottom: "8px solid transparent", borderRight: "11px solid #fff" }} />
         </div>
@@ -208,14 +244,38 @@ export function WhatsNew({ shown, active, input, close }: { shown: boolean; acti
         );
       })}
     </div>
+    </div>
+    {reading && (
+      <Story
+        story={reading}
+        page={page}
+        from={from}
+        closing={closing}
+        closed={() => {
+          setReading(undefined);
+          setClosing(false);
+        }}
+      />
+    )}
+    </>
   );
 }
 
 /** One story, read: its picture, then the post itself (▲▼ scrolls, ○ back to the tiles). */
-function Story({ story, page }: { story: News; page: { current: HTMLDivElement | null } }) {
+function Story({ story, page, from, closing, closed }: { story: News; page: { current: HTMLDivElement | null }; from: { left: number; top: number; width: number; height: number }; closing: boolean; closed: () => void }) {
   const [body] = useState(() => story.body());
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const small = { transform: `translate(${from.left - STORY.left}px, ${from.top - STORY.top}px) scale(${from.width / STORY.width}, ${from.height / STORY.height})`, opacity: 0.2 };
+    const full = { transform: "none", opacity: 1 };
+    const el = box.current;
+    if (!el?.animate) return void (closing && closed());
+    const run = el.animate(closing ? [full, small] : [small, full], { duration: closing ? 280 : 360, easing: closing ? "cubic-bezier(.55,0,.75,.35)" : "cubic-bezier(.2,.8,.2,1)", fill: "both" });
+    if (closing) run.onfinish = closed;
+    return () => void (run.onfinish = null);
+  }, [closing]);
   return (
-    <div style={{ position: "absolute", left: 160, top: 110, width: 960, height: 640, display: "flex", flexDirection: "column", background: "rgba(10,14,20,.78)", borderRadius: 10, padding: "24px 32px", boxSizing: "border-box" }}>
+    <div ref={box} style={{ position: "absolute", ...STORY, transformOrigin: "0 0", display: "flex", flexDirection: "column", background: "rgba(10,14,20,.78)", borderRadius: 10, padding: "24px 32px", boxSizing: "border-box" }}>
       <div style={{ fontSize: 27, fontWeight: 700, lineHeight: 1.2 }}>{story.title}</div>
       <div style={{ fontSize: 16, opacity: 0.75, margin: "6px 0 14px" }}>{[story.game, story.when, story.kind].filter(Boolean).join(" · ")}</div>
       <div ref={(el) => void (page.current = el)} style={{ flex: 1, minHeight: 0, overflow: "hidden", fontSize: 19, lineHeight: 1.45 }}>

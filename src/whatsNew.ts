@@ -23,8 +23,6 @@ let sale: Sale | undefined;
 export const whatsNew = () => ({ news, trending, sale });
 
 const STORE = "https://store.steampowered.com";
-export const SALE_PAGE = `${STORE}/deckbanner`; // (where Steam's own banner goes)
-export const storePage = (appid: number) => `${STORE}/app/${appid}`;
 const header = (appid: number) => `https://shared.steamstatic.com/store_item_assets/steam/apps/${appid}/header.jpg`;
 
 /** "Today", "Yesterday", "This week", "2 weeks ago": as over each of Steam's own cards. */

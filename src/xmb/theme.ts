@@ -51,6 +51,13 @@ const colourOf = (key: ThemeKey, now: Date) => (key === "monthly" ? MONTHS[now.g
 
 export const themeColor = (key: ThemeKey, now = new Date()): RGB => THEME_COLORS[colourOf(key, now)];
 
+/** The white icons' colour over the wave, by Icon Color Intensity (0: white; 5: mostly the wave's colour at its brightest, as the PS3's are). */
+export const iconTint = (c: RGB, level: number): RGB => {
+  const top = Math.max(1, ...c);
+  const k = (Math.max(0, Math.min(5, level)) / 5) * 0.7;
+  return c.map((v) => 255 * (1 - k) + ((v * 255) / top) * k) as RGB;
+};
+
 /** Brightness: Normal, then the PS3's five steps darker. */
 export const BRIGHTNESS_OPTIONS: Record<string, string> = { "0": "Normal", "1": "-1", "2": "-2", "3": "-3", "4": "-4", "5": "-5" };
 // How much of the background each step leaves (measured from the PS3: about 17.5% less a step).

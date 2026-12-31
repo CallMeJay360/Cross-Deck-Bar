@@ -13,6 +13,8 @@ import whatsNewPng from "../icons/whatsnew.png";
 import accountInfoPng from "../icons/accountinfo.png";
 import redeemPng from "../icons/redeem.png";
 import privacyPng from "../icons/privacy.png";
+import blockListPng from "../icons/blocklist.png";
+import playersMetPng from "../icons/playersmet.png";
 import photoPng from "../icons/photo.png";
 import searchPng from "../icons/search.png";
 import settingsPng from "../icons/settings.png";
@@ -85,6 +87,8 @@ const CATEGORY_PNG: Partial<Record<IconName, string>> = {
   accountInfo: accountInfoPng,
   redeem: redeemPng,
   privacy: privacyPng,
+  blockList: blockListPng,
+  playersMet: playersMetPng,
   friends: friendsPng,
   // Friends & Chat and what's in it: the PS3's message and paper plane, and Steam's mark.
   mail: mailPng,
@@ -93,6 +97,10 @@ const CATEGORY_PNG: Partial<Record<IconName, string>> = {
   store: steamPng,
   update: updatePng,
 };
+
+const BRANDS = new Set<IconName>(["spotify", "appleMusic"]); // (their marks as they are, whatever the wave's colour)
+const FOLDERS = new Set([folderPng, gamesfolderPng, musicFolderPng]); // (white whatever the wave's colour)
+const COLOURED = new Set([steamNetworkPng, whatsNewPng]);
 
 /** Those for the Settings column with the wrench already on them (used only where a wrench is asked for). */
 const WRENCHED_PNG: Partial<Record<IconName, string>> = {
@@ -128,6 +136,8 @@ export type IconName =
   | "accountInfo"
   | "redeem"
   | "privacy"
+  | "blockList"
+  | "playersMet"
   | "friends"
   | "message"
   | "mail"
@@ -246,6 +256,8 @@ const GLYPHS: Record<Exclude<IconName, "setting">, JSX.Element> = {
   accountInfo: <></>,
   redeem: <></>,
   privacy: <></>,
+  blockList: <></>,
+  playersMet: <></>,
   // The category icons: filled, as the PS3's are (the detail cut out of them), each with its middle on y 32
   headset: <path fill="none" stroke="currentColor" strokeWidth={6} d="M14 40V30a18 18 0 0 1 36 0v10M50 42c0 8-8 12-16 12" />,
   addUser: (
@@ -644,7 +656,13 @@ export function Icon({ name, size, badge, plain }: { name: IconName; size: numbe
     // (drawn larger, not scaled after: scaling would blur them)
     const px = wrenched ? size * 1.2 : size;
     const look = wrenched ? { margin: (size - px) / 2 } : undefined;
-    const img = <img src={src} width={px} height={px} style={{ display: "block", objectFit: "contain", ...look }} />;
+    // (the white pictures are used as the icon's shape, so it can take on the wave's colour; themes' and coloured ones as they are)
+    const img =
+      themed || COLOURED.has(src) ? (
+        <img src={src} width={px} height={px} style={{ display: "block", objectFit: "contain", ...look }} />
+      ) : (
+        <div style={{ width: px, height: px, background: FOLDERS.has(src) ? "#fff" : "var(--xmb-icon, #fff)", WebkitMask: `url("${src}") center / contain no-repeat`, ...look }} />
+      );
     if ((themed && name !== "musicSettings") || wrenched || !badge) return img;
     return (
       <div style={{ position: "relative", width: size, height: size }}>
@@ -656,7 +674,7 @@ export function Icon({ name, size, badge, plain }: { name: IconName; size: numbe
     );
   }
   return (
-    <svg viewBox="0 0 64 64" width={size} height={size} style={{ display: "block", overflow: "visible" }}>
+    <svg viewBox="0 0 64 64" width={size} height={size} style={{ display: "block", overflow: "visible", ...(BRANDS.has(name) ? { color: "#fff" } : { opacity: 0.8, color: "var(--xmb-icon, currentColor)" }) }}>
       {name === "setting" ? WRENCH_DISC : GLYPHS[name as Exclude<IconName, "setting">]}
       {/* Items in the PS3's Settings column carry a small wrench disc on their top-left corner. */}
       {/* Tucked onto the corner (barely past the icon's box) so it never runs into the category label above. */}

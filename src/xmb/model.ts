@@ -459,7 +459,6 @@ function friendsChatItem(): Item {
         },
       },
       { id: "steam", label: "Steam Friends", icon: "steam", run: sys.openFriends },
-      { id: "add", label: "Add Friend", icon: "addUser", run: showAddFriend },
     ],
   };
 }
@@ -670,7 +669,18 @@ const themeFolder: Item = {
       }),
     ),
     plainItem(
-      settingItem("th-glow", "Icon Glow Size", "How far a picture's glow reaches.", "pictureGlow", {
+      settingItem("th-icon-color", "Icon Color Intensity", "How much of the wave's color the icons take on, with the original theme.", "iconColor", {
+        "0": "0",
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "4",
+        "5": "5",
+      }),
+    ),
+    plainItem(
+      settingItem("th-glow", "Icon Glow Size", "Whether what's selected glows, and how far.", "iconGlow", {
+        off: "Off",
         default: "Standard",
         bright: "Brighter",
       }),
@@ -1427,6 +1437,8 @@ function screenshotFolders(): Item[] {
       id: `shots:${appid}`,
       label: g?.name ?? (appid === STEAM_APPID ? "Steam" : `App ${appid}`),
       sub: count(list.length, "screenshot"),
+      folderArt: true as const, // (drawn as the Game column's folders)
+      icon: "photo" as const,
       // (Steam's own: the Steam app's header (753), a screenshot only offline)
       art: appid === STEAM_APPID && !g ? [`${CDN}/753/header.jpg`, list[0].thumb] : [...(g?.icon ?? [`${CDN}/${appid}/header.jpg`]), list[0].thumb],
       // (read again each time, so a folder left open shows screenshots taken or uploaded since)
@@ -1448,6 +1460,8 @@ function chatImagesFolder(): Item[] {
       id: "shots:chat",
       label: "Steam Chat Images",
       sub: count(list.length, "image"),
+      folderArt: true as const,
+      icon: "photo" as const,
       art: [list[0].url],
       children: () => {
         const items: Item[] = chatImages().map((i) => ({
@@ -2497,9 +2511,12 @@ export const friendsCategory = (): Category => ({
   label: "Friends",
   icon: "friends",
   items: [
-    inboxItem(),
+    { id: "block-list", label: "Block List", description: "People you've blocked.", icon: "blockList", run: () => sys.openWeb("https://steamcommunity.com/my/friends/blocked") },
+    { id: "add", label: "Add a Friend", icon: "addUser", run: showAddFriend },
+    { id: "players-met", label: "Players Met", description: "People you've played with recently.", icon: "playersMet", run: () => sys.openWeb("https://steamcommunity.com/my/friends/coplay") },
     partyItem(),
     ...(hasSteamcord() ? [steamcordItem()] : []),
+    inboxItem(),
     friendsChatItem(),
     ...[loadMe()].filter((m) => !!m).map(meItem),
     ...allFriends(getSettings()).map((f) => (f.discord ? discordFriendItem(f) : friendItem(f))),

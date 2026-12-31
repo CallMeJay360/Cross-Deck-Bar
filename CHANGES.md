@@ -5,7 +5,12 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 ## Unreleased
 
 - A new **Steam Network** column, between **Network** and **Friends**. **Account Management** holds **View My Profile**, **Account Details**, **Redeem Codes** and **Privacy Settings**, and **Trophy Collection**, **Steam Store** and **Shopping Cart** have moved there from **Network**, which keeps **Download Management**.
-- **Steam Network > What's New** shows Steam's own news as you highlight it: the sale banner, the news of your games, and what's trending among your friends. **✕** goes into the tiles, **✕** on a story opens it to read (**▲▼** scrolls), and **○** goes back, as does **◀** where there is nothing further to the left. The banner and trending games open in the Store.
+- **Steam Network > What's New** shows Steam's own news as you highlight it: the sale banner, the news of your games, and what's trending among your friends. **✕** goes into the tiles, **✕** on a story opens it to read (**▲▼** scrolls), and **○** goes back, as does **◀** where there is nothing further to the left. The banner opens Special Offers and a trending game its page, both in the XMB's Store, and **○** brings you back to the tile you were on. Stories grow out of their tiles and go back into them, and the screen eases through to the Store and back.
+- With the original wave, the white icons take on its colour (**Theme Settings > Icon Color Intensity**, 0 to 5). Folders stay white, and are drawn as the PS3's, and are see-through glass with a rim lit from the top left, as on the PS3.
+- Icons no longer glow when selected. **Theme Settings > Icon Glow Size** has **Off** (the default), **Standard** and **Brighter**.
+- **Friends** has **Players Met** and **Block List**; **Add a Friend** is in the column, above Notifications.
+- The background blurs behind anything you open: folders and submenus, What's New, and TV/Video Services.
+- **Screenshots**' folders look like the Game column's, each with its picture inside.
 - **Settings > System Settings > Startup Style**: **Alternative** is a second way for a game to start, the PS3's wave turning red behind your **Startup Text**, with its own sound and the clock going round at the top. **Classic**, the black screen, stays as it was. An empty Startup Text still turns both off.
 - Every side menu is now the PS3's slim one, with no large icons. Things you switch on and off have a small square instead of a tick: hollow while off, filled while on.
 - **Users** is laid out as on the PS3: Turn Off System at the top, then Restart, Suspend, Switch to Desktop and your accounts. It starts on the account that's signed in, marked with a diamond, and stays where you leave it until a game starts or closes.

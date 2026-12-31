@@ -6,6 +6,11 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 - The parts behind **Spotify** and **Apple Music** load only once you open **Music**, not as your Steam Deck starts.
 
+**Good to know**
+- Don't switch between Desktop and Game Mode in quick succession. Decky's failsafe can switch Decky off (restart to get it back), and SteamOS can reset Steam: a black screen, language and time zone setup, then an update. Stay in Game Mode for over a minute before switching out.
+- You may see Steam's screen for a moment before the XMB appears. In our testing it showed once right after Steam had reset itself, and not clearly in the later runs.
+- For 1.0.9 we reinstalled SteamOS and added plugins and themes back one at a time: nothing broke or made it worse. (Tested on a Legion Go, not a Steam Deck.)
+
 ## 1.0.9
 
 - **Apple Music** is in **Music**, under Spotify. **✕** asks before installing **Sidra**, a free app from outside the Discover store, then shows its sign-in on the XMB: email address, password and verification code, typed into Apple's own page in Sidra, which stays out of sight. Signed in, your playlists and albums are folders, and songs play with the XMB's own player. A song Apple Music doesn't offer is dimmed. **△** on it has **Close**, **Choose Executable** (a program of your own) and **Delete**. It needs an Apple Music subscription.

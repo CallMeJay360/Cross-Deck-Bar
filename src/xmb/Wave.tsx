@@ -315,9 +315,12 @@ export function Wave({ color, fade = false, light, animate, dark, bare = false }
     const canvas = canvasRef.current!;
     const ctx = canvas.getContext("2d")!;
     const win: any = canvas.ownerDocument.defaultView ?? window;
-    // The bloom is drawn at quarter size and scaled up: a cheap, soft blur.
+    // The bloom is drawn at half the layout's size, blurred and scaled up: cheap and soft. (At a quarter and unblurred it
+    // showed as blocks on a sharp screen, where the wave is bright.)
     const bloom = canvas.ownerDocument.createElement("canvas");
     const bctx = bloom.getContext("2d")!;
+    const soft = canvas.ownerDocument.createElement("canvas");
+    const sctx = soft.getContext("2d")!;
     // The background only changes with the colour, light and size: drawn once, then copied each frame.
     const back = canvas.ownerDocument.createElement("canvas");
     const backCtx = back.getContext("2d")!;
@@ -394,9 +397,9 @@ export function Wave({ color, fade = false, light, animate, dark, bare = false }
       canvas.height = Math.max(1, Math.round(canvas.offsetHeight * fine));
       drawnKey = "";
       // (bare: no wave or background drawn, so no room kept for them)
-      // (the bloom stays at a quarter of the layout's: as soft, and no dearer)
-      bloom.width = bare ? 1 : Math.max(1, Math.round(canvas.offsetWidth / 4));
-      bloom.height = bare ? 1 : Math.max(1, Math.round(canvas.offsetHeight / 4));
+      // (the bloom goes by the layout, not the resolution chosen: as soft at any)
+      bloom.width = soft.width = bare ? 1 : Math.max(1, Math.round(canvas.offsetWidth / 2));
+      bloom.height = soft.height = bare ? 1 : Math.max(1, Math.round(canvas.offsetHeight / 2));
       back.width = bare ? 1 : canvas.width;
       back.height = bare ? 1 : canvas.height;
       backKey = "";
@@ -517,7 +520,7 @@ export function Wave({ color, fade = false, light, animate, dark, bare = false }
         // The wave
         const edges = SHEETS.map((s) => sheetEdges(s, t, H, round));
 
-        // Bloom: the sheets and their edges drawn soft and wide at quarter size, then scaled up.
+        // Bloom: the sheets and their edges drawn soft and wide at half size, blurred, then scaled up.
         bctx.clearRect(0, 0, bloom.width, bloom.height);
         bctx.globalCompositeOperation = "lighter";
         const bs = bloom.width / W;
@@ -530,7 +533,7 @@ export function Wave({ color, fade = false, light, animate, dark, bare = false }
           bctx.closePath();
           bctx.fill();
           bctx.strokeStyle = tintStr(0.18);
-          bctx.lineWidth = 3.5;
+          bctx.lineWidth = 7;
           tracePath(bctx, top, W, bs, bs);
           bctx.stroke();
           tracePath(bctx, bot, W, bs, bs);
@@ -539,7 +542,10 @@ export function Wave({ color, fade = false, light, animate, dark, bare = false }
         ctx.globalCompositeOperation = "lighter";
         ctx.imageSmoothingEnabled = true;
         ctx.globalAlpha = 0.32;
-        ctx.drawImage(bloom, 0, 0, W, H);
+        sctx.clearRect(0, 0, soft.width, soft.height);
+        sctx.filter = "blur(2px)"; // (set after a resize too, which clears it)
+        sctx.drawImage(bloom, 0, 0);
+        ctx.drawImage(soft, 0, 0, W, H);
         ctx.globalAlpha = 1;
 
         // The sheets, shaded as if lit from above (the PS3's 3D look): a translucent body, a

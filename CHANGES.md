@@ -4,6 +4,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 
 ## Unreleased
 
+- The glow around the original wave is drawn finer, so it looks less blocky where the wave is bright.
 - **Theme Settings > Wave Smoothing**: the original wave's lines curve where they used to turn a sharp corner. **Low**, **Medium** (to start with) or **High**, the roundest; **Off** draws them as before.
 - **Theme Settings > Resolution of Original Wave**: draw the original wave sharper, at the sizes your screen has, from 720p (800p on a 16:10 screen) up to its own. It starts on the lowest. Higher costs more performance, and more battery on a handheld.
 - **Settings > System Settings > Startup Style**: **Alternative** is a second way for a game to start, the PS3's wave turning red behind your **Startup Text**, with its own sound and the clock going round at the top. **Classic**, the black screen, stays as it was. An empty Startup Text still turns both off.

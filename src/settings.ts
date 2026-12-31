@@ -95,6 +95,7 @@ export interface Settings {
   pictureGlow: "default" | "bright"; // the selected picture's glow; "bright": spread into its corners
   themeResolution: "native" | "1080p"; // an animated theme drawn at the screen's resolution, or at most 1080p (scaled up: less work)
   waveSmoothing: "off" | "low" | "medium" | "high"; // how much the sharp corners in the original wave's edges are rounded
+  waveGlow: "low" | "medium" | "high"; // how finely the original wave's glow is drawn ("high": at the wave's resolution)
   waveResolution: string; // the height the original wave is drawn at (resolution.ts); "" = the lowest on offer
   profileColour: string; // your colour (your profile, and your entry atop Friends): one of the PS3's twenty; "" = none chosen
   steamHold: string; // seconds the Steam button is held for its menu: "1" to "5" (Controller Settings > Steam Button Hold)
@@ -186,6 +187,7 @@ export const DEFAULTS: Settings = {
   themeResolution: "native",
   pictureGlow: "default",
   waveResolution: "",
+  waveGlow: "medium",
   waveSmoothing: "medium",
   steamHold: "1",
   controllerGlyphs: "xmb",

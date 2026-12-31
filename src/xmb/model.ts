@@ -680,6 +680,13 @@ const themeFolder: Item = {
     ),
     plainItem(waveResolutionItem),
     plainItem(
+      settingItem("th-wave-glow", "Wave Glow Quality", "High draws the original wave's glow at the wave's resolution: finer, for more performance and battery.", "waveGlow", {
+        low: "Low",
+        medium: "Medium",
+        high: "High",
+      }),
+    ),
+    plainItem(
       settingItem(
         "th-resolution",
         "Resolution",

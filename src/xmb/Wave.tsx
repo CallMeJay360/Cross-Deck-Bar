@@ -315,8 +315,11 @@ export function Wave({ color, fade = false, light, animate, dark, bare = false }
     const canvas = canvasRef.current!;
     const ctx = canvas.getContext("2d")!;
     const win: any = canvas.ownerDocument.defaultView ?? window;
-    // The bloom is drawn at half the layout's size, blurred and scaled up: cheap and soft. (At a quarter and unblurred it
-    // showed as blocks on a sharp screen, where the wave is bright.)
+    // The bloom (the glow) is drawn small, blurred and scaled up: cheap and soft. Wave Glow Quality says how small: Low, a
+    // quarter of the layout's size, unblurred (blocky on a sharp screen where the wave is bright); Medium, half of it;
+    // High, the size the wave itself is drawn at. `spread` is its size against Low's, for the same softness at any.
+    let spread = 1;
+    let quality = getSettings().waveGlow;
     const bloom = canvas.ownerDocument.createElement("canvas");
     const bctx = bloom.getContext("2d")!;
     const soft = canvas.ownerDocument.createElement("canvas");
@@ -397,9 +400,10 @@ export function Wave({ color, fade = false, light, animate, dark, bare = false }
       canvas.height = Math.max(1, Math.round(canvas.offsetHeight * fine));
       drawnKey = "";
       // (bare: no wave or background drawn, so no room kept for them)
-      // (the bloom goes by the layout, not the resolution chosen: as soft at any)
-      bloom.width = soft.width = bare ? 1 : Math.max(1, Math.round(canvas.offsetWidth / 2));
-      bloom.height = soft.height = bare ? 1 : Math.max(1, Math.round(canvas.offsetHeight / 2));
+      quality = getSettings().waveGlow;
+      spread = quality === "low" ? 1 : quality === "high" ? 4 * Math.max(0.5, fine) : 2;
+      bloom.width = soft.width = bare ? 1 : Math.max(1, Math.round((canvas.offsetWidth * spread) / 4));
+      bloom.height = soft.height = bare ? 1 : Math.max(1, Math.round((canvas.offsetHeight * spread) / 4));
       back.width = bare ? 1 : canvas.width;
       back.height = bare ? 1 : canvas.height;
       backKey = "";
@@ -417,7 +421,7 @@ export function Wave({ color, fade = false, light, animate, dark, bare = false }
       due = Math.max(due + 1000 / 30, now);
       if (isFrozen()) return; // (behind a pop-up: what's drawn stays)
       if (!canvas.offsetParent) return; // not displayed (display: none somewhere above)
-      if (getSettings().waveResolution !== chosen) resize();
+      if (getSettings().waveResolution !== chosen || getSettings().waveGlow !== quality) resize();
       const ease = 1 - Math.exp(-Math.min(100, now - (last || now)) / COLOUR_TAU_MS);
       for (let i = 0; i < 3; i++) shown[i] = Math.abs(want[i] - shown[i]) < 0.5 ? want[i] : shown[i] + (want[i] - shown[i]) * ease;
       const want_ = fade ? 1 : 0;
@@ -520,7 +524,7 @@ export function Wave({ color, fade = false, light, animate, dark, bare = false }
         // The wave
         const edges = SHEETS.map((s) => sheetEdges(s, t, H, round));
 
-        // Bloom: the sheets and their edges drawn soft and wide at half size, blurred, then scaled up.
+        // Bloom: the sheets and their edges drawn soft and wide, small, then blurred and scaled up.
         bctx.clearRect(0, 0, bloom.width, bloom.height);
         bctx.globalCompositeOperation = "lighter";
         const bs = bloom.width / W;
@@ -533,7 +537,7 @@ export function Wave({ color, fade = false, light, animate, dark, bare = false }
           bctx.closePath();
           bctx.fill();
           bctx.strokeStyle = tintStr(0.18);
-          bctx.lineWidth = 7;
+          bctx.lineWidth = 3.5 * spread;
           tracePath(bctx, top, W, bs, bs);
           bctx.stroke();
           tracePath(bctx, bot, W, bs, bs);
@@ -543,7 +547,7 @@ export function Wave({ color, fade = false, light, animate, dark, bare = false }
         ctx.imageSmoothingEnabled = true;
         ctx.globalAlpha = 0.32;
         sctx.clearRect(0, 0, soft.width, soft.height);
-        sctx.filter = "blur(2px)"; // (set after a resize too, which clears it)
+        sctx.filter = spread > 1 ? `blur(${spread}px)` : "none"; // (set after a resize too, which clears it)
         sctx.drawImage(bloom, 0, 0);
         ctx.drawImage(soft, 0, 0, W, H);
         ctx.globalAlpha = 1;

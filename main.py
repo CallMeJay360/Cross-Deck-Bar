@@ -1,4 +1,5 @@
 import asyncio
+import importlib
 import base64
 import hashlib
 import json
@@ -6,6 +7,7 @@ import os
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -20,8 +22,6 @@ import badges  # py_modules/badges.py: level progress, from an account's public 
 import selfupdate  # py_modules/selfupdate.py: the plugin's own updates, from its GitHub releases
 import localmusic  # py_modules/localmusic.py: the Music folder's songs
 import soundtracks  # py_modules/soundtracks.py: Steam soundtracks
-import spotify  # py_modules/spotify.py: the Spotify app, in the Music column
-import applemusic  # py_modules/applemusic.py: Apple Music (Sidra), likewise
 import steamhunters  # py_modules/steamhunters.py: which achievements came with which DLC
 import wallpapers  # py_modules/wallpapers.py: Wallpaper Engine's Video and Web wallpapers
 
@@ -782,8 +782,25 @@ class Plugin:
         """Songs: those in the Music folder and in the folders added in Music Settings."""
         return await asyncio.to_thread(_list_music, folders if isinstance(folders, list) else [])
 
+    # Spotify and Apple Music (py_modules/spotify.py, applemusic.py) aren't loaded with the plugin, only when the XMB first
+    # asks about one (the Music column); what watches them only once one is running.
+
+    def _watch_music_apps(self):
+        """Closes them on the way to the desktop or another account: a thread looking out for that."""
+        if getattr(self, "_watching", False) or not getattr(self, "_leaving", None):
+            return
+        self._watching = True
+
+        def leave_apple():
+            if "applemusic" in sys.modules:
+                sys.modules["applemusic"].leave()
+
+        watch = importlib.import_module("spotify").watch
+        threading.Thread(target=watch, args=(self._leaving, leave_apple), daemon=True).start()
+
     async def spotify(self, what: str, args: list):
         """Spotify in the Music column: its state, installing and starting it, its library and what it plays."""
+        spotify = importlib.import_module("spotify")
         spotify.CONFIG = os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "spotify.json")
         calls = {
             "state": spotify.state, "install": spotify.install, "start": spotify.start, "control": spotify.control,
@@ -793,13 +810,17 @@ class Plugin:
         if what not in calls:
             return None
         try:
-            return await asyncio.to_thread(calls[what], *(args if isinstance(args, list) else []))
+            result = await asyncio.to_thread(calls[what], *(args if isinstance(args, list) else []))
+            if what == "start" or (what == "state" and result and result.get("running")):
+                self._watch_music_apps()
+            return result
         except Exception as e:
             decky.logger.warning(f"spotify {what}: {e}")
             return None
 
     async def apple_music(self, what: str, args: list):
         """Apple Music in the Music column: its state, installing, choosing and deleting the program."""
+        applemusic = importlib.import_module("applemusic")
         applemusic.CONFIG = os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "apple-music.json")
         def state():
             s = applemusic.state()
@@ -816,7 +837,10 @@ class Plugin:
         if what not in calls:
             return None
         try:
-            return await asyncio.to_thread(calls[what], *(args if isinstance(args, list) else []))
+            result = await asyncio.to_thread(calls[what], *(args if isinstance(args, list) else []))
+            if what == "start" or (what == "state" and result and result.get("running")):
+                self._watch_music_apps()
+            return result
         except Exception as e:
             # (only the kind of error: what was typed to sign in must never reach the log)
             decky.logger.warning(f"apple music {what}: {type(e).__name__}")
@@ -925,9 +949,7 @@ class Plugin:
 
     async def _main(self):
         decky.logger.info("loaded")
-        # (Spotify is closed on the way to the desktop or another account: a thread looking out for that)
         self._leaving = threading.Event()
-        threading.Thread(target=spotify.watch, args=(self._leaving, applemusic.leave), daemon=True).start()
 
     async def _unload(self):
         # (each step logged: an update or reload has hung Decky's loader, and the last line says where it got to)
@@ -943,8 +965,8 @@ class Plugin:
             except Exception as e:
                 decky.logger.warning(f"unload: {name} not closed: {type(e).__name__}")
 
-        closing = [threading.Thread(target=close, args=app, daemon=True)
-                   for app in (("spotify", spotify.leave), ("apple music", applemusic.leave))]
+        closing = [threading.Thread(target=close, args=(name, sys.modules[module].leave), daemon=True)
+                   for name, module in (("spotify", "spotify"), ("apple music", "applemusic")) if module in sys.modules]
         for t in closing:
             t.start()
         until = time.monotonic() + 3

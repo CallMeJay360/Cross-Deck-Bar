@@ -15,6 +15,18 @@ import usersPng from "../icons/users.png";
 import addUserPng from "../icons/adduser.png";
 import headsetPng from "../icons/headset.png";
 import videoPng from "../icons/video.png";
+import tvPng from "../icons/tv.png";
+import powerPng from "../icons/power.png";
+import restartPng from "../icons/restart.png";
+import folderPng from "../icons/folder.png";
+import gamesfolderPng from "../icons/gamesfolder.png";
+import trophyPng from "../icons/trophy.png";
+import downloadsPng from "../icons/downloads.png";
+import chatPng from "../icons/chat.png";
+import wrenchPng from "../icons/wrench.png";
+import desktopPng from "../icons/desktop.png";
+import moonPng from "../icons/moon.png";
+import cartPng from "../icons/cart.png";
 // The PS3's own Settings icons (the wrench already on them, but for System Update's).
 import audioPng from "../icons/settings/audio.png";
 import bluetoothPng from "../icons/settings/bluetooth.png";
@@ -27,6 +39,10 @@ import themePng from "../icons/settings/theme.png";
 import musicFolderPng from "../icons/musicfolder.png";
 import videoSettingsPng from "../icons/settings/video.png";
 import updatePng from "../icons/settings/update.png";
+import allSettingsPng from "../icons/settings/all.png";
+import musicSettingsPng from "../icons/settings/music.png";
+import notificationsPng from "../icons/settings/notifications.png";
+import tvSettingsPng from "../icons/settings/tv.png";
 
 /** The PS3's own category icons (src/icons), used in place of the drawn glyphs when no theme replaces them. */
 const CATEGORY_PNG: Partial<Record<IconName, string>> = {
@@ -38,6 +54,21 @@ const CATEGORY_PNG: Partial<Record<IconName, string>> = {
   search: searchPng,
   music: musicPng,
   musicSettings: musicPng,
+  tvSettings: tvSettingsPng,
+  // (the icon pack's, where these were line drawings; and ours in its manner: Desktop, Suspend and the cart)
+  tv: tvPng,
+  power: powerPng,
+  restart: restartPng,
+  desktop: desktopPng,
+  moon: moonPng,
+  folder: folderPng,
+  gamesFolder: gamesfolderPng,
+  trophy: trophyPng,
+  download: downloadsPng,
+  downloads: downloadsPng,
+  chat: chatPng,
+  cart: cartPng,
+  setting: wrenchPng,
   musicFolder: musicFolderPng,
   video: videoPng,
   game: gamePng,
@@ -47,6 +78,7 @@ const CATEGORY_PNG: Partial<Record<IconName, string>> = {
   mail: mailPng,
   chats: chatsPng,
   steam: steamPng,
+  store: steamPng,
   update: updatePng,
 };
 
@@ -61,6 +93,10 @@ const WRENCHED_PNG: Partial<Record<IconName, string>> = {
   theme: themePng,
   videoSettings: videoSettingsPng,
   bluetooth: bluetoothPng,
+  settings: allSettingsPng,
+  musicSettings: musicSettingsPng,
+  tvSettings: tvSettingsPng,
+  message: notificationsPng,
 };
 
 export type IconName =
@@ -84,6 +120,8 @@ export type IconName =
   | "decline"
   | "move"
   | "folder"
+  | "tv"
+  | "tvSet"
   | "gamesFolder"
   | "star"
   | "display"
@@ -114,6 +152,7 @@ export type IconName =
   | "theme"
   | "videoSettings"
   | "musicSettings"
+  | "tvSettings"
   | "musicFolder"
   | "spotify"
   | "appleMusic"
@@ -290,6 +329,42 @@ const GLYPHS: Record<Exclude<IconName, "setting">, JSX.Element> = {
       <path d="M38 38l16 16" {...S} strokeWidth={7} />
     </>
   ),
+  // TV/Video Services: a set with its signal coming off the corner, and the PS3's little colour-bar one under it
+  tv: (
+    <g>
+      <path fill="currentColor" fillRule="evenodd" d="M7 22h31a4 4 0 0 1 4 4v29a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4zm4 8v21h23V30z" />
+      <path fill="none" stroke="currentColor" strokeWidth={3.6} strokeLinecap="round" d="M47 8a9 9 0 0 0 9 9M38 8a18 18 0 0 0 18 18" />
+      <circle cx="56" cy="8" r="3.8" fill="currentColor" />
+    </g>
+  ),
+  tvSet: (
+    <g>
+      <defs>
+        <linearGradient id="xmbTvBezel" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#9a9498" />
+          <stop offset=".45" stopColor="#3a3134" />
+          <stop offset="1" stopColor="#17100f" />
+        </linearGradient>
+        <linearGradient id="xmbTvShine" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fff" stopOpacity=".45" />
+          <stop offset="1" stopColor="#fff" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <rect x="1.5" y="7.5" width="61" height="49" rx="11" fill="url(#xmbTvBezel)" stroke="#e8e8ea" strokeWidth="1.6" />
+      <path fill="#c8102e" d="M9 15h12v29H9z" />
+      <path fill="#f2c200" d="M21 15h11v29H21z" />
+      <path fill="#14a89a" d="M32 15h11v29H32z" />
+      <path fill="#2a7fd4" d="M43 15h12v29H43z" />
+      <path d="M3 18Q4 9 13 9h38q9 0 10 9v7Q32 20 3 30z" fill="url(#xmbTvShine)" />
+      <circle cx="32" cy="11.5" r="1.4" fill="#e03a2f" />
+      <g stroke="#cfcfd4" strokeWidth="1" fill="none">
+        <path d="M20.5 52.500l2.500-4.500 2.500 4.500z" />
+        <circle cx="29" cy="50.3" r="2.300" />
+        <path d="M33.800 48l4.500 4.500M38.3 48l-4.500 4.500" />
+        <path d="M40.800 48h4.500v4.500h-4.500z" />
+      </g>
+    </g>
+  ),
   folder: (
     <g {...S}>
       <path d="M8 18a3 3 0 0 1 3-3h13l5 5h24a3 3 0 0 1 3 3v24a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3z" />
@@ -431,6 +506,7 @@ const GLYPHS: Record<Exclude<IconName, "setting">, JSX.Element> = {
   // The PS3 Theme Settings icon: a picture with the wave across it.
   videoSettings: <path fill="currentColor" d="M10 14h44v36H10zM18 20v10h28V20zm0 16v8h28v-8z" />,
   musicSettings: <path fill="currentColor" d="M24 10l28-4v34a9 8 0 1 1-6-7.5V18l-16 2.3V48a9 8 0 1 1-6-7.5z" />,
+  tvSettings: <path fill="currentColor" d="M10 18h36v32H10zM16 24v20h24V24zM48 8h6v6h-6z" />,
   musicFolder: <path fill="currentColor" d="M8 14h18l5 6h25v34H8zM14 26v22h36V26z" />,
   // (Spotify's mark, white like the rest: its three arcs cut out of the disc)
   appleMusic: (
@@ -535,10 +611,9 @@ const WRENCH_DISC = (
  */
 export function Icon({ name, size, badge, plain }: { name: IconName; size: number; badge?: boolean; plain?: boolean }) {
   // An installed PS3 theme's own icon (its settings icons already include the wrench disc), or the category's.
-  // (Music Settings has the Music column's note, a theme's too, with the wrench over it)
   const themed = plain ? undefined : themeIcon(name === "musicSettings" ? "music" : name);
-  const wrenched = badge && !plain && !themed ? WRENCHED_PNG[name] : undefined;
-  const src = themed ?? wrenched ?? (plain ? undefined : CATEGORY_PNG[name]);
+  const wrenched = badge && !themed ? WRENCHED_PNG[name] : undefined;
+  const src = themed ?? wrenched ?? CATEGORY_PNG[name];
   if (src) {
     // (the wrenched ones have room around them, made up for; the see-through look is in the pictures)
     // (drawn larger, not scaled after: scaling would blur them)

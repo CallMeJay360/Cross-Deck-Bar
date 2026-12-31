@@ -23,6 +23,7 @@ import selfupdate  # py_modules/selfupdate.py: the plugin's own updates, from it
 import localmusic  # py_modules/localmusic.py: the Music folder's songs
 import soundtracks  # py_modules/soundtracks.py: Steam soundtracks
 import steamhunters  # py_modules/steamhunters.py: which achievements came with which DLC
+import browser  # py_modules/browser.py: the installed web browsers
 import wallpapers  # py_modules/wallpapers.py: Wallpaper Engine's Video and Web wallpapers
 
 
@@ -730,6 +731,24 @@ class Plugin:
         home = decky.DECKY_USER_HOME
         downloads = os.path.join(home, "Downloads")
         return downloads if os.path.isdir(downloads) else home
+
+    async def list_browsers(self) -> dict:
+        return await asyncio.to_thread(browser.installed, decky.DECKY_USER_HOME)
+
+    async def video_ready(self, browser_id: str) -> bool:
+        return await asyncio.to_thread(browser.video_ready, decky.DECKY_USER_HOME, str(browser_id))
+
+    async def enable_video(self, browser_id: str) -> None:
+        await asyncio.to_thread(browser.enable_video, decky.DECKY_USER_HOME, str(browser_id))
+
+    async def fill_video(self, browser_id: str) -> None:
+        await asyncio.to_thread(browser.fill_video, decky.DECKY_USER_HOME, str(browser_id))
+
+    async def close_web_apps(self, addresses: list) -> int:
+        closed = await asyncio.to_thread(browser.close_web_apps, decky.DECKY_USER_HOME, addresses)
+        if closed:
+            decky.logger.info("closed %d web app process(es) left running", closed)
+        return closed
 
     async def list_wallpapers(self):
         """The downloaded Wallpaper Engine wallpapers that can be shown, with their addresses."""

@@ -15,7 +15,7 @@ import { musicHold, musicRelease, musicStop } from "./music";
 import { closeSteamNotices, dropSteamNotices, Notice, noticesFor, noticesRead, noticeWaiting } from "./notices";
 import { endOtherSession, holdOtherSession, OTHER_SESSION, otherSessionText } from "./otherSession";
 import { getSettings } from "./settings";
-import { loadStartupSound, muteSteamSounds, playSound, playStartupChime } from "./sound";
+import { loadStartupSound, muteSteamSounds, playSound, playGamebootSound, playStartupChime } from "./sound";
 import { steamText } from "./steamText";
 import { inGamescope, mainHistory } from "./system";
 
@@ -31,6 +31,8 @@ export const LAUNCH_SPARKS_MS = 2200; // the sparkles left, then fading out (fro
 // instead of the sparkles, the text fading in, held a moment, then gone as it grows towards you.
 export const SPLASH_MS = 2600; // from the game being ready to it being shown
 const SPLASH_CHIME_MS = 480; // (the chime's file starting: its first strike, just after, comes with the text)
+// The other one (System Settings > Startup Style > Gameboot): the PS3's own picture behind the text, its length.
+export const GAMEBOOT_MS = 4300;
 /** The splash's text ("": none). */
 export const startupText = (): string => getSettings().startupText.trim();
 const RESET_MS = 400; // the XMB put back as it was, once the game's on show
@@ -319,7 +321,7 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen, start?: () => voi
   // Games left running beside it: theirs aren't its window, and with one Steam doesn't go to the new one by itself.
   const others = otherGames(g.appid).map((o) => o.appid);
   const splash = !!startupText() && !others.length; // (the startup splash: only from nothing running)
-  if (splash) void loadStartupSound();
+  if (splash && getSettings().startupStyle !== "gameboot") void loadStartupSound();
   const forWindow = inGamescope() && !others.length; // (stays black till the game has a window)
   let listed = false; // it has one (gamescope's list: not put in front while the app running page is held)
   let splashOver = false; // black, and only the window still to come
@@ -386,13 +388,15 @@ export function launchBehindXMB(g: Game, screen: LaunchScreen, start?: () => voi
     };
     screen.dark(splash);
     musicRelease(LAUNCH_SPARKS_MS);
-    if (splash) timers.push(setTimeout(playStartupChime, SPLASH_CHIME_MS));
+    const gameboot = getSettings().startupStyle === "gameboot";
+    if (splash && gameboot) playGamebootSound(); // (with its picture)
+    else if (splash) timers.push(setTimeout(playStartupChime, SPLASH_CHIME_MS));
     timers.push(
       setTimeout(() => {
         splashOver = true;
         tryFinish();
         if (!finished) screen.waiting();
-      }, splash ? SPLASH_MS : LAUNCH_SPARKS_MS),
+      }, splash ? (gameboot ? GAMEBOOT_MS : SPLASH_MS) : LAUNCH_SPARKS_MS),
     );
   };
   const unpatch = holdPages(history, (path, go) => {

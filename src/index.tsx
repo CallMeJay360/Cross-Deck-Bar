@@ -25,7 +25,7 @@ import { Icon } from "./xmb/icons";
 import { Glyph } from "./xmb/common";
 import { TrophyPage } from "./xmb/TrophyPage";
 import { InGameSwitch } from "./xmb/InGame";
-import { XMBHome } from "./xmb/XMBHome";
+import { XMBHome, watchUsersPlace } from "./xmb/XMBHome";
 
 /** Renders the XMB in place of Steam's home, or Steam's home when turned off / on error. */
 function HomeSwitch({ original }: { original: ReactNode }) {
@@ -279,6 +279,7 @@ function sayRefreshed(): () => void {
 /** Puts the XMB and the rest in Steam's Big Picture screens; returns what takes them out. */
 function startXmb(replaced: boolean): () => void {
   const unwatchShuffle = watchThemeShuffle();
+  const unwatchUsers = watchUsersPlace();
   // (turned off: whatever the XMB was playing stops with it)
   const unwatchOff = subscribeSettings(() => {
     if (getSettings().enabled) return;
@@ -317,6 +318,7 @@ function startXmb(replaced: boolean): () => void {
     unwatchDiscord();
     unwatchOff();
     unwatchShuffle();
+    unwatchUsers();
     routerHook.removePatch(IN_GAME_ROUTE, inGamePatch);
     musicStop();
     void hushMusic();

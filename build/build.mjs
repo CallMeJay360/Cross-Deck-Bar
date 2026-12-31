@@ -27,7 +27,7 @@ const common = {
   format: "esm",
   target: "chrome100",
   jsx: "automatic",
-  loader: { ".wav": "dataurl", ".png": "dataurl", ".woff2": "dataurl", ".ttf": "dataurl", ".mp3": "dataurl" }, // (the XMB's sound effects, src/sounds; its category icons, src/icons; the Store's and startup splash's fonts, src/fonts)
+  loader: { ".wav": "dataurl", ".png": "dataurl", ".woff2": "dataurl", ".ttf": "dataurl", ".mp3": "dataurl", ".webm": "dataurl" }, // (the XMB's sound effects, src/sounds; its category icons, src/icons; the Store's and startup splash's fonts, src/fonts; the Gameboot startup's picture, src/video)
   define: { __PLUGIN_NAME__: JSON.stringify(pluginName), __PLUGIN_VERSION__: JSON.stringify(version) },
   plugins: [externals],
   logLevel: "info",

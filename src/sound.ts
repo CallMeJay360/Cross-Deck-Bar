@@ -8,6 +8,7 @@ import cursor from "./sounds/se_cursor.wav";
 import error from "./sounds/se_system_ng.wav";
 import trophy from "./sounds/se_trophy.wav";
 import startup from "./sounds/startup.mp3"; // (the PS3's own game start chime, Sony's)
+import gameboot from "./sounds/gameboot.mp3"; // (the sound of the Gameboot startup's picture, Sony's)
 
 // The XMB's own sound effects, by the PS3 theme ids (se_...) a theme's replace them by. ("" plays nothing.)
 const XMB_SOUNDS: Record<string, string> = {
@@ -67,6 +68,11 @@ export async function setStartupSound(path: string): Promise<string | undefined>
   }
   ownStartup = undefined;
   updateSettings({ startupSound: path.slice(path.lastIndexOf("/") + 1) });
+}
+
+/** The Gameboot startup style's own sound (Startup Sound is the Classic one's). */
+export function playGamebootSound() {
+  if (getSettings().sounds) playThemed("", gameboot);
 }
 
 export function playStartupChime() {

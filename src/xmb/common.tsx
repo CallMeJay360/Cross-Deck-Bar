@@ -315,6 +315,12 @@ export const CLIP = { overflow: "clip", overflowClipMargin: 16, minWidth: 0, min
 
 // The selected item's text flashes: a white glow round it swelling to bright and back, about every 1.6s.
 export const BASE_CSS = `
+@keyframes xmbTvRise { from { opacity: 0; transform: translateY(26px); } }
+.xmb-tv-rise { animation: xmbTvRise .8s ease backwards; }
+@keyframes xmbTvDown { 0%, 100% { transform: none; opacity: .55; } 50% { transform: translateY(7px); opacity: 1; } }
+@keyframes xmbTvUp { 0%, 100% { transform: none; opacity: .55; } 50% { transform: translateY(-7px); opacity: 1; } }
+.xmb-tv-more-down { animation: xmbTvDown 1.2s ease-in-out infinite; }
+.xmb-tv-more-up { animation: xmbTvUp 1.2s ease-in-out infinite; }
 .xmb-text { text-shadow: 0 0 6px rgba(255,255,255,.35), ${TEXT_SHADOW}; }
 .xmb-glow { filter: drop-shadow(0 0 6px rgba(255,255,255,.75)); }
 @keyframes xmbPulse {

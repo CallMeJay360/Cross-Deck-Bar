@@ -831,9 +831,8 @@ export function GameSettingsScreen({ input, game, close }: { input: { current: M
           key={o.value}
           className={i === sel && live ? "xmb-list-name xmb-pulse" : "xmb-list-name"}
           onClick={() => onPick(o.value)}
-          style={{ position: "absolute", left: x + 12, width: wide, top, height: OPTION, fontSize: 19, ...clip, whiteSpace: "nowrap" }}
+          style={{ position: "absolute", left: x + 12, width: wide, top, height: OPTION, fontSize: 19, ...clip, whiteSpace: "nowrap", opacity: live || o.value === current ? 1 : 0.5 }} // (not in it yet: the current one stands out)
         >
-          {o.value === current ? "✓ " : ""}
           {o.label}
         </div>
       );

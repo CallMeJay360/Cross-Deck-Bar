@@ -4,6 +4,7 @@
 (function () {
   const R = window.React;
   window.SP_REACT = R;
+  window.__tvServices = true; // TV/Video Services, still being built: on in the preview only
   // ?steamcord: as with the Steamcord plugin installed.
   if (new URLSearchParams(location.search).has("steamcord")) { window.STEAMCORD = { dispatchNotification() {} }; localStorage.setItem("DeckyXMB.discordDms", JSON.stringify([{ account: 0xde000001, name: "Sample sender", text: "Are you on later?", icon: "", time: Math.floor(Date.now() / 1000) }, { account: [..."Ash"].reduce((h, c) => (Math.imul(h, 33) ^ c.charCodeAt(0)) >>> 0, 5381) % 0x100000 + 0xde000000, name: "Ash", text: "You there?", icon: "", time: Math.floor(Date.now() / 1000), count: 3 }])); }
 
@@ -378,6 +379,11 @@
     video_thumb: async () => null,
     delete_video: async () => true,
     trim_video: async () => "clip-1 (cut).mp4",
+    // (made up: the Deck reads its own. ?browsers=1 for a single one, ?browsers=0 for none)
+    list_browsers: async () => {
+      const n = Number(window.__browsers ?? new URLSearchParams(location.search).get("browsers") ?? 2); // (__browsers: one "uninstalled" mid-test)
+      return { browsers: [{ id: "org.mozilla.firefox.desktop", name: "Firefox", exe: "/usr/bin/flatpak", args: ["run", "org.mozilla.firefox"] }, { id: "com.google.Chrome.desktop", name: "Google Chrome", exe: "/usr/bin/flatpak", args: ["run", "com.google.Chrome"] }].slice(0, n), default: "" };
+    },
     list_wallpapers: async () => [
       { id: "1", title: "OG Xbox Dashboard Background", type: "web", url: "wallpaper-mock.html" },
       { id: "2", title: "Colorful Matrix", type: "web", url: "wallpaper-mock.html?b" },

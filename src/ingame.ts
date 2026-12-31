@@ -5,6 +5,8 @@
 // Steam's button is taken only then, on that page: anywhere else, or with a menu of Steam's open, it does what it always did.
 // (Names confirmed on device 2026-12.)
 import { homeArrives } from "./arrival";
+import { tvAddresses } from "./tv";
+import { webKey } from "./webApp";
 import { call } from "@decky/api";
 import { takeView } from "./bannerView";
 import { showChat, wantChat } from "./chat";
@@ -66,7 +68,7 @@ export function appRunning(appid: number): boolean {
 export function otherGames(appid: number): { appid: number; name: string }[] {
   try {
     return steamUI()
-      .RunningApps.filter((a: any) => a?.appid !== appid && (a.app_type & (GAME | DEMO) || a.app_type === SHORTCUT))
+      .RunningApps.filter((a: any) => a?.appid !== appid && !Object.values(getSettings().tvShortcuts ?? {}).includes(a?.appid) && (a.app_type & (GAME | DEMO) || a.app_type === SHORTCUT))
       .map((a: any) => ({ appid: a.appid, name: String(a.display_name ?? "") }));
   } catch {
     return [];
@@ -676,6 +678,8 @@ export async function quitGame(appid: number) {
   } catch (e) {
     console.warn("[DeckyXMB] game not resumed", e);
   }
+  // (a web app's browser is asked to quit first: Steam ending it looks to it like a crash)
+  if (webKey(appid)) await call<[string[]], number>("close_web_apps", tvAddresses()).catch((e) => console.warn("[DeckyXMB] web app not closed", e));
   // (home first, or Steam's own pages are seen in the moment before Steam takes you there)
   try {
     const history = mainHistory();

@@ -157,6 +157,8 @@ import { Tier, tierOf } from "./TrophyPage";
 import { GLYPH_SETS } from "../glyphs";
 import { foundGames } from "../search";
 import { runningIds } from "../running";
+import { TV_CATEGORIES, TvService, tvArt, tvControls, tvDelete, tvInstalled, tvOn, tvShow, tvStart } from "../tv";
+import { runningWebApp, webKey } from "../webApp";
 import { BRIGHTNESS_OPTIONS, COLOUR_OPTIONS, rgb, swatchColor } from "./theme";
 
 export interface Item {
@@ -169,7 +171,7 @@ export interface Item {
   badge?: boolean; // the PS3's small wrench disc on Settings-column icons
   game?: Game;
   art?: string[]; // landscape art, drawn like a game's
-  dot?: true; // the orb on its icon (Party Chat with a call on)
+  dot?: true; // the orb on its icon (Party Chat with a call on, a web app running)
   folderView?: string; // a Game column folder with a Sort By and Group Content of its own (△): its id
   folderArt?: true; // (in a folder's shape: a group of games, its first one's art in it)
   collection?: Collection; // one of Steam's collections' folders: △ can rename, hide or delete it, □ groups what's in it
@@ -192,7 +194,7 @@ export interface Item {
   ownSound?: true; // what running it opens makes its own sound (a second from the XMB would be a double click)
   confirm?: string; // ask before running (power actions)
   confirmScreen?: boolean; // ask it as the PS3 does turning off: the whole screen, not a dialog over the XMB
-  opens?: "cart" | "store" | "update" | "plugin"; // ✕ shows the shopping cart, the Store, System Update or Cross-Deck-Bar Update
+  opens?: "cart" | "store" | "update" | "plugin" | "tv"; // ✕ shows the shopping cart, the Store, System Update or Cross-Deck-Bar Update
   confirmNo?: true; // it starts on No (what's not saved is lost)
   children?: () => Item[]; // a folder: ✕ opens it as a nested column
   byLetter?: true; // (a folder in order of name: L1 R1 go through it a letter at a time)
@@ -201,6 +203,7 @@ export interface Item {
   startAt?: () => string | undefined; // a folder: the id of the item it opens on (✕ on it), not the one last selected
   choices?: Choices; // a setting: ✕ opens its options in the side panel
   friend?: Friend; // a Steam friend: drawn as a PS3 friend entry
+  mine?: true; // the account signed in (Users): the PS3's diamond beside it, and where the column starts
   me?: true; // you, atop the friends: ✕ shows your profile
   notice?: true; // one of Notifications' or Chats': drawn as a friend entry, but ✕ answers it (not their profile)
   dismiss?: () => void; // □ takes it off the list
@@ -223,13 +226,15 @@ export interface Action {
   label: string;
   sub?: string;
   icon: IconName;
-  checked?: boolean; // an on/off option: ticked when on
+  checked?: boolean; // the current one of a choice; with tick, whether it's on
+  tick?: true; // on or off: a little square beside it, filled while on
   head?: boolean; // listed apart, above the rest (Notifications' Clear All)
   confirm?: string; // ask before running (Forget)
   confirmScreen?: boolean; // ask it as the PS3 does turning off: the whole screen (a download's Cancel)
   select?: true; // does what ✕ on the item does (a download's Status: its information)
   value?: string; // shown at the right of it, in a plain list (On / Off)
   keepOpen?: boolean; // runs without closing the panel
+  square?: boolean; // a grouping □ steps through too, shown beside it
   more?: SubOption[]; // its ▸ submenu, opened with ✕ or ▶ (a trophy's Sort By)
   zoom?: boolean; // while it's selected the list behind shows every row at full size, as the PS3 does under Sort By
   run: () => void;
@@ -245,14 +250,14 @@ function accountItems(): Item[] {
     ...(playing && { confirmNo: true as const }),
   });
   return [
+    { id: "add-user", label: "Add Account", icon: "addUser", ...ask("Do you want to add another account?\nSteam will restart at its sign-in screen."), run: () => void addAccount() },
     ...loadAccounts().map((a): Item => ({
       id: a.current ? "user" : `user:${a.accountName}`,
       label: a.name,
       icon: "users", // (if it has no picture)
       ...(a.avatar.length && { cover: a.avatar }),
-      ...(a.current ? { sub: "Signed in", run: sys.openSteamMenu } : { ...ask("Are you sure you want to switch?"), run: () => void switchAccount(a.accountName) }),
+      ...(a.current ? { mine: true as const, sub: "Signed in", run: sys.openSteamMenu } : { ...ask("Are you sure you want to switch?"), run: () => void switchAccount(a.accountName) }),
     })),
-    { id: "add-user", label: "Add Account", icon: "addUser", ...ask("Do you want to add another account?\nSteam will restart at its sign-in screen."), run: () => void addAccount() },
   ];
 }
 
@@ -275,7 +280,7 @@ function friendRows(): Action[] {
   };
   return [
     { id: "sort", label: "Sort By", icon: "setting", head: true, zoom: true, more: SORTS.filter(([id]) => own || id !== "recent").map(([id, label]) => ({ id, label, checked: order === id, run: () => sortBy(id) })), run: () => {} },
-    { id: "group", label: "Group By", icon: "setting", head: true, zoom: true, more: FRIEND_SORTS.map(([id, label]) => ({ id, label, checked: s.friendSort === id, run: () => updateSettings({ friendSort: id }) })), run: () => {} },
+    { id: "group", label: "Group By", icon: "setting", head: true, zoom: true, square: true, more: FRIEND_SORTS.map(([id, label]) => ({ id, label, checked: s.friendSort === id, run: () => updateSettings({ friendSort: id }) })), run: () => {} },
   ];
 }
 
@@ -764,10 +769,21 @@ const systemFolder: Item = {
       icon: "setting",
       run: changeStartupText,
     },
+    steamSetting(
+      "sys-startup-style",
+      "Startup Style",
+      "What's behind the startup text: plain black, or the PS3's gameboot, its wave turning red, with its own sound.",
+      [
+        { value: "classic", label: "Classic" },
+        { value: "gameboot", label: "Alternative" },
+      ],
+      () => getSettings().startupStyle,
+      (v) => updateSettings({ startupStyle: v as "classic" | "gameboot" }),
+    ),
     {
       id: "sys-startup-sound",
       label: "Startup Sound",
-      description: "Your own sound for the startup text.",
+      description: "Your own sound for the startup text. (The Alternative style has its own.)",
       value: getSettings().startupSound || "Built-in",
       icon: "setting",
       run: () => void chooseStartupSound(),
@@ -922,12 +938,13 @@ function bluetoothItem(d: BluetoothDevice): Item {
               label: "Allow Wake",
               sub: "This device can wake the system.",
               icon: "check" as IconName,
+              tick: true as const,
               checked: d.wake,
               run: () => setDeviceWake(d, !d.wake),
             },
           ]
         : []),
-      { id: "trusted", label: "Trusted", sub: "Connects without asking.", icon: "check", checked: d.trusted, run: () => setDeviceTrusted(d, !d.trusted) },
+      { id: "trusted", label: "Trusted", sub: "Connects without asking.", icon: "check", tick: true, checked: d.trusted, run: () => setDeviceTrusted(d, !d.trusted) },
       { id: "forget", label: "Forget", sub: "Unpairs this device.", icon: "setting", confirm: `Forget "${d.name}"?`, run: () => forgetDevice(d) },
     ],
   };
@@ -993,6 +1010,7 @@ function networkItem(n: Network): Item {
             label: "Connect Automatically",
             sub: "Joins this network whenever it's in range.",
             icon: "check" as IconName,
+            tick: true as const,
             checked: n.autoconnect,
             run: () => setAutoconnect(n, !n.autoconnect),
           },
@@ -1596,6 +1614,14 @@ const videoFolder: Item = {
   ],
 };
 
+/** Settings > TV and Services Settings. */
+const tvFolder: Item = {
+  id: "s-tv",
+  label: "TV and Services Settings",
+  icon: "tvSettings",
+  children: () => [settingItem("tv-shows", "Show Services", "When the streaming services come up beside the TV in TV/Video Services.", "tvShows", { rest: "When Highlighted", press: "When You Press ✕" })],
+};
+
 /** How long ago an update was looked for. */
 function ago(t: number | null): string {
   if (!t) return "";
@@ -1719,6 +1745,7 @@ function trophyOptions(g: Game): Action[] {
             label: "Group Content",
             icon: "folder" as IconName,
             zoom: true,
+            square: true,
             more: [
               { id: "on", label: "On", checked: on, run: () => setTrophyGroups(true, g.appid) },
               { id: "off", label: "Off", checked: !on, run: () => setTrophyGroups(false, g.appid) },
@@ -1952,6 +1979,8 @@ export const inGameId = (appid: number) => `game:${appid}`;
 
 /** The columns as they are over a running game: it's first of the games, under Controller Settings and Quit Game (as the PS3's). */
 export function inGameCategories(cats: Category[], appid: number): Category[] {
+  // (over a web app: not a game's XMB. TV/Video Services already has it marked running, to go back to or quit.)
+  if (webKey(appid)) return cats;
   const g = gameByAppid(appid);
   // (with more than one window, ✕ on the game lists them to switch between, the one on screen first)
   const windows = gameWindowList(appid);
@@ -2003,6 +2032,80 @@ export function inGameCategories(cats: Category[], appid: number): Category[] {
   });
 }
 
+/** △ on anything in TV/Video Services: Sort By and Group Content, at the top, as the Game column's menu has them. */
+function tvRows(): Action[] {
+  const s = getSettings();
+  const pick = <K extends "tvSort" | "tvGroup">(key: K, options: [Settings[K], string][]): SubOption[] =>
+    options.map(([id, label]) => ({ id, label, checked: s[key] === id, run: () => updateSettings({ [key]: id }) }));
+  return [
+    { id: "sort", label: "Sort By", icon: "setting", head: true, zoom: true, more: pick("tvSort", [["recent", "Recently Used"], ["az", "A to Z"], ["za", "Z to A"]]), run: () => {} },
+    { id: "group", label: "Group Content", icon: "setting", head: true, zoom: true, square: true, more: pick("tvGroup", [["none", "None"], ["category", "Category"]]), run: () => {} },
+  ];
+}
+
+function tvItem(a: TvService): Item {
+  return {
+    id: `tv:${a.key}`,
+    label: a.name,
+    sub: "Web app",
+    cover: [tvArt(a)],
+    run: () => tvStart(a.key),
+    options: {
+      label: "Options",
+      actions: () => [
+        ...tvRows(),
+        { id: "start", label: "Start", icon: "tv", run: () => tvStart(a.key) },
+        { id: "controls", label: "Controller Settings", icon: "game", run: () => tvControls(a.key) },
+        { id: "delete", label: "Delete", icon: "quit", confirm: `Do you want to delete the web app ${a.name}?\nYour account with the service is not touched.`, confirmScreen: true, run: () => tvDelete(a.key) },
+        { id: "info", label: "Information", icon: "setting", run: () => tvShow({ at: "info", app: a.key }) },
+      ],
+    },
+  };
+}
+
+function withRunning(c: Category, key: string, appid: number): Category {
+  const running = (a: TvService): Item => ({
+    ...tvItem(a),
+    sub: "Running",
+    dot: true, // (the PS3's orb, as on a running game)
+    options: {
+      label: "Options",
+      actions: () => [
+        { id: "start", label: "Resume", icon: "tv", run: () => tvStart(a.key) },
+        { id: "quit", label: "Quit", icon: "quit", confirm: `Do you want to quit ${a.name}?`, confirmScreen: true, run: () => (closeInGame(), quitGame(appid)) },
+        { id: "controls", label: "Controller Settings", icon: "game", run: () => tvControls(a.key) },
+      ],
+    },
+  });
+  // Quit under My Channels, naming it, as the Game column's Quit Game.
+  const name = tvInstalled().find((a) => a.key === key)?.name;
+  const quit: Item[] = name ? [{ id: "tv-quit", label: "Quit", sub: name, icon: "quit", confirm: `Do you want to quit ${name}?`, confirmScreen: true, confirmNo: true, run: () => (closeInGame(), quitGame(appid)) }] : [];
+  // (flat, whatever's chosen to group by: it's there to be seen)
+  return { ...c, items: [c.items[0], ...quit, ...tvInstalled().filter((a) => a.key === key).map(running), ...tvInstalled().filter((a) => a.key !== key).map(tvItem)] };
+}
+
+export function tvCategory(): Category {
+  const s = getSettings();
+  const apps = tvInstalled();
+  const folders: Item[] = TV_CATEGORIES.flatMap((c, i) => {
+    const of = () => tvInstalled().filter((a) => a.cat === i);
+    const n = of().length;
+    return n ? [{ id: `tvcat:${i}`, label: c.name, sub: n === 1 ? "1 web app" : `${n} web apps`, icon: "musicFolder" as IconName, folderCover: [tvArt(of()[0])], children: () => of().map(tvItem) }] : [];
+  });
+  const column: Category = {
+    id: "tv",
+    label: "TV/Video Services",
+    icon: "tv",
+    items: [
+      // (waiting for ✕, it is named, as the PS3's; coming up by itself, the boxes take that place)
+      { id: "tv-services", label: s.tvShows === "press" ? "My Channels" : "", icon: "tvSet", opens: "tv", options: { label: "Options", actions: tvRows } },
+      ...(s.tvGroup === "category" ? folders : apps.map(tvItem)),
+    ],
+  };
+  const web = runningWebApp(); // (over it or from the home screen alike)
+  return web ? withRunning(column, web.key, web.appid) : column;
+}
+
 export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorites" | "gameInstalled" | "gameCollections" | "shownCollections" | "gameDemos" | "movedGames" | "gameSort" | "gameGroup">): Category[] {
   const cols = collections();
   const fav = s.gameFavorites ? cols.find((c) => c.id === "favorite") : undefined;
@@ -2022,9 +2125,10 @@ export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorit
       label: "Users",
       icon: "users",
       items: [
-        ...accountItems(),
-        { id: "suspend", label: "Suspend", icon: "moon", confirm: "Do you want to suspend the system?", confirmScreen: true, run: sys.suspend },
+        // (as the PS3's: turning off at the top, and the accounts under it all)
+        { id: "off", label: "Turn Off System", icon: "power", confirm: "Do you want to turn off the system?", confirmScreen: true, run: sys.shutdown },
         { id: "restart", label: "Restart System", icon: "restart", confirm: "Do you want to restart the system?", confirmScreen: true, run: sys.restart },
+        { id: "suspend", label: "Suspend", icon: "moon", confirm: "Do you want to suspend the system?", confirmScreen: true, run: sys.suspend },
         {
           id: "desktop",
           icon: "desktop",
@@ -2033,13 +2137,14 @@ export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorit
             ? { label: "Switch to Desktop", confirm: "Do you want to switch to Desktop Mode?", run: () => void hushMusic().then(sys.switchToDesktop) }
             : { label: "Exit Big Picture Mode", confirm: "Do you want to exit Big Picture Mode?", run: sys.exitBigPicture }),
         },
-        { id: "off", label: "Turn Off System", icon: "power", confirm: "Do you want to turn off the system?", confirmScreen: true, run: sys.shutdown },
+        ...accountItems(),
       ],
     },
     settingsCategory(),
     screenshotsCategory(),
     musicCategory(listening),
     { id: "video", label: "Video", icon: "video", items: [...videoItems(), ...movedTo("video")] },
+    ...(tvOn() ? [tvCategory()] : []),
     {
       id: "game",
       label: "Game",
@@ -2175,6 +2280,7 @@ export const settingsCategory = (): Category => ({
     pluginUpdateItem(),
     ...withBadge([
       videoFolder,
+      ...(tvOn() ? [tvFolder] : []),
       musicFolder,
       systemFolder,
       themeFolder,

@@ -132,9 +132,21 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
+The XMB's icons (src/icons) are drawn from the PlayStation 3's, the property of Sony Interactive Entertainment, taken
+from a PS3 icon pack and given a see-through finish. The Steam logo (src/icons/steam.png) is a trademark of Valve
+Corporation. Neither is covered by this project's licence, and this project isn't affiliated with or endorsed by either.
+
+The streaming services' icons (src/icons/tv) are each company's own trademark and artwork, taken from their apps in
+Apple's App Store (Stremio's from web.stremio.com). They aren't covered by this project's licence, and this project
+isn't affiliated with or endorsed by any of them.
+
 The startup splash's chime (src/sounds/startup.mp3) is the PlayStation 3's game start sound, the property of Sony
 Interactive Entertainment, all rights reserved. It isn't covered by this project's licence. This project isn't
 affiliated with or endorsed by Sony.
+
+The Alternative startup style's picture (src/video/gameboot.webm) is cut from the PlayStation 3's game start animation,
+with its title and clock removed, and its sound (src/sounds/gameboot.mp3). They are the property of Sony Interactive Entertainment, all rights reserved, and aren't
+covered by this project's licence. This project isn't affiliated with or endorsed by Sony.
 
 The startup splash's font (src/fonts/webslinger-bold.ttf) is Webslinger Bold: listed as public domain on FontSpace,
 though the font file itself says All Rights Reserved.

@@ -27,7 +27,7 @@ import { accountOf, waitingFrom } from "../discordInbox";
 import { ChatScreen } from "./ChatScreen";
 import { CompareScreen, FriendsCompareScreen } from "./CompareScreen";
 import { onCompareWithFriends } from "../compare";
-import { PLUS, PLUS_LEVEL, PlusMarks } from "./PlusMarks";
+import { Diamond, PLUS, PLUS_LEVEL, PlusMarks } from "./PlusMarks";
 import { discordPath } from "../discord";
 import { PROFILE_COLOURS, refreshFriendProfile, refreshProfile, useFriendProfile, useProfile } from "../profile";
 import {
@@ -65,8 +65,9 @@ import { openNativeGameMenu } from "../nativeMenu";
 import { getSettings, Settings, ThemeKey, updateSettings, useSettings } from "../settings";
 import { playSound } from "../sound";
 import { steamText } from "../steamText";
-import { isRunning, LAUNCH_ART_MS, LAUNCH_MENU_DELAY_MS, LAUNCH_MENU_MS, LAUNCH_START_MS, launchBehindXMB, LaunchNotice, joinGame, LaunchQuestion, LaunchStep, runLaunch, setJoinInstaller, setLaunchAnimator, SPLASH_MS, startGame, streamGame } from "../launch";
+import { isRunning, LAUNCH_ART_MS, LAUNCH_MENU_DELAY_MS, LAUNCH_MENU_MS, LAUNCH_START_MS, launchBehindXMB, LaunchNotice, joinGame, LaunchQuestion, LaunchStep, runLaunch, setJoinInstaller, setLaunchAnimator, SPLASH_MS, GAMEBOOT_MS, startGame, streamGame } from "../launch";
 import splashFont from "../fonts/webslinger-bold.ttf";
+import gamebootVideo from "../video/gameboot.webm";
 import {
   CLIP,
   BASE_CSS,
@@ -93,6 +94,10 @@ import {
 import { BatteryStatus } from "./BatteryStatus";
 import { CartScreen } from "./CartScreen";
 import { GameMenu, MenuInput } from "./GameMenu";
+import { TvServices } from "./TvServices";
+import { signal } from "../signal";
+import { tvOn, tvPage, tvShow, tvView, useTv } from "../tv";
+import { webKey } from "../webApp";
 import { StoreBackdrop } from "./storeParts";
 import { ShowGame } from "./showGame";
 import { UpdateScreen } from "./UpdateScreen";
@@ -109,7 +114,7 @@ import { useBannerShowing } from "../notifications";
 import onlinePng from "../icons/online.png";
 import { useSelfUpdate } from "../selfUpdate";
 import { PluginUpdateScreen } from "./PluginUpdateScreen";
-import { GAME_GROUPS, GAME_SORTS, SHOT_VIEWS, VIDEO_GROUPS, buildCategories, callFriend, Category, friendsCategory, inGameCategories, inGameId, Item, letterFrom, GAME_COLUMNS, GameColumn, columnOf, folderView, screenshotsCategory, musicCategory, MUSIC_GROUPS, MUSIC_SORTS, musicView, settingsCategory, SubOption, systemUpdateItem, pluginUpdateItem, hasOrb } from "./model";
+import { GAME_GROUPS, GAME_SORTS, SHOT_VIEWS, VIDEO_GROUPS, buildCategories, callFriend, Category, friendsCategory, inGameCategories, inGameId, Item, letterFrom, GAME_COLUMNS, GameColumn, columnOf, folderView, screenshotsCategory, musicCategory, tvCategory, MUSIC_GROUPS, MUSIC_SORTS, musicView, settingsCategory, SubOption, systemUpdateItem, pluginUpdateItem, hasOrb } from "./model";
 import { RunMark } from "./RunMark";
 import { Orb, orbAt } from "./Orb";
 import { GameBadges } from "./GameBadges";
@@ -208,6 +213,25 @@ let inGameMemory: Memory | undefined; // (over a game: as last left there, for w
 let inGameOf = 0; // the game that's for
 const folderKey = (catId: string, path: string[]) => [catId, ...path].join("/");
 
+declare const SteamClient: any;
+// The Users column starts on the account signed in, and stays where you leave it, until a game starts or closes.
+const usersReset = signal();
+const fromTheAccount = ({ users: _, ...sel }: Record<string, string>) => sel;
+/** Watches for games starting and closing; returns how to stop. */
+export function watchUsersPlace(): () => void {
+  try {
+    const sub = SteamClient.GameSessions.RegisterForAppLifetimeNotifications(() => {
+      homeMemory.sel = fromTheAccount(homeMemory.sel);
+      if (inGameMemory) inGameMemory.sel = fromTheAccount(inGameMemory.sel);
+      usersReset.notify();
+    });
+    return () => sub?.unregister?.();
+  } catch (e) {
+    console.warn("[DeckyXMB] Users' place", e);
+    return () => {};
+  }
+}
+
 interface Level {
   folder: Item;
   items: Item[];
@@ -243,7 +267,8 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
     if (!inGame) return homeMemory;
     // (System Settings: where you left it, for this game, out of any folder; else on the game each time)
     const reopen = getSettings().inGameReopen && inGameOf === inGame;
-    if (!inGameMemory || !(resumed || reopen)) inGameMemory = { cat: "game", sel: { game: inGameId(inGame) }, open: [], folderSel: {} };
+    const web = webKey(inGame); // (a web app's: on TV/Video Services, at it)
+    if (!inGameMemory || !(resumed || reopen)) inGameMemory = web ? { cat: "tv", sel: { tv: `tv:${web}` }, open: [], folderSel: {} } : { cat: "game", sel: { game: inGameId(inGame) }, open: [], folderSel: {} };
     else if (!resumed) inGameMemory.open = [];
     inGameOf = inGame;
     return inGameMemory;
@@ -323,6 +348,8 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   useEffect(() => void (shotsVer && rebuild("photo", screenshotsCategory)), [shotsVer]);
   const savedVer = useChatImages();
   useEffect(() => void (savedVer && rebuild("photo", screenshotsCategory)), [savedVer]);
+  useTv();
+  useEffect(() => void (tvOn() && rebuild("tv", tvCategory)), [s.tvApps, s.tvUsed, s.tvSort, s.tvGroup, s.tvShows]);
   // (and the Music column as a song starts, changes or stops: its icon there only while something plays)
   const playerVer = usePlayer();
   useEffect(() => void (playerVer && rebuild("music", musicCategory)), [playerVer]);
@@ -332,6 +359,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   const videosVer = useVideos();
   useEffect(() => void (videosVer && setCats(build(getSettings()))), [videosVer]);
   useEffect(() => rebuild("game", () => build(getSettings()).find((c) => c.id === "game")!), [running]);
+  useEffect(() => void (tvOn() && rebuild("tv", tvCategory)), [running]);
   const windowsVer = windowsChanged.use(); // (the windows of the game it's over)
   useEffect(() => (inGame ? watchGameWindows(inGame) : undefined), [inGame]);
   useEffect(() => rebuild("game", () => build(getSettings()).find((c) => c.id === "game")!), [windowsVer]);
@@ -370,6 +398,8 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
     ),
   );
   const [selIds, setSelIds] = useState<Record<string, string>>(() => ({ ...memory.sel }));
+  const resets = usersReset.use();
+  useEffect(() => void (resets && setSelIds(fromTheAccount)), [resets]);
   // A folder opening or closing, for the moment it takes (the PS3's slide between the column and the strip).
   const [motion, setMotion] = useState<"open" | "close" | null>(null);
   useEffect(() => {
@@ -596,7 +626,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   const picked = cat.items.findIndex((it) => it.id === (carry ? `${carry.to}:${carry.item.game!.appid}` : selIds[cat.id]));
   // (nothing picked yet, or what was is gone: the first; in the Game column the one under Search, and in Music's,
   // Spotify rather than the song playing above it, where □ would stop it)
-  const rootSel = picked >= 0 ? picked : (cat.items[0]?.search || cat.items[0]?.playing) && cat.items.length > 1 ? 1 : 0;
+  const rootSel = picked >= 0 ? picked : cat.id === "users" ? Math.max(0, cat.items.findIndex((it) => it.mine)) : (cat.items[0]?.search || cat.items[0]?.playing) && cat.items.length > 1 ? 1 : 0;
   const level = stack[stack.length - 1];
   const items = level ? level.items : cat.items;
   // A folder of screenshots shows them as the PS3's grid of pictures, three to a row.
@@ -803,6 +833,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
       if (it.opens === "update") setUpdating(true);
       else if (it.opens === "plugin") setPluginUpdating(true);
       else if (it.opens === "cart") openCart();
+      else if (it.opens === "tv") tvShow({ at: "boxes", box: 0, svc: 0 });
       else setStoreOpen(true);
     } else if (it.video) {
       playSound("open");
@@ -859,7 +890,8 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
       setPanel({ from: it, back: panel?.setting, plain: true, sel: 0 });
     } else if (it.actions) {
       playSound("open");
-      setPanel({ actions: it.actions(), sel: 0, ...(it.notice ? { plain: true } : {}) }); // (Accept, Decline: the same small list as other options)
+      const actions = it.actions();
+      setPanel({ actions, sel: Math.max(0, actions.findIndex((a) => a.checked && !a.tick)) }); // (on the current one, of a choice)
     } else if (it.choices) {
       playSound("open");
       if (it.id === "th-theme") void refreshWallpapers(); // (any downloaded since)
@@ -1437,6 +1469,17 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
       if (current?.collection && !(e?.detail?.is_repeat || playing || carry || panel || switching || info || confirm || viewing || screen || card)) {
         playSound("options");
         return nextFolderGroup(current.folderView!);
+      }
+      // □ wherever else there's a grouping (TV/Video Services, a game's trophies): on to the next of its choices.
+      if (!(e?.detail?.is_repeat || playing || carry || panel || switching || info || confirm || viewing || screen || card || tvView())) {
+        const ways = current?.options?.actions?.().find((a) => a.id === "group" && a.square)?.more;
+        if (ways?.length) {
+          playSound("options");
+          const next = ways[(ways.findIndex((w) => w.checked) + 1) % ways.length];
+          if (cat.id === "tv") setStack([]); // (out of a category's folder, which may be gone)
+          next.run?.();
+          return showBanner(cat.id === "network" ? `Group Content: ${next.label}` : next.label === "None" ? "All" : next.label, cat.icon, true);
+        }
       }
       if (playing || e?.detail?.is_repeat || (cat.id !== "game" && cat.id !== "photo" && cat.id !== "video") || level || carry || panel || switching || info || confirm || viewing || screen || card) return;
       playSound("options");
@@ -2042,7 +2085,8 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   const signInInput = useRef<MenuInput>();
   const cartInput = useRef<MenuInput>(); // (the shopping cart likewise, while it's open)
   const storeInput = useRef<MenuInput>(); // (and the Store, the cart over it)
-  const passTo = pairing ? pairingInput : installAsk ? askInput : choosing ? chooseInput : holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : pluginUpdating ? pluginInput : signingIn ? signInInput : musicInfo || picking ? musicInput : controls ? controlsInput : chatting !== null ? chatInput : adding ? addInput : comparing ? compareInput : renaming ? renameInput : calling ? partyInput : setup ? setupInput : tuning ? tuningInput : undefined;
+  const tvInput = useRef<MenuInput>(); // (and TV/Video Services)
+  const passTo = pairing ? pairingInput : installAsk ? askInput : choosing ? chooseInput : holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : pluginUpdating ? pluginInput : signingIn ? signInInput : musicInfo || picking ? musicInput : controls ? controlsInput : chatting !== null ? chatInput : adding ? addInput : comparing ? compareInput : renaming ? renameInput : calling ? partyInput : setup ? setupInput : tuning ? tuningInput : tvView() ? tvInput : undefined;
   const toMenu = (k: keyof MenuInput) => (passTo ? (e: any) => (storeAway() ? consume : (passTo.current?.[k] ?? consume))(e) : undefined);
   const idle = covered || passTo ? consume : undefined;
 
@@ -2052,7 +2096,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   const themeBusy = panel?.setting?.id === "th-theme" || !!installing || themeSwitching();
   const blurred = stack[0]?.folder.id === "achievements" || !!comparing || !!(card && current?.friend) || themeBusy || updating || pluginUpdating;
   // The clock's hands wind round again each time it comes back (from a page over it, a photo, a menu), as on the PS3.
-  const clockHidden = !!(signingIn || musicInfo || picking || comparing || panel || screen || card || asking || viewing || switching || cartOpen || storeOpen || (updating && !updateGoing) || pluginUpdating || chatting !== null || adding || renaming || calling || setup || tuning || installAsk || pairing || choosing);
+  const clockHidden = !!(signingIn || musicInfo || picking || comparing || panel || screen || card || asking || viewing || switching || cartOpen || storeOpen || (updating && !updateGoing) || pluginUpdating || chatting !== null || adding || renaming || calling || setup || tuning || installAsk || pairing || choosing || tvPage());
   // (and a notification's banner takes the status bar's place while it's up)
   const barHidden = clockHidden || bannerUp;
   const [clockShown, setClockShown] = useState(0);
@@ -2153,8 +2197,8 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
               style={{
                 position: "absolute",
                 inset: 0,
-                opacity: signingIn || musicInfo || picking || switching || screen || comparing || card || asking || updating || pluginUpdating || chatting !== null || adding || calling || setup || tuning || installAsk || pairing || choosing ? 0 : 1,
-                transition: signingIn || musicInfo || picking || switching || screen || comparing || card || asking || updating || pluginUpdating || chatting !== null || adding || calling || setup || tuning || installAsk || pairing || choosing ? "opacity 200ms ease-out" : "opacity 500ms ease-in",
+                opacity: signingIn || musicInfo || picking || switching || screen || comparing || card || asking || updating || pluginUpdating || chatting !== null || adding || calling || setup || tuning || installAsk || pairing || choosing || tvPage() ? 0 : 1,
+                transition: signingIn || musicInfo || picking || switching || screen || comparing || card || asking || updating || pluginUpdating || chatting !== null || adding || calling || setup || tuning || installAsk || pairing || choosing || tvPage() ? "opacity 200ms ease-out" : "opacity 500ms ease-in",
               }}
             >
               {/* (faint behind the column at full size, which runs over it, as on the PS3) */}
@@ -2177,7 +2221,8 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
                   position: "absolute",
                   inset: 0,
                   // (in Sort By's or Group Content's choices, moved aside and dimmed, as the PS3's)
-                  opacity: panel?.setting || (zoom && panel?.sub !== undefined) ? 0.45 : 1,
+                  // (gone while TV/Video Services shows a category's services in its place)
+                  opacity: cat.id === "tv" && tvView() && (tvView()!.at !== "boxes" || s.tvShows === "press") ? 0 : panel?.setting || (zoom && panel?.sub !== undefined) ? 0.45 : 1,
                   transform: zoom && panel?.sub !== undefined ? "translateX(-50px)" : undefined,
                 }}
               >
@@ -2208,12 +2253,12 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
               {carry && <HeldGame carry={carry} column={cat.label} />}
               {controls && <NowPlayingPanel left={COL_X + 108} top={controls === "song" ? SEL_TOP + (GLYPH_SEL + SONG_SEL) / 2 + 14 : SEL_TOP + GLYPH_SEL + 10} input={controlsInput} close={() => setControls(false)} />}
               {panel && swatch && <ColourPanel entries={panelItems} sel={panel.sel} swatch={swatch} />}
-              {/* Plain lists of names: Theme (with Install above), Brightness, Deep Blacks. */}
-              {panel && !swatch && plainList && (
+              {/* Everything else: the slim list of names. */}
+              {panel && !swatch && (
                 <ListPanel
                   entries={panelItems}
                   sel={panel.sel}
-                  note={panel.from?.note}
+                  note={panel.from?.note ?? (plainList ? undefined : panelItems[panel.sel]?.sub)} // (what the selected one does, under the list)
                   sub={
                     subOptions && panel.sub !== undefined
                       ? { options: subOptions, sel: panel.sub, note: panelItems[panel.sel].moreNote, picture: panel.setting?.choices?.picture?.(panelItems[panel.sel].id) }
@@ -2221,8 +2266,8 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
                   }
                 />
               )}
-              {panel && !swatch && !plainList && <OptionsPanel entries={panelItems} sel={panel.sel} />}
             </div>
+            {cat.id === "tv" && <TvServices resting={s.tvShows === "rest" && !level && current?.id === "tv-services" && !panel && !confirm} input={tvInput} />}
             {installing ? <InstallScreen p={installing} /> : sync ? <SyncScreen p={sync} /> : switching && <PleaseWait title="Theme" icon="theme" />}
             {updating && <UpdateScreen input={updateInput} close={() => setUpdating(false)} going={setUpdateGoing} />}
             {pluginUpdating && <PluginUpdateScreen input={pluginInput} close={() => setPluginUpdating(false)} />}
@@ -2327,7 +2372,8 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
             )}
           </Stage>
         )}
-        {dark && splash && !waiting && <StartupSplash text={s.startupText.trim()} box={box} />}
+        {dark && splash && !waiting &&
+          (s.startupStyle === "gameboot" ? <GamebootSplash text={s.startupText.trim()} now={now} box={box} /> : <StartupSplash text={s.startupText.trim()} box={box} />)}
         {waiting && (
           // (hidden, not taken down, under the XMB: its clock is as it was on coming back)
           <div style={{ position: "absolute", inset: 0, background: "#000", display: peek ? "none" : undefined }}>
@@ -3153,6 +3199,7 @@ function Row({
         {item.game && <RunMark appid={item.game.appid} scale={scale} height={hgt} />}
       </div>
       {hasOrb(item) && <Orb x={x + orbAt(w).x} y={hgt / 2 + orbAt(w).y} />}
+      {item.mine && <Diamond x={x - w / 2 - (on ? 24 : 20)} y={hgt / 2} size={on ? 12 : 9} ease="left 190ms ease-out, top 190ms ease-out" />}
       {/* Same timing as the icon (xmb-anim), so the text moves and resizes in step with the art. A game's title shows
           only while it's selected, as on the PS3 (its art says which it is). */}
       <div
@@ -3731,6 +3778,46 @@ function StartupSplash({ text, box }: { text: string; box: ComponentProps<typeof
   );
 }
 
+/** The other startup splash: the PS3's wave turning red (its title and clock taken out of the picture), with your text
+ *  where the title was, coming and going as it did, and then the XMB's clock going round. Black at the end. */
+function GamebootSplash({ text, now, box }: { text: string; now: Date; box: ComponentProps<typeof Stage>["box"] }) {
+  const over = { position: "absolute", inset: 0 } as const;
+  return (
+    <div style={{ ...over, pointerEvents: "none", background: "#000", animation: "xmbFade 200ms linear both" }}>
+      <video src={gamebootVideo} autoPlay muted playsInline style={{ ...over, width: "100%", height: "100%", objectFit: "cover" }} />
+      <Stage box={box}>
+        <div
+          style={{
+            ...over,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontFamily: '"XMB Splash"',
+            fontSize: text.length > 18 ? 34 : 46,
+            whiteSpace: "nowrap",
+            color: "#fff",
+            animation: `xmbGamebootText ${GAMEBOOT_MS}ms linear both`,
+          }}
+        >
+          {text}
+        </div>
+        <div
+          style={{
+            position: "absolute",
+            right: `calc(${BAR.right}px - var(--xmb-edge, 0px))`,
+            top: BAR.top + (BAR.height - CLOCK) / 2,
+            color: "#fff",
+            animation: "xmbFade 300ms ease-out 2600ms both",
+          }}
+        >
+          <ClockFace now={now} size={CLOCK} spin />
+        </div>
+      </Stage>
+      <div style={{ ...over, background: "#000", animation: `xmbGamebootEnd ${GAMEBOOT_MS}ms linear both` }} />
+    </div>
+  );
+}
+
 function LaunchStatus({ now, step, aborting, gone }: { now: Date; step: LaunchStep | null; aborting: boolean; gone: boolean }) {
   const [hint, setHint] = useState(false);
   useEffect(() => {
@@ -4064,6 +4151,7 @@ interface PanelEntry {
   confirmGame?: Game; // the question is about this game: its picture, name and size beside it
   select?: true; // does what ✕ on the item does
   checked?: boolean; // the current choice of a setting
+  tick?: true; // on or off: a little square beside it, filled while on
   image?: string; // a picture beside it (an installed theme's icon)
   head?: boolean; // listed apart, above the rest (Theme > Install)
   more?: SubOption[]; // its ▸ submenu, opened with ✕ or ▶
@@ -4137,8 +4225,8 @@ function gameColumnOptions(s: Settings): PanelEntry[] {
   const toggle = (id: string, label: string, icon: IconName, key: "gameFavorites" | "gameInstalled" | "gameCollections" | "gameDemos"): PanelEntry => ({
     id,
     label,
-    value: s[key] ? "On" : "Off",
     icon,
+    tick: true,
     checked: s[key],
     keepOpen: true,
     run: () => updateSettings({ [key]: !s[key] }),
@@ -4343,6 +4431,11 @@ function GroupBanner({ label, icon, options }: { label: string; icon: IconName; 
   );
 }
 
+/** Beside one that's ticked on or off: a small square, hollow while off and filled while on. */
+function TickSquare({ on }: { on: boolean }) {
+  return <span style={{ width: 12, height: 12, flex: "none", marginRight: 12, boxSizing: "border-box", border: "1.5px solid #fff", background: on ? "#fff" : "transparent", boxShadow: "0 0 4px rgba(0,0,0,.45)" }} />;
+}
+
 /** A small white pointer, as beside options with a submenu. */
 function Pointer({ left }: { left: boolean }) {
   const side = left ? { borderRight: "8px solid rgba(255,255,255,.9)" } : { borderLeft: "8px solid rgba(255,255,255,.9)" };
@@ -4401,11 +4494,12 @@ function ListPanel({
                 // (moved by a transform, on the GPU: a new top must be laid out each frame, which falls behind on the Deck)
                 transform: `translateY(${40 + cy - LIST_STEP / 2}px)`,
                 height: LIST_STEP,
-                opacity: hidden ? 0 : 1,
+                opacity: hidden ? 0 : e.disabled ? 0.4 : 1,
                 whiteSpace: "nowrap",
               }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: 10, height: "100%" }}>
+                {e.tick && <TickSquare on={!!e.checked} />}
                 {e.image && (
                   <img src={e.image} style={{ width: LIST_IMG, height: LIST_IMG, flex: "none", borderRadius: 2, boxShadow: "1px 1px 3px rgba(0,0,0,.45)" }} />
                 )}
@@ -4464,7 +4558,7 @@ function ListPanel({
                 opacity: o.disabled ? 0.4 : undefined,
               }}
             >
-              {o.tick && <span style={{ width: 26, flex: "none", visibility: o.checked ? undefined : "hidden" }}>✓</span>}
+              {o.tick && <TickSquare on={!!o.checked} />}
               {o.label}
             </div>
           ))}
@@ -4479,52 +4573,6 @@ function ListPanel({
         />
       )}
     </>
-  );
-}
-
-/** A game's options (or a setting's choices) on the PS3 side panel, centred on the screen. */
-function OptionsPanel({ entries, sel }: { entries: PanelEntry[]; sel: number }) {
-  return (
-    <PanelSheet>
-      <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", justifyContent: "center", paddingLeft: 8 }}>
-        {entries.map((it, i) => {
-          const on = i === sel;
-          return (
-            <div
-              key={it.id}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 18,
-                padding: "12px 28px",
-                background: on ? "linear-gradient(90deg, rgba(255,255,255,.22), rgba(255,255,255,.06))" : "transparent",
-                borderTop: on ? "1px solid rgba(255,255,255,.3)" : "1px solid transparent",
-                borderBottom: on ? "1px solid rgba(255,255,255,.3)" : "1px solid transparent",
-                opacity: it.disabled ? (on ? 0.55 : 0.35) : on ? 1 : 0.75,
-                transition: "background 150ms, opacity 150ms",
-              }}
-            >
-              <div
-                className={on ? "xmb-glow" : undefined}
-                style={{ width: 34, height: 34, flex: "none", visibility: it.checked === false ? "hidden" : undefined }}
-              >
-                <Icon name={it.icon} size={34} />
-              </div>
-              <div style={{ minWidth: 0 }}>
-                <div className={on ? "xmb-text xmb-pulse" : "xmb-text"} style={{ fontSize: 23 }}>
-                  {it.label}
-                </div>
-                {it.sub && (
-                  <div className="xmb-text" style={{ fontSize: 14, opacity: 0.8, marginTop: 2 }}>
-                    {it.sub}
-                  </div>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </PanelSheet>
   );
 }
 
@@ -5040,6 +5088,8 @@ const CSS = `${BASE_CSS}
 /* The startup splash's text (a game starting). */
 @font-face { font-family: "XMB Splash"; src: url(${splashFont}) format("truetype"); }
 @keyframes xmbSplashBlack { 0% { opacity: 0; } 9.6%, 21.2% { opacity: .5; } 36.5%, 100% { opacity: 1; } }
+@keyframes xmbGamebootText { 0%, 11% { opacity: 0; transform: scale(1); } 26% { opacity: 1; } 42% { opacity: 1; transform: scale(1); } 50%, 100% { opacity: 0; transform: scale(1.25); } }
+@keyframes xmbGamebootEnd { 0%, 91% { opacity: 0; } 100% { opacity: 1; } }
 @keyframes xmbSplash {
   0%, 21.2% { opacity: 0; transform: scale(1); }
   48.8% { opacity: 1; }

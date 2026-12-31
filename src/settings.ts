@@ -19,6 +19,7 @@ export interface Settings {
   friendCard: "level" | "art"; // the selected friend's card: their Steam level, or their game's art (System Settings > Friend Card)
   profileBackground: boolean; // the animated background of a Steam mini-profile on profile cards (System Settings > Profile Background)
   startupText: string; // shown with a chime as a game starts (System Settings > Startup Text); "" = no splash
+  startupStyle: "classic" | "gameboot"; // what's behind the splash's text: black, or the PS3's wave turning red (System Settings > Startup Style)
   startupSound: string; // the splash's sound, if not the built-in chime: the chosen file's name (the backend keeps a copy)
   inGame: boolean; // the Steam button in a game opens the XMB over it, as the PS button did
   sounds: boolean;
@@ -40,6 +41,15 @@ export interface Settings {
   shownCollections: string[]; // collections (by id) set On there: a folder each in the Game column By Album, with or without that one
   inGameReopen: boolean; // over a game, the XMB opens where it was left, not on the game (System Settings)
   seamlessRefresh: boolean; // a still of the XMB held while the plugin is updated or reloaded (cover.ts)
+  tvApps: string[]; // the web apps installed from TV/Video Services (tv.ts), when each was last used, and Sort By and Group Content
+  tvUsed: Record<string, number>;
+  tvSort: "recent" | "az" | "za";
+  tvGroup: "none" | "category";
+  tvAppBrowser: Record<string, string>; // the browser chosen for each web app (its .desktop file)
+  tvShortcuts: Record<string, number>; // each web app's non-Steam shortcut (hidden from the library)
+  tvLayouts: string[]; // "shortcut:controller type" given the Web Browser layout already
+  tvServers: Record<string, string>; // the address of your own server, for the web apps that need one
+  tvShows: "rest" | "press"; // the services: up by themselves once the TV is rested on, or on ✕
   gameDemos: boolean; // the Demos folder (not used By Album, which has its own)
   movedGames: Record<string, MovedTo>; // games moved to other columns (by app id), out of the Game column
   trophyCollection: "xmb" | "page"; // how a game's trophies were last shown (△ switches): listed in the XMB (as the PS3), or the trophy page
@@ -100,6 +110,7 @@ export const DEFAULTS: Settings = {
   friendCard: "level",
   profileBackground: true,
   startupText: "Steam Deck",
+  startupStyle: "classic",
   startupSound: "",
   inGame: true,
   sounds: true,
@@ -122,6 +133,15 @@ export const DEFAULTS: Settings = {
   inGameReopen: false,
   gameDemos: false,
   movedGames: {},
+  tvApps: [],
+  tvUsed: {},
+  tvSort: "recent",
+  tvGroup: "none",
+  tvShows: "rest",
+  tvAppBrowser: {},
+  tvServers: {},
+  tvLayouts: [],
+  tvShortcuts: {},
   trophyCollection: "xmb",
   trophyGroups: true,
   trophyHidden: [],

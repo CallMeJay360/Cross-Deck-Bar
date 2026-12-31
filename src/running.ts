@@ -4,6 +4,7 @@ import { call } from "@decky/api";
 import { useEffect, useState } from "react";
 import { otherGames } from "./ingame";
 import { signal } from "./signal";
+import { runningWebApp } from "./webApp";
 
 const WATCH_MS = 1000;
 
@@ -26,15 +27,17 @@ async function look(ids: number[]) {
   }
 }
 
+// (web apps aren't among the games, but their starting and quitting is told of too)
+const state = () => [...runningIds(), runningWebApp()?.appid ?? ""].join();
+
 /** Watched while `shown()`; returns what changes as games start and quit. */
 export function useRunningGames(shown: () => boolean): string {
-  const [key, setKey] = useState(() => runningIds().join());
+  const [key, setKey] = useState(state);
   useEffect(() => {
     const check = () => {
       if (!shown()) return;
-      const ids = runningIds();
-      setKey(ids.join());
-      void look(ids);
+      setKey(state());
+      void look(runningIds());
     };
     check();
     const id = setInterval(check, WATCH_MS);

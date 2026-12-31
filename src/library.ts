@@ -105,7 +105,9 @@ function toGame(a: any): Game {
   };
 }
 
-const isGame = (a: any) => a && (a.app_type === APP_TYPE_GAME || a.app_type === APP_TYPE_DEMO || a.app_type === APP_TYPE_SHORTCUT);
+// (not the web apps' shortcuts: those are TV/Video Services' alone)
+export const isWebApp = (appid: number) => Object.values(getSettings().tvShortcuts ?? {}).includes(appid);
+const isGame = (a: any) => a && !isWebApp(a.appid) && (a.app_type === APP_TYPE_GAME || a.app_type === APP_TYPE_DEMO || a.app_type === APP_TYPE_SHORTCUT);
 
 function toGames(apps: any[]): Game[] {
   return (apps ?? []).filter(isGame).map(toGame);

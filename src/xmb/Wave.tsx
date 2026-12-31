@@ -269,24 +269,19 @@ const SHEETS: Sheet[] = [
   { spread: 0.035, a: 0.025, k: 2.6, w: 0.35, p: 2.0, b: 0.04, kb: 3.3, pb: 1.9, wb: 0.2, qb: 2.3, thick: 0.13, kt: 2.4, wt: 0.33, pt: 2.2, fill: 0.032 }, // one behind, for depth
   { spread: -0.03, a: 0.02, k: 3.6, w: 0.5, p: 4.0, b: 0.045, kb: 4.1, pb: 4.4, wb: 0.25, qb: 4.0, thick: 0.06, kt: 2.0, wt: 0.4, pt: 1.1, fill: 0.02 }, // a thin ribbon in front
 ];
-const STEPS = 64; // points along each edge (twice as many when smoothed)
-// Wave Smoothing's levels: how far round each corner is taken. 0 (Off) leaves it sharp.
-const ROUNDING: Record<string, number> = { off: 0, low: 0.01, medium: 0.04, high: 0.25 };
+const STEPS = 64;
 const SPARK_LEVELS = 32; // sparkle brightness steps (each step drawn in one go)
 const TAU = Math.PI * 2;
 
-/** The sheet's top and bottom edges at evenly spaced points across the screen (in pixels); `round`: how much their corners are rounded. */
-function sheetEdges(s: Sheet, t: number, H: number, round: number) {
-  const steps = round ? STEPS * 2 : STEPS;
-  const top = new Float32Array(steps + 1);
-  const bot = new Float32Array(steps + 1);
-  for (let i = 0; i <= steps; i++) {
-    const x = i / steps;
+/** The sheet's top and bottom edges at STEPS+1 points across the screen (in pixels). */
+function sheetEdges(s: Sheet, t: number, H: number) {
+  const top = new Float32Array(STEPS + 1);
+  const bot = new Float32Array(STEPS + 1);
+  for (let i = 0; i <= STEPS; i++) {
+    const x = i / STEPS;
     const f = fan(x);
     const centre = spine(x, t) + f * (s.spread + s.a * Math.sin(x * s.k - t * s.w + s.p) + s.b * Math.sin(x * s.kb + s.pb) * Math.sin(t * s.wb + s.qb));
-    // (the sheet pinches where this crosses zero: turning sharply there, unless smoothed)
-    const turn = Math.sin(x * s.kt - t * s.wt + s.pt);
-    const half = (s.thick / 2) * Math.pow(f, 0.8) * (0.4 + 0.6 * Math.sqrt(turn * turn + round));
+    const half = (s.thick / 2) * Math.pow(f, 0.8) * (0.4 + 0.6 * Math.abs(Math.sin(x * s.kt - t * s.wt + s.pt)));
     top[i] = (centre - half) * H;
     bot[i] = (centre + half) * H;
   }
@@ -295,8 +290,7 @@ function sheetEdges(s: Sheet, t: number, H: number, round: number) {
 
 function tracePath(ctx: CanvasRenderingContext2D, ys: Float32Array, W: number, sx = 1, sy = 1) {
   ctx.beginPath();
-  const steps = ys.length - 1;
-  for (let i = 0; i <= steps; i++) ctx.lineTo((i / steps) * W * sx, ys[i] * sy);
+  for (let i = 0; i <= STEPS; i++) ctx.lineTo((i / STEPS) * W * sx, ys[i] * sy);
 }
 
 /**
@@ -316,8 +310,8 @@ export function Wave({ color, fade = false, light, animate, dark, bare = false }
     const ctx = canvas.getContext("2d")!;
     const win: any = canvas.ownerDocument.defaultView ?? window;
     // The bloom (the glow) is drawn small, blurred and scaled up: cheap and soft. Wave Glow Quality says how small: Low, a
-    // quarter of the layout's size, unblurred (blocky on a sharp screen where the wave is bright); Medium, half of it;
-    // High, the size the wave itself is drawn at. `spread` is its size against Low's, for the same softness at any.
+    // quarter of the layout's size, unblurred (blocky on a sharp screen where the wave is bright); Medium, a quarter of the
+    // size the wave itself is drawn at; High, half of it; Native, all of it. `spread` is its size against Low's, for the same softness at any.
     let spread = 1;
     let quality = getSettings().waveGlow;
     const bloom = canvas.ownerDocument.createElement("canvas");
@@ -401,7 +395,7 @@ export function Wave({ color, fade = false, light, animate, dark, bare = false }
       drawnKey = "";
       // (bare: no wave or background drawn, so no room kept for them)
       quality = getSettings().waveGlow;
-      spread = quality === "low" ? 1 : quality === "high" ? 4 * Math.max(0.5, fine) : 2;
+      spread = quality === "low" ? 1 : fine * (quality === "native" ? 4 : quality === "high" ? 2 : 1);
       bloom.width = soft.width = bare ? 1 : Math.max(1, Math.round((canvas.offsetWidth * spread) / 4));
       bloom.height = soft.height = bare ? 1 : Math.max(1, Math.round((canvas.offsetHeight * spread) / 4));
       back.width = bare ? 1 : canvas.width;
@@ -427,9 +421,8 @@ export function Wave({ color, fade = false, light, animate, dark, bare = false }
       const want_ = fade ? 1 : 0;
       shade = Math.abs(want_ - shade) < 0.01 ? want_ : shade + (want_ - shade) * ease;
       const c = shown;
-      const round = ROUNDING[getSettings().waveSmoothing] ?? ROUNDING.medium;
       // A static wave redraws only while something changes (including a colour still fading).
-      const key = `${c.map(Math.round).join()}|${shade}|${l}|${canvas.width}x${canvas.height}|${round}`;
+      const key = `${c.map(Math.round).join()}|${shade}|${l}|${canvas.width}x${canvas.height}`;
       if (!anim && key === drawnKey) return; // static wave: draw once
       drawnKey = key;
       t += anim ? Math.min(0.1, (now - (last || now)) / 1000) : 0;
@@ -522,7 +515,7 @@ export function Wave({ color, fade = false, light, animate, dark, bare = false }
         ctx.drawImage(back, 0, 0);
 
         // The wave
-        const edges = SHEETS.map((s) => sheetEdges(s, t, H, round));
+        const edges = SHEETS.map((s) => sheetEdges(s, t, H));
 
         // Bloom: the sheets and their edges drawn soft and wide, small, then blurred and scaled up.
         bctx.clearRect(0, 0, bloom.width, bloom.height);
@@ -531,9 +524,8 @@ export function Wave({ color, fade = false, light, animate, dark, bare = false }
         edges.forEach(({ top, bot }, i) => {
           bctx.fillStyle = tintStr(SHEETS[i].fill * 2.2);
           bctx.beginPath();
-          const steps = top.length - 1;
-          for (let k = 0; k <= steps; k++) bctx.lineTo((k / steps) * bloom.width, top[k] * bs);
-          for (let k = steps; k >= 0; k--) bctx.lineTo((k / steps) * bloom.width, bot[k] * bs);
+          for (let k = 0; k <= STEPS; k++) bctx.lineTo((k / STEPS) * bloom.width, top[k] * bs);
+          for (let k = STEPS; k >= 0; k--) bctx.lineTo((k / STEPS) * bloom.width, bot[k] * bs);
           bctx.closePath();
           bctx.fill();
           bctx.strokeStyle = tintStr(0.18);
@@ -547,7 +539,7 @@ export function Wave({ color, fade = false, light, animate, dark, bare = false }
         ctx.imageSmoothingEnabled = true;
         ctx.globalAlpha = 0.32;
         sctx.clearRect(0, 0, soft.width, soft.height);
-        sctx.filter = spread > 1 ? `blur(${spread}px)` : "none"; // (set after a resize too, which clears it)
+        sctx.filter = quality === "low" ? "none" : `blur(${spread}px)`; // (set after a resize too, which clears it)
         sctx.drawImage(bloom, 0, 0);
         ctx.drawImage(soft, 0, 0, W, H);
         ctx.globalAlpha = 1;
@@ -556,9 +548,8 @@ export function Wave({ color, fade = false, light, animate, dark, bare = false }
         // brighter upper surface just under the crest, a lit crest edge and a faint underside.
         const fillBetween = (a: Float32Array, b: Float32Array) => {
           ctx.beginPath();
-          const steps = a.length - 1;
-          for (let k = 0; k <= steps; k++) ctx.lineTo((k / steps) * W, a[k]);
-          for (let k = steps; k >= 0; k--) ctx.lineTo((k / steps) * W, b[k]);
+          for (let k = 0; k <= STEPS; k++) ctx.lineTo((k / STEPS) * W, a[k]);
+          for (let k = STEPS; k >= 0; k--) ctx.lineTo((k / STEPS) * W, b[k]);
           ctx.closePath();
           ctx.fill();
         };

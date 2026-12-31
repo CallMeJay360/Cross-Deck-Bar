@@ -670,20 +670,13 @@ const themeFolder: Item = {
         logo: "Logo",
       }),
     ),
-    plainItem(
-      settingItem("th-wave-smoothing", "Wave Smoothing", "Rounds off the sharp corners in the original wave's lines. The higher, the rounder; Off draws them as before.", "waveSmoothing", {
-        off: "Off",
-        low: "Low",
-        medium: "Medium",
-        high: "High",
-      }),
-    ),
     plainItem(waveResolutionItem),
     plainItem(
-      settingItem("th-wave-glow", "Wave Glow Quality", "High draws the original wave's glow at the wave's resolution: finer, for more performance and battery.", "waveGlow", {
+      settingItem("th-wave-glow", "Wave Glow Quality", "Higher is finer, but costs more performance and battery. Native is the wave's own resolution, best plugged in.", "waveGlow", {
         low: "Low",
         medium: "Medium",
         high: "High",
+        native: "Native",
       }),
     ),
     plainItem(

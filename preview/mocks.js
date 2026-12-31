@@ -4,7 +4,6 @@
 (function () {
   const R = window.React;
   window.SP_REACT = R;
-  window.__tvServices = true; // TV/Video Services, still being built: on in the preview only
   // ?steamcord: as with the Steamcord plugin installed.
   if (new URLSearchParams(location.search).has("steamcord")) { window.STEAMCORD = { dispatchNotification() {} }; localStorage.setItem("DeckyXMB.discordDms", JSON.stringify([{ account: 0xde000001, name: "Sample sender", text: "Are you on later?", icon: "", time: Math.floor(Date.now() / 1000) }, { account: [..."Ash"].reduce((h, c) => (Math.imul(h, 33) ^ c.charCodeAt(0)) >>> 0, 5381) % 0x100000 + 0xde000000, name: "Ash", text: "You there?", icon: "", time: Math.floor(Date.now() / 1000), count: 3 }])); }
 

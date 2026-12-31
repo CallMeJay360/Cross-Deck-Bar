@@ -1,12 +1,12 @@
 // TV/Video Services: streaming sites as web apps, each a hidden non-Steam shortcut to a browser (webApp.ts). In the
-// browser preview nothing can be added, and ✕ on one shows a stand-in page. Switched off unless the preview asks (tvOn).
+// browser preview nothing can be added, and ✕ on one shows a stand-in page.
 import { call } from "@decky/api";
 import { getSettings, updateSettings } from "./settings";
 import { signal } from "./signal";
 import { TV_ICONS } from "./tvIcons";
 import { Browser, canMake, closeOthers, makeShortcut, removeShortcut, runningWebApp, runShortcut, shortcutControls } from "./webApp";
 
-export const tvOn = () => !!(window as any).__tvServices;
+export const tvOn = () => true;
 
 export interface TvService {
   key: string;

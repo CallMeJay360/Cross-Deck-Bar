@@ -95,6 +95,7 @@ import { BatteryStatus } from "./BatteryStatus";
 import { CartScreen } from "./CartScreen";
 import { GameMenu, MenuInput } from "./GameMenu";
 import { TvServices } from "./TvServices";
+import { WhatsNew } from "./WhatsNew";
 import { signal } from "../signal";
 import { tvOn, tvPage, tvShow, tvView, useTv } from "../tv";
 import { webKey } from "../webApp";
@@ -555,6 +556,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   }, [inStore, cats]);
   useCart(); // (how many are in it, in the Steam Network column)
   useEffect(() => void (cartOpen || storeOpen || forgetStorePage()), [cartOpen, storeOpen]);
+  const [inNews, setInNews] = useState(false); // What's New's tiles brought up
   // A profile open (✕ on you, atop the friends, or on a friend); pick: your colour selected while choosing one (◀ opens the colours).
   const [card, setCard] = useState<{ pick?: number; page?: number; btn?: number } | null>(null); // (page: L1 R1; btn: the button under it)
 
@@ -834,6 +836,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
       if (it.opens === "update") setUpdating(true);
       else if (it.opens === "plugin") setPluginUpdating(true);
       else if (it.opens === "cart") openCart();
+      else if (it.opens === "news") setInNews(true);
       else if (it.opens === "tv") tvShow({ at: "boxes", box: 0, svc: 0 });
       else setStoreOpen(true);
     } else if (it.video) {
@@ -2087,7 +2090,8 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   const cartInput = useRef<MenuInput>(); // (the shopping cart likewise, while it's open)
   const storeInput = useRef<MenuInput>(); // (and the Store, the cart over it)
   const tvInput = useRef<MenuInput>(); // (and TV/Video Services)
-  const passTo = pairing ? pairingInput : installAsk ? askInput : choosing ? chooseInput : holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : pluginUpdating ? pluginInput : signingIn ? signInInput : musicInfo || picking ? musicInput : controls ? controlsInput : chatting !== null ? chatInput : adding ? addInput : comparing ? compareInput : renaming ? renameInput : calling ? partyInput : setup ? setupInput : tuning ? tuningInput : tvView() ? tvInput : undefined;
+  const newsInput = useRef<MenuInput>(); // (and What's New's tiles)
+  const passTo = pairing ? pairingInput : installAsk ? askInput : choosing ? chooseInput : holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : pluginUpdating ? pluginInput : signingIn ? signInInput : musicInfo || picking ? musicInput : controls ? controlsInput : chatting !== null ? chatInput : adding ? addInput : comparing ? compareInput : renaming ? renameInput : calling ? partyInput : setup ? setupInput : tuning ? tuningInput : tvView() ? tvInput : inNews ? newsInput : undefined;
   const toMenu = (k: keyof MenuInput) => (passTo ? (e: any) => (storeAway() ? consume : (passTo.current?.[k] ?? consume))(e) : undefined);
   const idle = covered || passTo ? consume : undefined;
 
@@ -2198,7 +2202,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
               style={{
                 position: "absolute",
                 inset: 0,
-                opacity: signingIn || musicInfo || picking || switching || screen || comparing || card || asking || updating || pluginUpdating || chatting !== null || adding || calling || setup || tuning || installAsk || pairing || choosing || tvPage() ? 0 : 1,
+                opacity: signingIn || musicInfo || picking || switching || screen || comparing || card || asking || updating || pluginUpdating || chatting !== null || adding || calling || setup || tuning || installAsk || pairing || choosing || tvPage() || inNews ? 0 : 1,
                 transition: signingIn || musicInfo || picking || switching || screen || comparing || card || asking || updating || pluginUpdating || chatting !== null || adding || calling || setup || tuning || installAsk || pairing || choosing || tvPage() ? "opacity 200ms ease-out" : "opacity 500ms ease-in",
               }}
             >
@@ -2268,6 +2272,9 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
                 />
               )}
             </div>
+            {cat.id === "steamnetwork" && (
+              <WhatsNew shown={inNews || (!level && current?.id === "whatsnew" && !panel && !confirm && !screen && !storeOpen && !cartOpen)} active={inNews} input={newsInput} close={() => setInNews(false)} />
+            )}
             {cat.id === "tv" && <TvServices resting={s.tvShows === "rest" && !level && current?.id === "tv-services" && !panel && !confirm} input={tvInput} />}
             {installing ? <InstallScreen p={installing} /> : sync ? <SyncScreen p={sync} /> : switching && <PleaseWait title="Theme" icon="theme" />}
             {updating && <UpdateScreen input={updateInput} close={() => setUpdating(false)} going={setUpdateGoing} />}

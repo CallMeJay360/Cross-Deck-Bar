@@ -194,7 +194,7 @@ export interface Item {
   ownSound?: true; // what running it opens makes its own sound (a second from the XMB would be a double click)
   confirm?: string; // ask before running (power actions)
   confirmScreen?: boolean; // ask it as the PS3 does turning off: the whole screen, not a dialog over the XMB
-  opens?: "cart" | "store" | "update" | "plugin" | "tv"; // ✕ shows the shopping cart, the Store, System Update or Cross-Deck-Bar Update
+  opens?: "news" | "cart" | "store" | "update" | "plugin" | "tv"; // ✕ shows What's New, the shopping cart, the Store, System Update or Cross-Deck-Bar Update
   confirmNo?: true; // it starts on No (what's not saved is lost)
   children?: () => Item[]; // a folder: ✕ opens it as a nested column
   byLetter?: true; // (a folder in order of name: L1 R1 go through it a letter at a time)
@@ -2200,7 +2200,19 @@ export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorit
       label: "Steam Network",
       icon: "steamNetwork",
       items: [
-        { id: "account", label: "Account Details", description: "Access your Steam account.", icon: "account", run: sys.go("/settings/account") },
+        {
+          id: "account",
+          label: "Account Management",
+          description: "Manage your Steam account.",
+          icon: "account",
+          children: () => [
+            { id: "profile", label: "View My Profile", description: "See your Steam profile.", icon: "users", run: () => sys.openWeb("https://steamcommunity.com/my/profile/") },
+            { id: "account-web", label: "Account Details", description: "Opens your Steam account page.", icon: "accountInfo", run: () => sys.openWeb("https://store.steampowered.com/account/") },
+            { id: "redeem", label: "Redeem Codes", description: "Activates a Steam product code.", icon: "redeem", run: () => sys.openWeb("https://store.steampowered.com/account/registerkey") },
+            { id: "privacy", label: "Privacy Settings", description: "Opens your Steam privacy settings.", icon: "privacy", run: () => sys.openWeb("https://steamcommunity.com/my/edit/settings") },
+          ],
+        },
+        { id: "whatsnew", label: "What's New", description: "See what's new on Steam.", icon: "whatsNew", opens: "news" },
         achievementFolder(once(allGamesByName)),
         { id: "store", label: "Steam Store", icon: "store", opens: "store" },
         {

@@ -9,6 +9,10 @@ import musicPng from "../icons/music.png";
 import networkPng from "../icons/network.png";
 import steamNetworkPng from "../icons/steamnetwork.png";
 import accountPng from "../icons/account.png";
+import whatsNewPng from "../icons/whatsnew.png";
+import accountInfoPng from "../icons/accountinfo.png";
+import redeemPng from "../icons/redeem.png";
+import privacyPng from "../icons/privacy.png";
 import photoPng from "../icons/photo.png";
 import searchPng from "../icons/search.png";
 import settingsPng from "../icons/settings.png";
@@ -77,6 +81,10 @@ const CATEGORY_PNG: Partial<Record<IconName, string>> = {
   network: networkPng,
   steamNetwork: steamNetworkPng,
   account: accountPng,
+  whatsNew: whatsNewPng,
+  accountInfo: accountInfoPng,
+  redeem: redeemPng,
+  privacy: privacyPng,
   friends: friendsPng,
   // Friends & Chat and what's in it: the PS3's message and paper plane, and Steam's mark.
   mail: mailPng,
@@ -116,6 +124,10 @@ export type IconName =
   | "network"
   | "steamNetwork"
   | "account"
+  | "whatsNew"
+  | "accountInfo"
+  | "redeem"
+  | "privacy"
   | "friends"
   | "message"
   | "mail"
@@ -230,6 +242,10 @@ const GLYPHS: Record<Exclude<IconName, "setting">, JSX.Element> = {
   // (pictures only: see CATEGORY_PNG)
   steamNetwork: <></>,
   account: <></>,
+  whatsNew: <></>,
+  accountInfo: <></>,
+  redeem: <></>,
+  privacy: <></>,
   // The category icons: filled, as the PS3's are (the detail cut out of them), each with its middle on y 32
   headset: <path fill="none" stroke="currentColor" strokeWidth={6} d="M14 40V30a18 18 0 0 1 36 0v10M50 42c0 8-8 12-16 12" />,
   addUser: (

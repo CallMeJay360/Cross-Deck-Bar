@@ -176,6 +176,16 @@ export function TvServices({ resting, input }: { resting: boolean; input: { curr
             }
             return;
           }
+          // ◀ with nothing further that way: a step out, as ○ (not by a held ◀ running into the end)
+          const edge = view.at === "boxes" ? view.box % 3 === 0 : view.at === "list" ? view.svc % COLS === 0 : view.at === "detail";
+          if (b === GamepadButton.DIR_LEFT && edge) {
+            if (e.detail?.is_repeat) return;
+            playSound("back");
+            if (view.at === "boxes") tvShow(null);
+            else if (view.at === "list") tvShow({ ...view, at: "boxes" });
+            else if (view.at === "detail") tvShow({ ...view, at: "list" });
+            return;
+          }
           if (view.at !== "boxes" && view.at !== "list") return;
           const dx = b === GamepadButton.DIR_LEFT ? -1 : b === GamepadButton.DIR_RIGHT ? 1 : 0;
           const dy = b === GamepadButton.DIR_UP ? -1 : b === GamepadButton.DIR_DOWN ? 1 : 0;

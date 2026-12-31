@@ -843,6 +843,7 @@ export interface StorePlace {
   menuFirst: number; // and of the categories
   games: Shown[]; // the game pages open, the last in front (each opened from the one before)
   search: (Search & { leaving?: true }) | null; // the search over the page, if it's up (leaving: it's been searched)
+  direct?: "game" | "list"; // opened straight at a game or a category (from What's New): back from it leaves the Store
   cart: { alone: boolean; games: Shown[] } | null; // the shopping cart, if it's open: with no Store behind it, and the game pages opened from it
 }
 const START: StorePlace = { at: "menu", menu: 0, page: 0, genres: false, genre: 0, list: null, sort: "usual", sel: 0, first: 0, menuFirst: 0, games: [], search: null, cart: null };

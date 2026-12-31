@@ -290,7 +290,7 @@ export function openAchievements(g: Game, collection = false) {
 }
 
 // △ switches between the two ways of showing a game's trophies, remembered for next time: the trophy page, or its
-// trophies listed in the XMB (Network > Trophy Collection, that game opened, as the PS3 lists them).
+// trophies listed in the XMB (Steam Network > Trophy Collection, that game opened, as the PS3 lists them).
 let listOnReturn = 0;
 export function showTrophyPage(g: Game) {
   updateSettings({ trophyCollection: "page" });

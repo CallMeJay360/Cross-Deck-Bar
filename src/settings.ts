@@ -92,7 +92,8 @@ export interface Settings {
   colourShuffle: "off" | "on" | "minute"; // another colour at those times too; "minute": also each minute on the XMB
   brightness: string; // the background dimmed by this many steps: "0" (Normal) to "5" (-5)
   deepBlacks: "off" | "on"; // an installed theme's background with video levels (16 is black), as PS3 footage often shows it
-  pictureGlow: "default" | "bright"; // the selected picture's glow; "bright": spread into its corners
+  iconColor: "0" | "1" | "2" | "3" | "4" | "5"; // how much of the wave's color the white icons take on (0: white)
+  iconGlow: "off" | "default" | "bright"; // the selected icon's and picture's glow; "bright": spread into a picture's corners
   themeResolution: "native" | "1080p"; // an animated theme drawn at the screen's resolution, or at most 1080p (scaled up: less work)
   waveGlow: "low" | "medium" | "high" | "native"; // how finely the original wave's glow is drawn ("native": at the wave's resolution)
   waveResolution: string; // the height the original wave is drawn at (resolution.ts); "" = the lowest on offer
@@ -184,7 +185,8 @@ export const DEFAULTS: Settings = {
   brightness: "0",
   deepBlacks: "off",
   themeResolution: "native",
-  pictureGlow: "default",
+  iconColor: "0",
+  iconGlow: "off",
   waveResolution: "",
   waveGlow: "medium",
   steamHold: "1",
@@ -212,6 +214,8 @@ function readSaved(): Promise<void> {
       if (videoGames?.length && !rest.movedGames) next.movedGames = Object.fromEntries(videoGames.map((id) => [id, "video" as const]));
       // (saved while it was off to start with: on now, and what's chosen from here is kept)
       if (!rest.collectionsByDefault) next.gameCollections = true;
+      // (the glow was pictures' alone, and on to start with: off now, but Brighter was someone's choice)
+      if (!rest.iconGlow && (rest as { pictureGlow?: string }).pictureGlow === "bright") next.iconGlow = "bright";
       current = { ...next, ...held };
       read = true;
       if (Object.keys(held).length) save();

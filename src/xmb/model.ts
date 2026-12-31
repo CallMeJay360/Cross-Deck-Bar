@@ -195,7 +195,7 @@ export interface Item {
   ownSound?: true; // what running it opens makes its own sound (a second from the XMB would be a double click)
   confirm?: string; // ask before running (power actions)
   confirmScreen?: boolean; // ask it as the PS3 does turning off: the whole screen, not a dialog over the XMB
-  opens?: "cart" | "store" | "update" | "plugin" | "tv"; // ✕ shows the shopping cart, the Store, System Update or Cross-Deck-Bar Update
+  opens?: "news" | "cart" | "store" | "update" | "plugin" | "tv"; // ✕ shows What's New, the shopping cart, the Store, System Update or Cross-Deck-Bar Update
   confirmNo?: true; // it starts on No (what's not saved is lost)
   children?: () => Item[]; // a folder: ✕ opens it as a nested column
   byLetter?: true; // (a folder in order of name: L1 R1 go through it a letter at a time)
@@ -460,7 +460,6 @@ function friendsChatItem(): Item {
         },
       },
       { id: "steam", label: "Steam Friends", icon: "steam", run: sys.openFriends },
-      { id: "add", label: "Add Friend", icon: "addUser", run: showAddFriend },
     ],
   };
 }
@@ -695,7 +694,18 @@ const themeFolder: Item = {
       }),
     ),
     plainItem(
-      settingItem("th-glow", "Icon Glow Size", "How far a picture's glow reaches.", "pictureGlow", {
+      settingItem("th-icon-color", "Icon Color Intensity", "How much of the wave's color the icons take on, with the original theme.", "iconColor", {
+        "0": "0",
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "4",
+        "5": "5",
+      }),
+    ),
+    plainItem(
+      settingItem("th-glow", "Icon Glow Size", "Whether what's selected glows, and how far.", "iconGlow", {
+        off: "Off",
         default: "Standard",
         bright: "Brighter",
       }),
@@ -1452,6 +1462,8 @@ function screenshotFolders(): Item[] {
       id: `shots:${appid}`,
       label: g?.name ?? (appid === STEAM_APPID ? "Steam" : `App ${appid}`),
       sub: count(list.length, "screenshot"),
+      folderArt: true as const, // (drawn as the Game column's folders)
+      icon: "photo" as const,
       // (Steam's own: the Steam app's header (753), a screenshot only offline)
       art: appid === STEAM_APPID && !g ? [`${CDN}/753/header.jpg`, list[0].thumb] : [...(g?.icon ?? [`${CDN}/${appid}/header.jpg`]), list[0].thumb],
       // (read again each time, so a folder left open shows screenshots taken or uploaded since)
@@ -1473,6 +1485,8 @@ function chatImagesFolder(): Item[] {
       id: "shots:chat",
       label: "Steam Chat Images",
       sub: count(list.length, "image"),
+      folderArt: true as const,
+      icon: "photo" as const,
       art: [list[0].url],
       children: () => {
         const items: Item[] = chatImages().map((i) => ({
@@ -1828,7 +1842,7 @@ function collectionGameOptions(g: Game): Action[] {
 const listedTrophyGames = (games: Game[]) => (getSettings().trophyShowHidden ? games : games.filter((g) => !trophyGameHidden(g.appid)));
 
 /**
- * Network > Trophy Collection: every game, by name, with how much of it you've earned beside it (asked for as each
+ * Steam Network > Trophy Collection: every game, by name, with how much of it you've earned beside it (asked for as each
  * comes on screen); ✕ opens its trophies, as they were last shown (△ switches). It opens on the game played last
  * (the Game column's order: not one moved to Video) that's listed and not known to have no achievements.
  * `games`: the library by name, read once as the column's built (not again as it opens, nor as each trophy list loads).
@@ -2206,7 +2220,6 @@ export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorit
       label: "Network",
       icon: "network",
       items: [
-        achievementFolder(once(allGamesByName)),
         {
           id: "downloads",
           label: "Download Management",
@@ -2218,6 +2231,28 @@ export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorit
           children: downloadItems,
           options: { label: "Options", actions: allActions },
         },
+        ...movedTo("network"),
+      ],
+    },
+    {
+      id: "steamnetwork",
+      label: "Steam Network",
+      icon: "steamNetwork",
+      items: [
+        {
+          id: "account",
+          label: "Account Management",
+          description: "Manage your Steam account.",
+          icon: "account",
+          children: () => [
+            { id: "profile", label: "View My Profile", description: "See your Steam profile.", icon: "users", run: () => sys.openWeb("https://steamcommunity.com/my/profile/") },
+            { id: "account-web", label: "Account Details", description: "Opens your Steam account page.", icon: "accountInfo", run: () => sys.openWeb("https://store.steampowered.com/account/") },
+            { id: "redeem", label: "Redeem Codes", description: "Activates a Steam product code.", icon: "redeem", run: () => sys.openWeb("https://store.steampowered.com/account/registerkey") },
+            { id: "privacy", label: "Privacy Settings", description: "Opens your Steam privacy settings.", icon: "privacy", run: () => sys.openWeb("https://steamcommunity.com/my/edit/settings") },
+          ],
+        },
+        { id: "whatsnew", label: "What's New", description: "See what's new on Steam.", icon: "whatsNew", opens: "news" },
+        achievementFolder(once(allGamesByName)),
         { id: "store", label: "Steam Store", icon: "store", opens: "store" },
         {
           id: "cart",
@@ -2228,7 +2263,6 @@ export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorit
             return cartSummary();
           },
         },
-        ...movedTo("network"),
       ],
     },
     friendsCategory(),
@@ -2502,9 +2536,12 @@ export const friendsCategory = (): Category => ({
   label: "Friends",
   icon: "friends",
   items: [
-    inboxItem(),
+    { id: "block-list", label: "Block List", description: "People you've blocked.", icon: "blockList", run: () => sys.openWeb("https://steamcommunity.com/my/friends/blocked") },
+    { id: "add", label: "Add a Friend", icon: "addUser", run: showAddFriend },
+    { id: "players-met", label: "Players Met", description: "People you've played with recently.", icon: "playersMet", run: () => sys.openWeb("https://steamcommunity.com/my/friends/coplay") },
     partyItem(),
     ...(hasSteamcord() ? [steamcordItem()] : []),
+    inboxItem(),
     friendsChatItem(),
     ...[loadMe()].filter((m) => !!m).map(meItem),
     ...allFriends(getSettings()).map((f) => (f.discord ? discordFriendItem(f) : friendItem(f))),

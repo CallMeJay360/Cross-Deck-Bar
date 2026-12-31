@@ -56,7 +56,7 @@ import { musicFocus, musicLeave } from "../music";
 import { dontShowAgain, NoticeKey } from "../notices";
 import { refreshCart, useCart } from "../cart";
 import { isBuying } from "../checkout";
-import { backToStore, closedStore, keepStorePlace, storeAway, storePlace } from "../store";
+import { backToStore, closedStore, keepStorePlace, readGame, storeAway, storePlace } from "../store";
 import { inGamescope } from "../system";
 import { openControllerSettings, backToGame, closeInGame, goHomeThen, quitGame, setHomeReady, takeHomePress, useHomeMenu, openedBack } from "../ingame";
 import { watchGameWindows, windowsChanged } from "../windows";
@@ -95,6 +95,8 @@ import { BatteryStatus } from "./BatteryStatus";
 import { CartScreen } from "./CartScreen";
 import { GameMenu, MenuInput } from "./GameMenu";
 import { TvServices } from "./TvServices";
+import folderMotif from "../icons/foldermotif.png";
+import { WARP_MS, WhatsNew } from "./WhatsNew";
 import { signal } from "../signal";
 import { tvOn, tvPage, tvShow, tvView, useTv } from "../tv";
 import { webKey } from "../webApp";
@@ -119,7 +121,7 @@ import { RunMark } from "./RunMark";
 import { Orb, orbAt } from "./Orb";
 import { GameBadges } from "./GameBadges";
 import { useRunningGames } from "../running";
-import { glowColor, rgb, sheetColor, themeColor } from "./theme";
+import { glowColor, iconTint, rgb, sheetColor, themeColor } from "./theme";
 import { ThemedWave } from "./Wave";
 import { colourShuffleSecond } from "../shuffle";
 import { InstallProgress, installProgress, themeSwitching, useThemes } from "../themes";
@@ -279,10 +281,10 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   useState(() => {
     const a = inGame ? 0 : takeTrophyListRequest();
     if (!a) return;
-    memory.cat = "network";
-    memory.sel = { ...memory.sel, network: "achievements" };
+    memory.cat = "steamnetwork";
+    memory.sel = { ...memory.sel, steamnetwork: "achievements" };
     memory.open = ["achievements", `ach:${a}`];
-    memory.folderSel[folderKey("network", ["achievements"])] = `ach:${a}`;
+    memory.folderSel[folderKey("steamnetwork", ["achievements"])] = `ach:${a}`;
   });
   const rootRef = useRef<HTMLDivElement>(null);
   const box = useStageScale(rootRef);
@@ -535,6 +537,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
     closedStore();
     setCartOpen(false);
     setStoreOpen(false);
+    setInNews(false);
   };
   // The Steam button in the Store: out of it, to the XMB's Game column. (Not while something's being paid for: Steam's menu then.)
   const inStore = cartOpen || storeOpen;
@@ -553,14 +556,25 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
       return true;
     });
   }, [inStore, cats]);
-  useCart(); // (how many are in it, in the Network column)
+  useCart(); // (how many are in it, in the Steam Network column)
   useEffect(() => void (cartOpen || storeOpen || forgetStorePage()), [cartOpen, storeOpen]);
+  const [inNews, setInNews] = useState(!!backTo?.direct); // What's New's tiles brought up
+  // A trending game, or (with none) the sale banner's Special Offers, in the XMB's Store: back from it is back here.
+  const newsStore = async (appid?: number) => {
+    // (read while What's New steps out of the way)
+    const [item] = await Promise.all([appid === undefined ? null : readGame(String(appid)), new Promise((done) => setTimeout(done, WARP_MS))]);
+    if (appid !== undefined && !item) return (playSound("error"), false);
+    closedStore();
+    keepStorePlace(item ? { ...storePlace(), games: [item], direct: "game" } : { ...storePlace(), list: "offers", direct: "list" });
+    setStoreOpen(true);
+    return true;
+  };
   // A profile open (✕ on you, atop the friends, or on a friend); pick: your colour selected while choosing one (◀ opens the colours).
   const [card, setCard] = useState<{ pick?: number; page?: number; btn?: number } | null>(null); // (page: L1 R1; btn: the button under it)
 
   // Open folders are rebuilt when what they show changes, keeping the selection on the same item: in Settings, themes
   // (installed, switched, files found) and system settings; in Soundtracks, track lists loaded and playback; in Screenshots,
-  // the screenshots; in Network, a game's trophies (read as its folder in Trophy Collection opens). Only the column
+  // the screenshots; in Steam Network, a game's trophies (read as its folder in Trophy Collection opens). Only the column
   // the folders are open in is looked at (Trophy Collection's games aren't read again as a network scan goes on).
   const themesVer = useThemes();
   const wallpapersVer = useWallpapers();
@@ -578,7 +592,8 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
     photo: `${shotsVer}|${savedVer}`,
     friends: `${inboxVer}|${callsVer}`,
     video: `${videosVer}|${s.videoGroup}`,
-    network: `${downloadsVer}|${trophiesVer}|${s.trophySort}|${s.trophyGroups}|${s.trophyShowHidden}|${s.trophyHidden.join()}`, // (and a game's trophies sorted or grouped again, or games hidden)
+    network: `${downloadsVer}`,
+    steamnetwork: `${trophiesVer}|${s.trophySort}|${s.trophyGroups}|${s.trophyShowHidden}|${s.trophyHidden.join()}`, // (and a game's trophies sorted or grouped again, or games hidden)
   };
   useEffect(() => {
     setStack((st) =>
@@ -833,6 +848,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
       if (it.opens === "update") setUpdating(true);
       else if (it.opens === "plugin") setPluginUpdating(true);
       else if (it.opens === "cart") openCart();
+      else if (it.opens === "news") setInNews(true);
       else if (it.opens === "tv") tvShow({ at: "boxes", box: 0, svc: 0 });
       else setStoreOpen(true);
     } else if (it.video) {
@@ -1358,6 +1374,8 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   const plainList = !!(panel?.game || panel?.column || panel?.plain || panel?.setting?.choices?.head || panel?.setting?.choices?.plain);
   // The side panels' light (--xmb-sheet) and the friend card's colour (--xmb-glow), in the (previewed) theme colour.
   const panelGlow = glowColor(themeColor(previewTheme ?? s.theme, now));
+  // (only over the wave itself: a theme or a wallpaper leaves the icons white)
+  const iconColor = s.customTheme || s.wallpaper ? undefined : rgb(iconTint(themeColor(previewTheme ?? s.theme, now), Number(s.iconColor)));
   const sheetGlow = sheetColor(previewTheme ?? s.theme, now);
 
   const closePanel = () => {
@@ -1478,7 +1496,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
           const next = ways[(ways.findIndex((w) => w.checked) + 1) % ways.length];
           if (cat.id === "tv") setStack([]); // (out of a category's folder, which may be gone)
           next.run?.();
-          return showBanner(cat.id === "network" ? `Group Content: ${next.label}` : next.label === "None" ? "All" : next.label, cat.icon, true);
+          return showBanner(cat.id === "steamnetwork" ? `Group Content: ${next.label}` : next.label === "None" ? "All" : next.label, cat.icon, true);
         }
       }
       if (playing || e?.detail?.is_repeat || (cat.id !== "game" && cat.id !== "photo" && cat.id !== "video") || level || carry || panel || switching || info || confirm || viewing || screen || card) return;
@@ -1843,7 +1861,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
         const rows = songRows(current);
         return setPanel({ actions: rows, plain: true, sel: rows.findIndex((r) => !r.head) });
       }
-      if (current?.folderArt && !current.folderView) {
+      if (cat.id !== "photo" && current?.folderArt && !current.folderView) {
         playSound("options");
         return setPanel({ actions: gameRows(false), plain: true, sel: 0 });
       }
@@ -2086,15 +2104,16 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   const cartInput = useRef<MenuInput>(); // (the shopping cart likewise, while it's open)
   const storeInput = useRef<MenuInput>(); // (and the Store, the cart over it)
   const tvInput = useRef<MenuInput>(); // (and TV/Video Services)
-  const passTo = pairing ? pairingInput : installAsk ? askInput : choosing ? chooseInput : holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : pluginUpdating ? pluginInput : signingIn ? signInInput : musicInfo || picking ? musicInput : controls ? controlsInput : chatting !== null ? chatInput : adding ? addInput : comparing ? compareInput : renaming ? renameInput : calling ? partyInput : setup ? setupInput : tuning ? tuningInput : tvView() ? tvInput : undefined;
+  const newsInput = useRef<MenuInput>(); // (and What's New's tiles)
+  const passTo = pairing ? pairingInput : installAsk ? askInput : choosing ? chooseInput : holdMenu ? menuInput : cartOpen ? cartInput : storeOpen ? storeInput : updating ? updateInput : pluginUpdating ? pluginInput : signingIn ? signInInput : musicInfo || picking ? musicInput : controls ? controlsInput : chatting !== null ? chatInput : adding ? addInput : comparing ? compareInput : renaming ? renameInput : calling ? partyInput : setup ? setupInput : tuning ? tuningInput : tvView() ? tvInput : inNews ? newsInput : undefined;
   const toMenu = (k: keyof MenuInput) => (passTo ? (e: any) => (storeAway() ? consume : (passTo.current?.[k] ?? consume))(e) : undefined);
   const idle = covered || passTo ? consume : undefined;
 
   const inFolder = stack.length > 0;
-  // The background blurs inside Trophy Collection, behind a profile card (yours or a friend's), and while choosing,
+  // The background blurs inside anything opened (a folder or submenu, What's New, TV/Video Services), behind a profile card (yours or a friend's), and while choosing,
   // installing or switching to a theme, and behind System Update.
   const themeBusy = panel?.setting?.id === "th-theme" || !!installing || themeSwitching();
-  const blurred = stack[0]?.folder.id === "achievements" || !!comparing || !!(card && current?.friend) || themeBusy || updating || pluginUpdating;
+  const blurred = stack.length > 0 || inNews || (cat.id === "tv" && !!tvView()) || !!comparing || !!(card && current?.friend) || themeBusy || updating || pluginUpdating;
   // The clock's hands wind round again each time it comes back (from a page over it, a photo, a menu), as on the PS3.
   const clockHidden = !!(signingIn || musicInfo || picking || comparing || panel || screen || card || asking || viewing || switching || cartOpen || storeOpen || (updating && !updateGoing) || pluginUpdating || chatting !== null || adding || renaming || calling || setup || tuning || installAsk || pairing || choosing || tvPage());
   // (and a notification's banner takes the status bar's place while it's up)
@@ -2140,6 +2159,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
           fontFamily: FONT,
           color: "#fff",
           ["--xmb-glow" as any]: panelGlow.join(","),
+          ["--xmb-icon" as any]: iconColor,
           ["--xmb-sheet" as any]: rgb(sheetGlow),
         }}
       >
@@ -2166,7 +2186,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
             className="xmb-bg"
             style={covered ? { opacity: 0, transition: `opacity ${LAUNCH_ART_MS}ms ease-out` } : { opacity: confirm?.game ? 0 : undefined, transition: "opacity 300ms ease-out" }}
           >
-            <FallbackImg srcs={bgGame.game.background} style={{ width: "100%", height: "100%", objectFit: "cover" }} onLoad={() => setBgLoaded(bgGame.id)} />
+            <FallbackImg srcs={bgGame.game.background} style={{ width: "100%", height: "100%", objectFit: "cover", ...(blurred && !covered ? { filter: "blur(14px)", transform: "scale(1.06)" } : {}) }} onLoad={() => setBgLoaded(bgGame.id)} />
             <div
               style={{ position: "absolute", inset: 0, background: "linear-gradient(90deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,.5) 50%, rgba(0,0,0,.3) 100%)" }}
             />
@@ -2197,7 +2217,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
               style={{
                 position: "absolute",
                 inset: 0,
-                opacity: signingIn || musicInfo || picking || switching || screen || comparing || card || asking || updating || pluginUpdating || chatting !== null || adding || calling || setup || tuning || installAsk || pairing || choosing || tvPage() ? 0 : 1,
+                opacity: signingIn || musicInfo || picking || switching || screen || comparing || card || asking || updating || pluginUpdating || chatting !== null || adding || calling || setup || tuning || installAsk || pairing || choosing || tvPage() || inNews ? 0 : 1,
                 transition: signingIn || musicInfo || picking || switching || screen || comparing || card || asking || updating || pluginUpdating || chatting !== null || adding || calling || setup || tuning || installAsk || pairing || choosing || tvPage() ? "opacity 200ms ease-out" : "opacity 500ms ease-in",
               }}
             >
@@ -2267,6 +2287,9 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
                 />
               )}
             </div>
+            {cat.id === "steamnetwork" && (
+              <WhatsNew shown={inNews || (!level && current?.id === "whatsnew" && !panel && !confirm && !screen && !storeOpen && !cartOpen)} active={inNews} away={storeOpen || cartOpen} input={newsInput} close={() => setInNews(false)} store={newsStore} />
+            )}
             {cat.id === "tv" && <TvServices resting={s.tvShows === "rest" && !level && current?.id === "tv-services" && !panel && !confirm} input={tvInput} />}
             {installing ? <InstallScreen p={installing} /> : sync ? <SyncScreen p={sync} /> : switching && <PleaseWait title="Theme" icon="theme" />}
             {updating && <UpdateScreen input={updateInput} close={() => setUpdating(false)} going={setUpdateGoing} />}
@@ -2468,7 +2491,7 @@ function CategoryBar({ cats, catIdx, inFolder, note, only }: { cats: Category[];
               width: CAT_ICON,
             }}
           >
-            <div className={on ? "xmb-glow" : undefined}>
+            <div className={on ? iconGlow() : undefined}>
               <Icon name={c.icon} size={CAT_ICON} />
             </div>
             <div
@@ -2636,7 +2659,7 @@ function ParentColumn({ items, sel, inFolder, from: origin }: { items: Item[]; s
         if (d === 0) {
           return (
             <div key={it.id} className={cls} style={{ position: "absolute", left: 0, top: 0, transform: `translate(${at[0]}px, ${at[1]}px)`, ...enter }}>
-              <div className="xmb-glow">
+              <div className={iconGlow()}>
                 <ItemIcon item={it} size={box.h} />
               </div>
               {hasOrb(it) && <Orb x={box.w / 2 + orbAt(box.h).x} y={box.h / 2 + orbAt(box.h).y} />}
@@ -3168,7 +3191,7 @@ function Row({
           // (its shadow drawn in: only the selected one's glow is a filter)
           <LogoImg
             srcs={art!}
-            style={{ width: "100%", height: "100%", filter: on ? "drop-shadow(0 0 12px rgba(255,255,255,.35))" : undefined }}
+            style={{ width: "100%", height: "100%", filter: on && glows() ? "drop-shadow(0 0 12px rgba(255,255,255,.35))" : undefined }}
             fallback={<GameTile name={item.label} />}
           />
         ) : item.folderArt ? (
@@ -3190,7 +3213,7 @@ function Row({
           />
         ) : (
           <div
-            className={on ? "xmb-glow" : undefined}
+            className={on ? iconGlow() : undefined}
             style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}
           >
             {item.folderCover ? <MusicFolderArt srcs={item.folderCover} size={glyphSel} /> : item.playing ? <NowPlayingRing size={glyphSel} paused={item.playing === "paused"} /> : <Icon name={item.icon ?? "info"} size={glyphSel} badge={item.badge} />}
@@ -4316,6 +4339,11 @@ function ColourPanel({ entries, sel, swatch }: { entries: PanelEntry[]; sel: num
 // "bright" spreads it past the picture first; see-through covers, whose glow follows their shape, get a tight one under
 // the wide. `tile`: a picture in the screenshots' grid; `box`: a game's in the list; `cover`: another in the list.
 const PICTURE_GLOW = {
+  off: {
+    tile: "0 0 0 transparent",
+    box: "0 2px 8px rgba(0,0,0,.4)",
+    cover: "drop-shadow(0 2px 4px rgba(0,0,0,.4))",
+  },
   default: {
     tile: "0 0 22px rgba(255,255,255,.35)",
     box: "0 0 24px rgba(255,255,255,.35)",
@@ -4327,7 +4355,9 @@ const PICTURE_GLOW = {
     cover: "drop-shadow(0 0 4px rgba(255,255,255,.35)) drop-shadow(0 0 12px rgba(255,255,255,.3))",
   },
 };
-const pictureGlow = () => PICTURE_GLOW[getSettings().pictureGlow] ?? PICTURE_GLOW.default;
+const pictureGlow = () => PICTURE_GLOW[getSettings().iconGlow] ?? PICTURE_GLOW.off;
+const glows = () => getSettings().iconGlow !== "off";
+const iconGlow = () => (glows() ? "xmb-glow" : undefined);
 
 const LIST_STEP = 27; // between names in a plain list (measured from the PS3's Theme list)
 const LIST_IMG = 24;
@@ -4360,17 +4390,25 @@ function MusicFolderArt({ srcs, size }: { srcs: string[]; size: number }) {
 function FolderArt({ srcs, on, icon }: { srcs: string[]; on: boolean; icon?: IconName }) {
   const glass = "rgba(255,255,255,.62)";
   return (
-    <div style={{ position: "relative", width: "100%", height: "100%", filter: on ? "drop-shadow(0 0 14px rgba(255,255,255,.4))" : undefined }}>
-      <div style={{ position: "absolute", left: 0, top: -12, width: "36%", height: 18, borderRadius: "9px 14px 0 0", background: glass }} />
-      <div style={{ position: "absolute", inset: 0, borderRadius: 10, border: `7px solid ${glass}`, overflow: "hidden", background: "rgba(255,255,255,.2)" }}>
+    <div style={{ position: "relative", width: "100%", height: "100%", filter: on && glows() ? "drop-shadow(0 0 14px rgba(255,255,255,.4))" : undefined }}>
+      {/* The tab, as the PS3's folder has it: the left side carries straight on up and rounds over, a ramp down at the right */}
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: "absolute", left: 0, bottom: "100%", width: "34%", height: "14%", fill: glass }}>
+        <path d="M0 100 V60 C0 22 7 0 20 0 H74 C79 0 82 8 86 24 L100 100 Z" />
+      </svg>
+      <div style={{ position: "absolute", inset: 0, borderRadius: "0 10px 10px 10px", border: `7px solid ${glass}`, overflow: "hidden", background: "rgba(255,255,255,.2)" }}>
         <FallbackImg
           srcs={srcs}
           style={{ width: "100%", height: "100%", objectFit: "cover" }}
           // (no picture of its first game's: the controller, as the PS3 had)
           fallback={
-            <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <Icon name={icon ?? "game"} size={76} />
-            </div>
+            !icon || icon === "game" ? (
+              // (the PS3's game folder: a controller, large, inside)
+              <img src={folderMotif} draggable={false} style={{ position: "absolute", right: -1, top: -1, height: "calc(100% + 2px)", aspectRatio: "1.02", objectFit: "fill" }} />
+            ) : (
+              <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", ["--xmb-icon" as any]: "#fff" }}>
+                <Icon name={icon} size={76} />
+              </div>
+            )
           }
         />
       </div>

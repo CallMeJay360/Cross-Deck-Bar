@@ -70,7 +70,12 @@ type PageProps = { input: Input; place: StorePlace; go: (p: Partial<StorePlace>)
 
 export function StoreScreen({ input, close, cart }: { input: Input; close: () => void; cart: () => void }) {
   const place = useStorePlace();
-  const go = (p: Partial<StorePlace>) => keepStorePlace({ ...storePlace(), ...p });
+  const go = (p: Partial<StorePlace>) => {
+    const { direct } = storePlace();
+    // (opened straight at a page: back from it is out of the Store, to where that was)
+    if ((direct === "game" && p.games && !p.games.length) || (direct === "list" && p.list === null)) return close();
+    keepStorePlace({ ...storePlace(), ...p });
+  };
   return (
     <Searchable input={input} pages={place.games} set={(games) => go({ games })}>
       {(to) =>

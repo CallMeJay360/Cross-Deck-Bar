@@ -1555,4 +1555,26 @@
     gamerecording_background_mode: Number(new URLSearchParams(location.search).get("recording") ?? 0),
     gamerecording_background_max_keep: "120min",
   });
+  // Steam Network > What's New: made-up news, what's trending, and a sale banner.
+  (function () {
+    const art = (w, h, hue, text) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="hsl(${hue},55%,35%)"/><text x="${w / 2}" y="${h / 2 + 8}" font-size="26" font-family="sans-serif" fill="#fff" text-anchor="middle">${text}</text></svg>`)}`;
+    const post = "[h2]What's in this update[/h2][p]A sample post for the preview, with a [b]bold[/b] word and a [url=https://example.com]link[/url].[/p][list][*]A new level[*]Two new outfits[/list]" + "[p]More of the story goes here, long enough to be scrolled through with up and down.[/p]".repeat(14);
+    const now = Math.floor(Date.now() / 1000);
+    const events = ["New Year bundle is here!", "Bonus reward added", "Looking back on the year", "Item names in English", "A new free level", "What we are working on"].map((title, i) => ({
+      GID: "news" + i,
+      appid: [1145360, 1245620, 413150, 367520, 620, 292030][i],
+      startTime: now - [2, 30, 200, 340, 520, 560][i] * 3600,
+      GetNameWithFallback: () => title,
+      GetDescriptionWithFallback: () => post,
+      GetCategoryAsString: () => (i % 2 ? "Regular Update" : "News"),
+      GetImageURL: () => art(400, 225, i * 55, "News " + (i + 1)),
+    }));
+    window.libraryEventStore = { GetWhatsNewEvents: () => ({ eventsToShow: events }) };
+    const names = ["Banishers", "ELDEN RING", "Deep Rock", "Terraria", "Hades II"];
+    window.trendingStore = { TrendingApps: names.map((_, i) => ({ appid: 9000 + i, rgAccountIDs: [1], totalFriends: 1 + i })), RequestStoreItems: async () => {} };
+    window.StoreItemCache = { GetApp: (id) => ({ GetName: () => names[id - 9000], GetAssets: () => ({ GetHeaderURL: () => art(460, 215, 200 + (id - 9000) * 40, names[id - 9000]) }) }) };
+    window.friendStore.GetFriendState = (s) => ({ display_name: ["Nova", "Riley", "Sam"][s.accountid - 1] });
+    const real = window.fetch.bind(window);
+    window.fetch = (u, o) => (String(u).includes("/api/seasonalsale") ? Promise.resolve({ json: async () => ({ deckImage: art(940, 308, 210, "WINTER SALE"), alt: "Winter Sale" }) }) : real(u, o));
+  })();
 })();

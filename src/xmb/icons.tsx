@@ -7,6 +7,8 @@ import gamePng from "../icons/game.png";
 import mailPng from "../icons/mail.png";
 import musicPng from "../icons/music.png";
 import networkPng from "../icons/network.png";
+import steamNetworkPng from "../icons/steamnetwork.png";
+import accountPng from "../icons/account.png";
 import photoPng from "../icons/photo.png";
 import searchPng from "../icons/search.png";
 import settingsPng from "../icons/settings.png";
@@ -73,6 +75,8 @@ const CATEGORY_PNG: Partial<Record<IconName, string>> = {
   video: videoPng,
   game: gamePng,
   network: networkPng,
+  steamNetwork: steamNetworkPng,
+  account: accountPng,
   friends: friendsPng,
   // Friends & Chat and what's in it: the PS3's message and paper plane, and Steam's mark.
   mail: mailPng,
@@ -110,6 +114,8 @@ export type IconName =
   | "game"
   | "search"
   | "network"
+  | "steamNetwork"
+  | "account"
   | "friends"
   | "message"
   | "mail"
@@ -221,6 +227,9 @@ const FRIEND_BEHIND = (() => {
 })();
 
 const GLYPHS: Record<Exclude<IconName, "setting">, JSX.Element> = {
+  // (pictures only: see CATEGORY_PNG)
+  steamNetwork: <></>,
+  account: <></>,
   // The category icons: filled, as the PS3's are (the detail cut out of them), each with its middle on y 32
   headset: <path fill="none" stroke="currentColor" strokeWidth={6} d="M14 40V30a18 18 0 0 1 36 0v10M50 42c0 8-8 12-16 12" />,
   addUser: (

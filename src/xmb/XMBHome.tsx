@@ -279,10 +279,10 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
   useState(() => {
     const a = inGame ? 0 : takeTrophyListRequest();
     if (!a) return;
-    memory.cat = "network";
-    memory.sel = { ...memory.sel, network: "achievements" };
+    memory.cat = "steamnetwork";
+    memory.sel = { ...memory.sel, steamnetwork: "achievements" };
     memory.open = ["achievements", `ach:${a}`];
-    memory.folderSel[folderKey("network", ["achievements"])] = `ach:${a}`;
+    memory.folderSel[folderKey("steamnetwork", ["achievements"])] = `ach:${a}`;
   });
   const rootRef = useRef<HTMLDivElement>(null);
   const box = useStageScale(rootRef);
@@ -553,14 +553,14 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
       return true;
     });
   }, [inStore, cats]);
-  useCart(); // (how many are in it, in the Network column)
+  useCart(); // (how many are in it, in the Steam Network column)
   useEffect(() => void (cartOpen || storeOpen || forgetStorePage()), [cartOpen, storeOpen]);
   // A profile open (✕ on you, atop the friends, or on a friend); pick: your colour selected while choosing one (◀ opens the colours).
   const [card, setCard] = useState<{ pick?: number; page?: number; btn?: number } | null>(null); // (page: L1 R1; btn: the button under it)
 
   // Open folders are rebuilt when what they show changes, keeping the selection on the same item: in Settings, themes
   // (installed, switched, files found) and system settings; in Soundtracks, track lists loaded and playback; in Screenshots,
-  // the screenshots; in Network, a game's trophies (read as its folder in Trophy Collection opens). Only the column
+  // the screenshots; in Steam Network, a game's trophies (read as its folder in Trophy Collection opens). Only the column
   // the folders are open in is looked at (Trophy Collection's games aren't read again as a network scan goes on).
   const themesVer = useThemes();
   const wallpapersVer = useWallpapers();
@@ -578,7 +578,8 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
     photo: `${shotsVer}|${savedVer}`,
     friends: `${inboxVer}|${callsVer}`,
     video: `${videosVer}|${s.videoGroup}`,
-    network: `${downloadsVer}|${trophiesVer}|${s.trophySort}|${s.trophyGroups}|${s.trophyShowHidden}|${s.trophyHidden.join()}`, // (and a game's trophies sorted or grouped again, or games hidden)
+    network: `${downloadsVer}`,
+    steamnetwork: `${trophiesVer}|${s.trophySort}|${s.trophyGroups}|${s.trophyShowHidden}|${s.trophyHidden.join()}`, // (and a game's trophies sorted or grouped again, or games hidden)
   };
   useEffect(() => {
     setStack((st) =>
@@ -1478,7 +1479,7 @@ export function XMBHome({ inGame, resumed, loading }: { inGame?: number; resumed
           const next = ways[(ways.findIndex((w) => w.checked) + 1) % ways.length];
           if (cat.id === "tv") setStack([]); // (out of a category's folder, which may be gone)
           next.run?.();
-          return showBanner(cat.id === "network" ? `Group Content: ${next.label}` : next.label === "None" ? "All" : next.label, cat.icon, true);
+          return showBanner(cat.id === "steamnetwork" ? `Group Content: ${next.label}` : next.label === "None" ? "All" : next.label, cat.icon, true);
         }
       }
       if (playing || e?.detail?.is_repeat || (cat.id !== "game" && cat.id !== "photo" && cat.id !== "video") || level || carry || panel || switching || info || confirm || viewing || screen || card) return;

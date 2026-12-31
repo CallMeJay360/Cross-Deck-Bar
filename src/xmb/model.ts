@@ -1803,7 +1803,7 @@ function collectionGameOptions(g: Game): Action[] {
 const listedTrophyGames = (games: Game[]) => (getSettings().trophyShowHidden ? games : games.filter((g) => !trophyGameHidden(g.appid)));
 
 /**
- * Network > Trophy Collection: every game, by name, with how much of it you've earned beside it (asked for as each
+ * Steam Network > Trophy Collection: every game, by name, with how much of it you've earned beside it (asked for as each
  * comes on screen); ✕ opens its trophies, as they were last shown (△ switches). It opens on the game played last
  * (the Game column's order: not one moved to Video) that's listed and not known to have no achievements.
  * `games`: the library by name, read once as the column's built (not again as it opens, nor as each trophy list loads).
@@ -2181,7 +2181,6 @@ export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorit
       label: "Network",
       icon: "network",
       items: [
-        achievementFolder(once(allGamesByName)),
         {
           id: "downloads",
           label: "Download Management",
@@ -2193,6 +2192,16 @@ export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorit
           children: downloadItems,
           options: { label: "Options", actions: allActions },
         },
+        ...movedTo("network"),
+      ],
+    },
+    {
+      id: "steamnetwork",
+      label: "Steam Network",
+      icon: "steamNetwork",
+      items: [
+        { id: "account", label: "Account Details", description: "Access your Steam account.", icon: "account", run: sys.go("/settings/account") },
+        achievementFolder(once(allGamesByName)),
         { id: "store", label: "Steam Store", icon: "store", opens: "store" },
         {
           id: "cart",
@@ -2203,7 +2212,6 @@ export function buildCategories(s: Pick<Settings, "installedOnly" | "gameFavorit
             return cartSummary();
           },
         },
-        ...movedTo("network"),
       ],
     },
     friendsCategory(),

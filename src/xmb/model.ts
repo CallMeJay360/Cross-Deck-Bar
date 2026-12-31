@@ -670,6 +670,14 @@ const themeFolder: Item = {
         logo: "Logo",
       }),
     ),
+    plainItem(
+      settingItem("th-wave-smoothing", "Wave Smoothing", "Rounds off the sharp corners in the original wave's lines. The higher, the rounder; Off draws them as before.", "waveSmoothing", {
+        off: "Off",
+        low: "Low",
+        medium: "Medium",
+        high: "High",
+      }),
+    ),
     plainItem(waveResolutionItem),
     plainItem(
       settingItem(

@@ -80,6 +80,7 @@ import { chatImages, deleteChatImage } from "../chatImages";
 import { allScreenshots, Shot } from "../screenshots";
 import { addAccount, loadAccounts, switchAccount } from "../accounts";
 import { allWallpapers, applyWallpaper, listedWallpapers, toggleListed } from "../wallpapers";
+import { resolutionName, waveHeight, waveHeights } from "../resolution";
 import { MusicRoom, MovedTo, getSettings, Settings, ThemeKey, updateSettings } from "../settings";
 import { addMusicFolder, allSongs, coverOf, readCovers, readTags, removeMusicFolder, Song, tagsOf } from "../localMusic";
 import { hushMusic, nowPlaying, playApple, playSong, playSpotify } from "../player";
@@ -530,6 +531,21 @@ export interface SubOption {
 }
 
 /** A setting with a fixed list of options; its current value shows in the value column. */
+/** Theme Settings > Resolution of Original Wave: the sizes the screen it's on has. */
+const waveResolutionItem: Item = {
+  id: "th-wave-resolution",
+  label: "Resolution of Original Wave",
+  description: "Higher is sharper, but costs more performance, and more battery on a handheld.",
+  icon: "setting",
+  choices: {
+    get options() {
+      return waveHeights().map((h) => ({ value: String(h), label: resolutionName(h) }));
+    },
+    current: () => String(waveHeight()),
+    set: (waveResolution) => updateSettings({ waveResolution }),
+  },
+};
+
 function settingItem<K extends keyof Settings>(
   id: string,
   label: string,
@@ -653,6 +669,7 @@ const themeFolder: Item = {
         logo: "Logo",
       }),
     ),
+    plainItem(waveResolutionItem),
     plainItem(
       settingItem(
         "th-resolution",

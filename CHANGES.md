@@ -11,6 +11,7 @@ On top of [DeckyXMB](https://github.com/Callum-Bell/DeckyXMB) 1.1.0 by InsaneCal
 - **Friends** has **Players Met** and **Block List**; **Add a Friend** is in the column, above Notifications.
 - The background blurs behind anything you open: folders and submenus, What's New, and TV/Video Services.
 - **Screenshots**' folders look like the Game column's, each with its picture inside.
+- **Theme Settings > Resolution of Original Wave**: draw the original wave sharper, at the sizes your screen has, from 720p (800p on a 16:10 screen) up to its own. It starts on the lowest. Higher costs more performance, and more battery on a handheld.
 - **Settings > System Settings > Startup Style**: **Alternative** is a second way for a game to start, the PS3's wave turning red behind your **Startup Text**, with its own sound and the clock going round at the top. **Classic**, the black screen, stays as it was. An empty Startup Text still turns both off.
 - Every side menu is now the PS3's slim one, with no large icons. Things you switch on and off have a small square instead of a tick: hollow while off, filled while on.
 - **Users** is laid out as on the PS3: Turn Off System at the top, then Restart, Suspend, Switch to Desktop and your accounts. It starts on the account that's signed in, marked with a diamond, and stays where you leave it until a game starts or closes.

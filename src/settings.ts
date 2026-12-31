@@ -95,6 +95,7 @@ export interface Settings {
   iconColor: "0" | "1" | "2" | "3" | "4" | "5"; // how much of the wave's color the white icons take on (0: white)
   iconGlow: "off" | "default" | "bright"; // the selected icon's and picture's glow; "bright": spread into a picture's corners
   themeResolution: "native" | "1080p"; // an animated theme drawn at the screen's resolution, or at most 1080p (scaled up: less work)
+  waveResolution: string; // the height the original wave is drawn at (resolution.ts); "" = the lowest on offer
   profileColour: string; // your colour (your profile, and your entry atop Friends): one of the PS3's twenty; "" = none chosen
   steamHold: string; // seconds the Steam button is held for its menu: "1" to "5" (Controller Settings > Steam Button Hold)
   controllerGlyphs: string; // the button images shown throughout Steam: "ds2" / "ds3" (DualShock 2 / 3), "xmb", or "steam" (Steam's own)
@@ -185,6 +186,7 @@ export const DEFAULTS: Settings = {
   themeResolution: "native",
   iconColor: "0",
   iconGlow: "off",
+  waveResolution: "",
   steamHold: "1",
   controllerGlyphs: "xmb",
   profileColour: "",

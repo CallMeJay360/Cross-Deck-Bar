@@ -1,6 +1,7 @@
 import { isFrozen } from "../freeze";
 import { useEffect, useRef, useState } from "react";
-import { ThemeKey, useSettings } from "../settings";
+import { getSettings, ThemeKey, useSettings } from "../settings";
+import { waveHeight } from "../resolution";
 import { DynamicBackground } from "../dynamic/DynamicBackground";
 import { activeTheme, Assets, sceneDrawn, stagedTheme, useThemes } from "../themes";
 import { onScreen } from "./common";
@@ -376,12 +377,20 @@ export function Wave({ color, fade = false, light, animate, dark, bare = false }
 
     // Layout size, not getBoundingClientRect: Steam scales its UI, and the
     // scaled size would make the canvas lower-resolution than it's shown.
+    // The wave itself is drawn at the resolution chosen: `fine` canvas pixels to each of the layout's, so its lines keep
+    // their width on screen whatever that is.
+    let fine = 1;
+    let chosen = getSettings().waveResolution;
     const resize = () => {
-      canvas.width = Math.max(1, canvas.offsetWidth);
-      canvas.height = Math.max(1, canvas.offsetHeight);
+      chosen = getSettings().waveResolution;
+      fine = waveHeight(win) / Math.max(1, win.innerHeight);
+      canvas.width = Math.max(1, Math.round(canvas.offsetWidth * fine));
+      canvas.height = Math.max(1, Math.round(canvas.offsetHeight * fine));
+      drawnKey = "";
       // (bare: no wave or background drawn, so no room kept for them)
-      bloom.width = bare ? 1 : Math.max(1, Math.round(canvas.width / 4));
-      bloom.height = bare ? 1 : Math.max(1, Math.round(canvas.height / 4));
+      // (the bloom stays at a quarter of the layout's: as soft, and no dearer)
+      bloom.width = bare ? 1 : Math.max(1, Math.round(canvas.offsetWidth / 4));
+      bloom.height = bare ? 1 : Math.max(1, Math.round(canvas.offsetHeight / 4));
       back.width = bare ? 1 : canvas.width;
       back.height = bare ? 1 : canvas.height;
       backKey = "";
@@ -399,6 +408,7 @@ export function Wave({ color, fade = false, light, animate, dark, bare = false }
       due = Math.max(due + 1000 / 30, now);
       if (isFrozen()) return; // (behind a pop-up: what's drawn stays)
       if (!canvas.offsetParent) return; // not displayed (display: none somewhere above)
+      if (getSettings().waveResolution !== chosen) resize();
       const ease = 1 - Math.exp(-Math.min(100, now - (last || now)) / COLOUR_TAU_MS);
       for (let i = 0; i < 3; i++) shown[i] = Math.abs(want[i] - shown[i]) < 0.5 ? want[i] : shown[i] + (want[i] - shown[i]) * ease;
       const want_ = fade ? 1 : 0;
@@ -549,7 +559,7 @@ export function Wave({ color, fade = false, light, animate, dark, bare = false }
             [bot, 1, 0.035],
           ] as const) {
             ctx.strokeStyle = tintStr(alpha);
-            ctx.lineWidth = width;
+            ctx.lineWidth = width * fine;
             tracePath(ctx, ys, W);
             ctx.stroke();
           }
